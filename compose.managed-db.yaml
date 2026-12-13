@@ -1,0 +1,17 @@
+# Use with compose.yaml on Docker Compose 2.24.4 or later.
+x-managed-db: &managed-db
+  depends_on: !override
+    redis:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *managed-db
+  queue:
+    <<: *managed-db
+  scheduler:
+    <<: *managed-db
+  reverb:
+    <<: *managed-db
+  postgres:
+    profiles: ["bundled-db"]

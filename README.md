@@ -41,6 +41,26 @@ docker compose ps
 
 The admin command prints a generated initial password in the server terminal. Open `/admin/login` on your hostname. Check `/api/v1/health` and then sign in on each mobile app. The production seed adds reference data, roles and prices. Create staging users and sample publications through the apps and admin portal.
 
+### Use Deployzy or another hosted PostgreSQL database
+
+Laravel accepts a private `DB_URL` or `DATABASE_URL` for both PostgreSQL connections. Deployzy injects `DATABASE_URL` when a database is attached to the project. Leave `DB_URL` unset if you want Laravel to use that injected value. Keep database URLs in the platform's private environment variables or the server's ignored `.env`. [Deployzy database documentation](https://deployzy.com/docs/api/databases)
+
+For a public database endpoint, use a TLS-enabled URL with `sslmode=require`. Ask the host for a TLS endpoint or use an approved private connection if the endpoint does not support TLS. Verify the target database before running migrations.
+
+If you run the VPS stack with external PostgreSQL, use Docker Compose 2.24.4 or later and include the managed database override on every Compose command. After configuring `DB_URL` or `DATABASE_URL` privately, run the following on the VPS.
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.managed-db.yaml
+docker compose build app
+docker compose up -d --wait redis
+docker compose run --rm app php artisan migrate:status
+docker compose run --rm app php artisan migrate --seed --force
+docker compose run --rm app php artisan user:create-admin you@example.com "LawQik Admin"
+docker compose up -d
+```
+
+Use `migrate --force` for updates to an initialized database. On an empty database, `migrate:status` can report that the migrations table does not exist. The seed sets up reference data and prices. Copying an existing database is a separate operation that requires reviewing which records and associated files should move.
+
 ### Connect the Flutter apps
 
 Set `API_BASE_URL` to `https://YOUR_HOST/api/v1`, `API_WS_URL` to `wss://YOUR_HOST` and `REVERB_APP_KEY` to the public app key. Run the following from each Flutter app folder.

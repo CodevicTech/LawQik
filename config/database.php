@@ -86,7 +86,7 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
+            'url' => env('DB_URL', env('DATABASE_URL')),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'legal_advice'),
@@ -102,7 +102,7 @@ return [
 
         'pgsql_read' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
+            'url' => env('DB_URL', env('DATABASE_URL')),
             'host' => env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
             'port' => env('DB_READ_PORT', env('DB_PORT', '5432')),
             'database' => env('DB_READ_DATABASE', env('DB_DATABASE', 'legal_advice')),
