@@ -71,7 +71,7 @@ flutter run --dart-define=API_BASE_URL=https://YOUR_HOST/api/v1 --dart-define=AP
 
 ### Run the HTTP container on Vercel
 
-Use the root Dockerfile with Vercel's Container preset. The image listens on HTTP port 80 by default and Vercel handles public HTTPS. Set `APP_URL` to your public HTTPS URL. Leave `CADDY_SITE_ADDRESS` unset for port 80. If you configured a custom Vercel `PORT`, set `CADDY_SITE_ADDRESS` to the matching address, such as `:8080` for port 8080. The VPS Compose stack sets the Caddy hostname separately so it can manage HTTPS itself.
+Use the root Dockerfile with Vercel's Container preset. Set `APP_URL` to your public HTTPS URL and leave `CADDY_SITE_ADDRESS` unset. The image listens on the HTTP port set by `PORT` or port 80 by default. Vercel handles public HTTPS. The VPS Compose stack sets the Caddy hostname separately so it can manage HTTPS itself.
 
 Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` and your private PostgreSQL connection variables on the project. For an initial API test without realtime events, set `BROADCAST_CONNECTION=log`. A Dockerfile-only deployment starts the HTTP service. Reverb, the queue worker and scheduled jobs require separate services for the full app.
 

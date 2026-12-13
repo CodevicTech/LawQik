@@ -16,3 +16,5 @@ COPY deploy/Caddyfile /etc/frankenphp/Caddyfile
 COPY deploy/php.ini /usr/local/etc/php/conf.d/lawqik.ini
 
 HEALTHCHECK NONE
+
+CMD ["sh", "-c", "export CADDY_SITE_ADDRESS=\"${CADDY_SITE_ADDRESS:-:${PORT:-80}}\"; exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]
