@@ -1,0 +1,18 @@
+FROM dunglas/frankenphp:1-php8.4
+
+RUN install-php-extensions pdo_pgsql intl mbstring bcmath pcntl gd zip opcache \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+WORKDIR /app
+COPY . .
+RUN mkdir -p storage/app/public/object storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && BROADCAST_CONNECTION=log COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && ln -s /app/storage/app/public public/storage
+
+COPY deploy/Caddyfile /etc/frankenphp/Caddyfile
+COPY deploy/php.ini /usr/local/etc/php/conf.d/lawqik.ini
+
+HEALTHCHECK NONE

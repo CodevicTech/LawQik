@@ -1,0 +1,13 @@
+.git
+.env*
+!.env.example
+vendor
+node_modules
+public/storage
+public/build
+storage/app
+storage/logs
+storage/framework
+storage/*.key
+bootstrap/cache/*.php
+tests

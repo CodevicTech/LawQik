@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use App\Models\LawyerProfile;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin LawyerProfile */
+class LawyerProfileResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $own = $request->user()?->id === $this->user_id;
+        $presence = $this->relationLoaded('presence') ? $this->presence : null;
+        $avatar = $this->relationLoaded('user') && $this->user?->relationLoaded('avatar') ? $this->user->avatar : null;
+
+        return [
+            'id' => $this->id,
+            'slug' => $this->slug,
+            'display_name' => $this->display_name,
+            'bio' => $this->bio,
+            'bar_council' => $this->bar_council,
+            'bar_registration_number' => $this->when($own, $this->bar_registration_number),
+            'enrollment_year' => $this->enrollment_year,
+            'experience_years' => $this->experience_years,
+            'average_rating' => $this->average_rating,
+            'reviews_count' => $this->reviews_count ?? $this->total_reviews ?? 0,
+            'total_reviews' => $this->reviews_count ?? $this->total_reviews ?? 0,
+            'total_consultations' => $this->total_consultations ?? 0,
+            'verification_status' => $this->verification_status,
+            'is_active' => $this->is_active,
+            'accepts_instant' => $this->accepts_instant,
+            'consultation_modes' => $this->consultation_modes,
+            'median_accept_seconds' => $this->median_accept_seconds,
+            'is_online' => $presence?->status === 'online' && $presence->last_seen_at?->gte(now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))),
+            'is_saved' => (bool) ($this->is_saved ?? false),
+            'profile_photo_url' => $avatar && ! $avatar->is_private ? url('/'.$avatar->disk_path) : null,
+            'user' => $this->whenLoaded('user', fn () => $own ? new UserResource($this->user) : $this->user->only('name')),
+            'practice_state' => $this->whenLoaded('practiceState', fn () => $this->practiceState->only('id', 'name')),
+            'practice_city' => $this->whenLoaded('practiceCity', fn () => $this->practiceCity->only('id', 'name')),
+            'languages' => $this->whenLoaded('languages', fn () => $this->languages->pluck('language_code')),
+            'expertise' => $this->whenLoaded('expertise', fn () => $this->expertise->filter(fn ($item) => $item->is_active)->map(fn ($item) => [
+                'subcategory_id' => $item->subcategory_id,
+                'subcategory_name' => $item->relationLoaded('subcategory') ? $item->subcategory?->name : null,
+                'is_primary' => $item->is_primary,
+            ])->values()),
+        ];
+    }
+}

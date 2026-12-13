@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Exceptions\ApiException;
+use App\Models\LawyerAvailability;
+use App\Models\LawyerAvailabilityOverride;
+use App\Models\LawyerBusySlot;
+use App\Models\LawyerPresence;
+use App\Models\LawyerProfile;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+
+class AvailabilityService
+{
+    /**
+     * @param  array<int, array<string, mixed>>  $slots
+     */
+    public function replaceSlots(LawyerProfile $profile, array $slots): void
+    {
+        DB::transaction(function () use ($profile, $slots): void {
+            LawyerAvailability::query()->where('lawyer_profile_id', $profile->id)->delete();
+
+            foreach ($slots as $slot) {
+                LawyerAvailability::query()->create([
+                    'lawyer_profile_id' => $profile->id,
+                    'day_of_week' => $slot['day_of_week'],
+                    'start_time' => $slot['start_time'],
+                    'end_time' => $slot['end_time'],
+                    'timezone' => $slot['timezone'] ?? 'UTC',
+                    'is_active' => $slot['is_active'] ?? true,
+                ]);
+            }
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function addOverride(LawyerProfile $profile, array $data): LawyerAvailabilityOverride
+    {
+        return LawyerAvailabilityOverride::query()->create([
+            'lawyer_profile_id' => $profile->id,
+            'date' => $data['date'],
+            'start_time' => $data['start_time'] ?? null,
+            'end_time' => $data['end_time'] ?? null,
+            'is_blocked' => $data['is_blocked'] ?? true,
+            'reason' => $data['reason'] ?? null,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updatePresence(LawyerProfile $profile, array $data): LawyerPresence
+    {
+        $presence = LawyerPresence::query()->firstOrCreate(
+            ['lawyer_profile_id' => $profile->id],
+            [
+                'status' => 'offline',
+                'current_load' => 0,
+                'max_concurrent' => (int) config('consultation.max_concurrent_consultations', 3),
+                'auto_assign_enabled' => true,
+            ],
+        );
+
+        $maxConcurrent = $data['max_concurrent'] ?? $presence->max_concurrent;
+
+        if (($data['status'] ?? null) === 'busy' && $presence->current_load >= $maxConcurrent) {
+            throw ApiException::conflict('Current load already reaches the configured maximum.', 'PRESENCE_LOAD_FULL');
+        }
+
+        $presence->update([
+            'status' => $data['status'],
+            'max_concurrent' => $maxConcurrent,
+            'auto_assign_enabled' => $data['auto_assign_enabled'] ?? $presence->auto_assign_enabled,
+            'socket_id' => $data['socket_id'] ?? $presence->socket_id,
+            'last_seen_at' => now(),
+        ]);
+
+        return $presence->fresh();
+    }
+
+    /**
+     * A lawyer whose last heartbeat is older than the configured TTL is offline,
+     * even if the stored status still says "online".
+     */
+    public static function isFresh(LawyerPresence $presence): bool
+    {
+        $lastSeenAt = $presence->last_seen_at;
+
+        if ($lastSeenAt === null) {
+            return false;
+        }
+
+        return $lastSeenAt->greaterThanOrEqualTo(
+            now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90)),
+        );
+    }
+
+    public function addBusySlot(LawyerProfile $profile, string $from, string $to, string $reason = 'consultation', ?int $consultationId = null): LawyerBusySlot
+    {
+        return LawyerBusySlot::query()->create([
+            'lawyer_profile_id' => $profile->id,
+            'consultation_id' => $consultationId,
+            'reason' => $reason,
+            'during' => "tstzrange('{$from}', '{$to}', '[)')",
+        ]);
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    public function availableSlots(LawyerProfile $profile, string $date, int $durationMinutes = 30): array
+    {
+        $day = (int) Carbon::parse($date)->dayOfWeek;
+        $override = LawyerAvailabilityOverride::query()
+            ->where('lawyer_profile_id', $profile->id)
+            ->where('date', $date)
+            ->first();
+
+        if ($override?->is_blocked) {
+            return [];
+        }
+
+        $weekly = LawyerAvailability::query()
+            ->where('lawyer_profile_id', $profile->id)
+            ->where('day_of_week', $day)
+            ->where('is_active', true)
+            ->orderBy('start_time')
+            ->get();
+
+        $slots = [];
+        foreach ($weekly as $availability) {
+            if ($override !== null && $override->start_time !== null && $override->end_time !== null) {
+                $windowStart = max((string) $availability->start_time, (string) $override->start_time);
+                $windowEnd = min((string) $availability->end_time, (string) $override->end_time);
+            } else {
+                $windowStart = (string) $availability->start_time;
+                $windowEnd = (string) $availability->end_time;
+            }
+
+            $cursor = Carbon::createFromFormat('Y-m-d H:i:s', $date.' '.$windowStart, $availability->timezone ?? 'UTC');
+            $end = Carbon::createFromFormat('Y-m-d H:i:s', $date.' '.$windowEnd, $availability->timezone ?? 'UTC');
+
+            while ($cursor->copy()->addMinutes($durationMinutes)->lessThanOrEqualTo($end)) {
+                $slotStart = $cursor->copy();
+                $slotEnd = $slotStart->copy()->addMinutes($durationMinutes);
+
+                if ($slotStart->isFuture() && ! $this->hasBusySlot($profile->id, $slotStart, $slotEnd)) {
+                    $slots[] = [
+                        'start' => $slotStart->toIso8601String(),
+                        'end' => $slotEnd->toIso8601String(),
+                    ];
+                }
+
+                $cursor->addMinutes(30);
+            }
+        }
+
+        return $slots;
+    }
+
+    private function hasBusySlot(int $lawyerProfileId, CarbonInterface $start, CarbonInterface $end): bool
+    {
+        return LawyerBusySlot::query()
+            ->where('lawyer_profile_id', $lawyerProfileId)
+            ->whereRaw("during && tstzrange(?, ?, '[)')", [
+                $start->toIso8601String(),
+                $end->toIso8601String(),
+            ])
+            ->exists();
+    }
+
+    public function isAvailable(LawyerProfile $profile, CarbonInterface $at, int $durationMinutes = 1): bool
+    {
+        $slots = LawyerAvailability::query()->where('lawyer_profile_id', $profile->id)
+            ->where('is_active', true)->get();
+
+        return $slots->contains(function (LawyerAvailability $slot) use ($profile, $at, $durationMinutes): bool {
+            $local = $at->copy()->setTimezone($slot->timezone ?? 'UTC');
+            $end = $local->copy()->addMinutes($durationMinutes);
+            if ($local->dayOfWeek !== (int) $slot->day_of_week || ! $local->isSameDay($end)) {
+                return false;
+            }
+
+            $override = LawyerAvailabilityOverride::query()->where('lawyer_profile_id', $profile->id)
+                ->where('date', $local->toDateString())->first();
+            if ($override?->is_blocked) {
+                return false;
+            }
+
+            $startTime = max($slot->start_time, $override?->start_time ?? $slot->start_time);
+            $endTime = min($slot->end_time, $override?->end_time ?? $slot->end_time);
+
+            return $local->format('H:i:s') >= $startTime && $end->format('H:i:s') <= $endTime;
+        });
+    }
+}

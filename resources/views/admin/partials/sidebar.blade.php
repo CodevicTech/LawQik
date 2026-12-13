@@ -1,0 +1,156 @@
+<aside class="admin-sidebar" id="adminSidebar">
+    <div class="brand">
+        <div class="brand-mark">L</div>
+        <div class="brand-text">
+            <strong>LegalAdvice</strong>
+            <small>Operations Console</small>
+        </div>
+    </div>
+
+    <nav>
+        <div class="nav-label">Overview</div>
+        <a class="nav-link {{ request()->is('admin') ? 'active' : '' }}" href="{{ url('/admin') }}">
+            <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/reports*') ? 'active' : '' }}" href="{{ url('/admin/reports') }}">
+            <i class="bi bi-file-earmark-bar-graph"></i><span>Reports &amp; exports</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/audit-logs*') ? 'active' : '' }}" href="{{ url('/admin/audit-logs') }}">
+            <i class="bi bi-journal-check"></i><span>Audit logs</span>
+        </a>
+
+        <div class="nav-label">People</div>
+        <a class="nav-link {{ request()->is('admin/customers*') ? 'active' : '' }}" href="{{ url('/admin/customers') }}">
+            <i class="bi bi-people"></i><span>Customers</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/lawyers*') ? 'active' : '' }}" href="{{ url('/admin/lawyers') }}">
+            <i class="bi bi-person-badge"></i><span>Lawyers</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/verifications*') ? 'active' : '' }}" href="{{ url('/admin/verifications') }}">
+            <i class="bi bi-shield-check"></i><span>Verification queue</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/admin-users*') ? 'active' : '' }}" href="{{ url('/admin/admin-users') }}">
+            <i class="bi bi-person-lock"></i><span>Admin users &amp; roles</span>
+        </a>
+
+        <div class="nav-label">Catalog</div>
+        <a class="nav-link {{ request()->is('admin/categories*') ? 'active' : '' }}" href="{{ url('/admin/categories') }}">
+            <i class="bi bi-diagram-3"></i><span>Expertise categories</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/subcategories*') ? 'active' : '' }}" href="{{ url('/admin/subcategories') }}">
+            <i class="bi bi-list-nested"></i><span>Subcategories</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/locations*') ? 'active' : '' }}" href="{{ url('/admin/locations') }}">
+            <i class="bi bi-geo-alt"></i><span>States, districts, cities</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/pricing*') ? 'active' : '' }}" href="{{ url('/admin/pricing') }}">
+            <i class="bi bi-cash-coin"></i><span>Consultation pricing</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/ai-credits*') ? 'active' : '' }}" href="{{ route('admin.ai-credits.index') }}">
+            <i class="bi bi-stars"></i><span>AI credit packages</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/service-fees*') ? 'active' : '' }}" href="{{ url('/admin/service-fees') }}">
+            <i class="bi bi-receipt"></i><span>Service fees</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/consultation-packages*') ? 'active' : '' }}" href="{{ url('/admin/consultation-packages') }}">
+            <i class="bi bi-clock-history"></i><span>Fixed session packages</span>
+        </a>
+
+        <div class="nav-label">Consultations</div>
+        <a class="nav-link {{ request()->is('admin/appointments*') ? 'active' : '' }}" href="{{ url('/admin/appointments') }}">
+            <i class="bi bi-calendar-event"></i><span>Appointments</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/instant*') ? 'active' : '' }}" href="{{ url('/admin/instant') }}">
+            <i class="bi bi-lightning-charge"></i><span>Instant monitoring</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/consultations*') ? 'active' : '' }}" href="{{ url('/admin/consultations') }}">
+            <i class="bi bi-chat-square-text"></i><span>Consultation history</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/written-advice*') ? 'active' : '' }}" href="{{ url('/admin/written-advice') }}">
+            <i class="bi bi-file-earmark-text"></i><span>Written advice</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/document-analysis*') ? 'active' : '' }}" href="{{ url('/admin/document-analysis') }}">
+            <i class="bi bi-file-earmark-break"></i><span>Document analysis</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/drafting*') ? 'active' : '' }}" href="{{ url('/admin/drafting') }}">
+            <i class="bi bi-pencil-square"></i><span>Drafting &amp; approvals</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/reviews*') ? 'active' : '' }}" href="{{ url('/admin/reviews') }}">
+            <i class="bi bi-stars"></i><span>Reviews &amp; ratings</span>
+        </a>
+
+        <div class="nav-label">Finance</div>
+        <a class="nav-link {{ request()->is('admin/payments*') ? 'active' : '' }}" href="{{ url('/admin/payments') }}">
+            <i class="bi bi-credit-card"></i><span>Payments</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/refunds*') ? 'active' : '' }}" href="{{ url('/admin/refunds') }}">
+            <i class="bi bi-arrow-return-left"></i><span>Refunds</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/commission*') ? 'active' : '' }}" href="{{ url('/admin/commission') }}">
+            <i class="bi bi-percent"></i><span>Platform commission</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/earnings*') ? 'active' : '' }}" href="{{ url('/admin/earnings') }}">
+            <i class="bi bi-wallet2"></i><span>Lawyer earnings</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/withdrawals*') ? 'active' : '' }}" href="{{ url('/admin/withdrawals') }}">
+            <i class="bi bi-bank"></i><span>Withdrawal requests</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/reconciliations*') ? 'active' : '' }}" href="{{ url('/admin/reconciliations') }}">
+            <i class="bi bi-clipboard-check"></i><span>Reconciliation</span>
+        </a>
+
+        <div class="nav-label">Support &amp; content</div>
+        <a class="nav-link {{ request()->is('admin/complaints*') ? 'active' : '' }}" href="{{ url('/admin/complaints') }}">
+            <i class="bi bi-exclamation-octagon"></i><span>Complaints</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/tickets*') ? 'active' : '' }}" href="{{ url('/admin/tickets') }}">
+            <i class="bi bi-life-preserver"></i><span>Support tickets</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/notifications*') ? 'active' : '' }}" href="{{ url('/admin/notifications') }}">
+            <i class="bi bi-bell"></i><span>Notifications</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/offers*') ? 'active' : '' }}" href="{{ url('/admin/offers') }}">
+            <i class="bi bi-tag"></i><span>Offers &amp; coupons</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/sources*') ? 'active' : '' }}" href="{{ url('/admin/sources') }}">
+            <i class="bi bi-journal-bookmark"></i><span>AI legal sources</span>
+        </a>
+        @if(auth()->user()->hasRole('admin'))
+        <a class="nav-link" href="{{ route('admin.publications.index') }}"><i class="bi bi-newspaper"></i><span>Legal publications</span></a>
+        @endif
+        <a class="nav-link {{ request()->is('admin/banners*') ? 'active' : '' }}" href="{{ url('/admin/banners') }}">
+            <i class="bi bi-image"></i><span>Homepage banners</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/faqs*') ? 'active' : '' }}" href="{{ url('/admin/faqs') }}">
+            <i class="bi bi-question-circle"></i><span>FAQs &amp; pages</span>
+        </a>
+
+        <div class="nav-label">App customisation</div>
+        @if(auth()->user()->hasRole('admin'))
+            @foreach (['client' => 'Client app', 'lawyer' => 'Lawyer app'] as $app => $label)
+                <a class="nav-link {{ request()->route('app') === $app ? 'active' : '' }}" href="{{ route('admin.apps.customisation', $app) }}">
+                    <i class="bi bi-phone"></i><span>{{ $label }}</span>
+                </a>
+            @endforeach
+        @endif
+        <div class="nav-label">System</div>
+        <a class="nav-link {{ request()->is('admin/settings') ? 'active' : '' }}" href="{{ route('admin.settings.index') }}">
+            <i class="bi bi-sliders2"></i><span>Platform settings</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/settings/assignment*') ? 'active' : '' }}" href="{{ route('admin.settings.assignment') }}">
+            <i class="bi bi-shuffle"></i><span>Assignment settings</span>
+        </a>
+        <a class="nav-link" href="{{ route('admin.api-settings.index') }}#smtp">
+            <i class="bi bi-envelope"></i><span>SMTP email</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/api-settings*') ? 'active' : '' }}" href="{{ route('admin.api-settings.index') }}">
+            <i class="bi bi-hdd-network"></i><span>API service</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/lawyer-price-requests*') ? 'active' : '' }}" href="{{ route('admin.lawyer-price-requests.index') }}">
+            <i class="bi bi-cash-stack"></i><span>Lawyer price requests</span>
+        </a>
+        <a class="nav-link {{ request()->is('admin/pricing/minimum*') ? 'active' : '' }}" href="{{ route('admin.pricing.minimum') }}">
+            <i class="bi bi-cash-coin"></i><span>Chat minimum price</span>
+        </a>
+    </nav>
+</aside>

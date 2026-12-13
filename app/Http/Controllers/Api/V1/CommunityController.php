@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class CommunityController extends Controller
+{
+    public const SECTIONS = ['news', 'codes', 'judgments', 'learning'];
+
+    public const ADVICE_CATEGORIES = ['Civil', 'Family Matter', 'Criminal', 'Property', 'Consumer', 'Employment', 'Taxation', 'Other'];
+
+    public const NEWS_CATEGORIES = [
+        'general' => 'General',
+        'legislation' => 'Legislation',
+        'court-rulings' => 'Court rulings',
+        'policy' => 'Policy',
+        'legal-awareness' => 'Legal awareness',
+    ];
+
+    public function viewPost(int $post): JsonResponse
+    {
+        DB::table('community_posts')->where('id', $post)->whereNull('hidden_at')->increment('views');
+
+        return ApiResponse::success([]);
+    }
+
+    public function bookmark(Request $request, int $post): JsonResponse
+    {
+        abort_unless(DB::table('community_posts')->where('id', $post)->where('section', 'news')->whereNull('hidden_at')->exists(), 404);
+        $request->validate(['saved' => 'required|boolean']);
+        $key = ['post_id' => $post, 'user_id' => $request->user()->id];
+        if ($request->boolean('saved')) {
+            DB::table('news_bookmarks')->insertOrIgnore($key);
+        } else {
+            DB::table('news_bookmarks')->where($key)->delete();
+        }
+
+        return ApiResponse::success(['saved' => $request->boolean('saved')]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->validate(['section' => ['required', Rule::in([...self::SECTIONS, 'advice'])], 'q' => ['nullable', 'string', 'max:200'], 'status' => ['nullable', Rule::in(['Answered', 'Unanswered'])], 'category' => ['nullable', Rule::in(array_keys(self::NEWS_CATEGORIES))]]);
+        $answers = DB::table('community_responses as answer')
+            ->join('users as advocate', 'advocate.id', '=', 'answer.user_id')
+            ->whereColumn('answer.post_id', 'p.id')
+            ->when($data['section'] === 'advice', fn ($query) => $query->where('advocate.account_type', 'lawyer'));
+        $saved = DB::table('news_bookmarks as b')->whereColumn('b.post_id', 'p.id')->where('b.user_id', $request->user()->id);
+        $posts = DB::table('community_posts as p')->join('users as u', 'u.id', '=', 'p.user_id')
+            ->when($request->boolean('saved'), fn ($query) => $query->whereExists(clone $saved))
+            ->where('p.section', $data['section'])->whereNull('p.hidden_at')->when(! empty($data['q']), fn ($query) => $query->whereAny(['p.title', 'p.body'], 'ilike', '%'.$data['q'].'%'))
+            ->when($data['section'] === 'news' && isset($data['category']), fn ($query) => $query->where('p.category', $data['category']))
+            ->when(! empty($data['status']), function ($query) use ($data, $answers): void {
+                $query->whereExists((clone $answers)->select('answer.id'), 'and', $data['status'] === 'Unanswered');
+            })->orderByDesc('p.id')
+            ->select('p.id', 'p.title', 'p.body', 'p.created_at', 'u.name as author', 'p.demo_key', 'p.category', 'p.cover_url')
+            ->selectSub((clone $answers)->selectRaw('count(*)'), 'response_count')
+            ->addSelect('p.views', 'p.news_content')
+            ->selectSub((clone $saved)->selectRaw('count(*)'), 'saved')
+            ->selectSub((clone $answers)->leftJoin('attachments as avatar', 'avatar.id', '=', 'advocate.avatar_attachment_id')
+                ->selectRaw('case when avatar.is_private = false then avatar.disk_path end')->latest('answer.id')->limit(1), 'answer_avatar')
+            ->selectSub((clone $answers)->select('advocate.name')->latest('answer.id')->limit(1), 'answer_author')
+            ->simplePaginate(20);
+
+        $result = $posts->toArray();
+        foreach ($result['data'] as $post) {
+            if (str_starts_with($post->demo_key ?? '', 'community-preview-')) {
+                $post->title = preg_replace('/^Demo(?: question| judgment summary)?:\s*/i', '', $post->title);
+                if ($data['section'] !== 'advice') {
+                    $post->title = 'Illustration · '.$post->title;
+                }
+            }
+        }
+        if ($data['section'] === 'news') {
+            foreach ($result['data'] as $story) {
+                $story->news_content = json_decode($story->news_content ?? '[]', true);
+                if (! $story->cover_url) {
+                    $story->cover_url = collect($story->news_content)->firstWhere('image', '!=', null)['image'] ?? null;
+                }
+            }
+            $result['categories'] = DB::table('community_posts')->where('section', 'news')->whereNull('hidden_at')->distinct()->pluck('category');
+        }
+
+        return ApiResponse::success($result);
+    }
+
+    public function question(Request $request): JsonResponse
+    {
+        $data = $request->validate(['title' => ['required', 'string', 'max:200'], 'body' => ['required', 'string', 'max:5000'], 'category' => ['nullable', Rule::in(self::ADVICE_CATEGORIES)]]);
+        $id = DB::table('community_posts')->insertGetId([...$data, 'category' => $data['category'] ?? 'Other', 'section' => 'advice', 'user_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        return ApiResponse::success(['id' => $id], status: 201);
+    }
+
+    public function responses(int $post): JsonResponse
+    {
+        abort_unless(DB::table('community_posts')->where('id', $post)->whereNull('hidden_at')->exists(), 404);
+        $items = DB::table('community_responses as r')->join('users as u', 'u.id', '=', 'r.user_id')
+            ->leftJoin('lawyer_profiles as lawyer', 'lawyer.user_id', '=', 'u.id')
+            ->leftJoin('attachments as avatar', function ($join): void {
+                $join->on('avatar.id', '=', 'u.avatar_attachment_id')->where('avatar.is_private', false);
+            })
+            ->leftJoin('community_responses as parent', 'parent.id', '=', 'r.parent_id')
+            ->leftJoin('users as writer', 'writer.id', '=', 'parent.user_id')
+            ->where('r.post_id', $post)->orderByDesc('r.id')
+            ->select('r.id', 'r.body', 'r.parent_id', 'u.name as author', 'u.account_type as role', 'writer.name as reply_to', 'parent.body as parent_body', 'lawyer.id as lawyer_profile_id', 'avatar.disk_path as avatar_path', 'r.created_at')
+            ->simplePaginate(40);
+
+        return ApiResponse::success($items);
+    }
+
+    public function respond(Request $request, int $post): JsonResponse
+    {
+        $entry = DB::table('community_posts')->whereNull('hidden_at')->find($post);
+        abort_unless($entry, 404);
+        $advice = $entry->section === 'advice';
+        abort_unless($advice ? $request->user()->hasRole('lawyer') : $entry->section === 'news', 403);
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:5000'],
+            'parent_id' => [$advice ? 'prohibited' : 'nullable', 'integer', Rule::exists('community_responses', 'id')->where('post_id', $post)],
+        ]);
+        $id = DB::table('community_responses')->insertGetId([...$data, 'user_id' => $request->user()->id, 'post_id' => $post, 'created_at' => now(), 'updated_at' => now()]);
+
+        return ApiResponse::success(['id' => $id], status: 201);
+    }
+}

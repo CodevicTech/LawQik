@@ -1,0 +1,2023 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Events\AssignmentStatusUpdated;
+use App\Events\CallSignaling;
+use App\Events\ConsultationStatusChanged;
+use App\Events\MessageSent;
+use App\Events\OfferReceived;
+use App\Exceptions\ApiException;
+use App\Jobs\AssignConsultation;
+use App\Models\Attachment;
+use App\Models\CallParticipant;
+use App\Models\CallSession;
+use App\Models\CancellationPolicy;
+use App\Models\Consultation;
+use App\Models\ConsultationCancellation;
+use App\Models\ConsultationEvent;
+use App\Models\ConsultationExcludedLawyer;
+use App\Models\ConsultationMessage;
+use App\Models\ConsultationNote;
+use App\Models\ConsultationOffer;
+use App\Models\ConsultationPackage;
+use App\Models\ConsultationReview;
+use App\Models\ConsultationType;
+use App\Models\ConsultationWaitRequest;
+use App\Models\ExpertiseSubcategory;
+use App\Models\LawyerAvailability;
+use App\Models\LawyerAvailabilityOverride;
+use App\Models\LawyerBusySlot;
+use App\Models\LawyerPresence;
+use App\Models\LawyerProfile;
+use App\Models\Payment;
+use App\Models\PriceQuote;
+use App\Models\Refund;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class ConsultationService
+{
+    private const ACTIVE_ASSIGNMENT_STATUSES = ['awaiting_assignment', 'offer_sent', 'waiting_customer_decision'];
+
+    private const TERMINAL_CONSULTATION_STATUSES = ['completed', 'cancelled', 'expired', 'refunded', 'assignment_failed'];
+
+    private const MESSAGE_DEDUPE_TTL_SECONDS = 86400;
+
+    public function __construct(
+        private readonly PricingService $pricingService,
+        private readonly NotificationService $notificationService,
+        private readonly LedgerService $ledgerService,
+        private readonly Container $container,
+        private readonly AvailabilityService $availabilityService,
+        private readonly AssignmentSettingsService $assignmentSettings,
+    ) {}
+
+    private function maxAttempts(): int
+    {
+        return max(1, $this->assignmentSettings->int(
+            'assignment.max_attempts',
+            (int) config('consultation.assignment.max_attempts', (int) config('consultation.max_offers_per_consultation', 5)),
+        ));
+    }
+
+    private function lawyerResponseTimeoutSeconds(): int
+    {
+        return max(1, $this->assignmentSettings->int(
+            'assignment.lawyer_response_timeout_seconds',
+            (int) config('consultation.assignment.lawyer_response_timeout_seconds', (int) config('consultation.offer_ttl_seconds', 30)),
+        ));
+    }
+
+    private function customerWaitTimeoutSeconds(): int
+    {
+        return max(1, $this->assignmentSettings->int(
+            'assignment.customer_wait_timeout_seconds',
+            (int) config('consultation.assignment.customer_wait_timeout_seconds', (int) config('consultation.wait_decision_ttl_seconds', 45)),
+        ));
+    }
+
+    private function autoReassignEnabled(): bool
+    {
+        return $this->assignmentSettings->bool(
+            'assignment.auto_reassign_enabled',
+            (bool) config('consultation.assignment.auto_reassign_enabled', true),
+        );
+    }
+
+    private function assignmentPriority(): int
+    {
+        return $this->assignmentSettings->int(
+            'assignment.priority',
+            (int) config('consultation.assignment.priority', 0),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function refundRules(): array
+    {
+        /** @var array<string, mixed> $rules */
+        $rules = $this->assignmentSettings->json(
+            'assignment.refund_rules',
+            (array) config('consultation.assignment.refund_rules', []),
+        );
+
+        return $rules;
+    }
+
+    private function shouldRefundFailedAssignment(): bool
+    {
+        $rules = $this->refundRules();
+
+        foreach (['refund_on_assignment_failure', 'refund_on_failure', 'full_refund_on_failure'] as $key) {
+            if (array_key_exists($key, $rules)) {
+                return (bool) $rules[$key];
+            }
+        }
+
+        if (array_key_exists('failed_assignment_refund_bps', $rules)) {
+            return (int) $rules['failed_assignment_refund_bps'] > 0;
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array{refund_minor: int, fee_minor: int, rate_bps: int}
+     */
+    private function assignmentFailureRefundTerms(int $paidMinor): array
+    {
+        $rules = $this->refundRules();
+        $rawRate = $rules['failed_assignment_refund_bps'] ?? $rules['refund_rate_bps'] ?? 10000;
+        $rateBps = max(0, min(10000, (int) $rawRate));
+        $feeMinor = max(0, (int) ($rules['fee_minor'] ?? 0));
+        $refundMinor = max(0, min($paidMinor, (int) round($paidMinor * $rateBps / 10000) - $feeMinor));
+
+        return [
+            'refund_minor' => $refundMinor,
+            'fee_minor' => $feeMinor,
+            'rate_bps' => $rateBps,
+        ];
+    }
+
+    private function dispatchAssignment(Consultation $consultation, bool $gateOnAutoReassign = true): void
+    {
+        if ($gateOnAutoReassign && ! $this->autoReassignEnabled()) {
+            return;
+        }
+
+        $job = new AssignConsultation($consultation->id);
+
+        if (app()->runningUnitTests()) {
+            dispatch($job);
+
+            return;
+        }
+
+        DB::afterCommit(static fn () => dispatch($job));
+    }
+
+    /**
+     * @return array{refund_rate_bps: int, fee_minor: int}
+     */
+    private function cancellationPolicyTerms(Consultation $consultation): array
+    {
+        $noticeHours = 0.0;
+        if ($consultation->scheduled_at !== null) {
+            $noticeHours = max(0.0, now()->diffInHours($consultation->scheduled_at, false));
+        }
+
+        $specificity = [
+            'subcategory' => 4,
+            'consultation_type' => 3,
+            'category' => 2,
+            'global' => 1,
+        ];
+
+        $policies = CancellationPolicy::query()
+            ->where('is_active', true)
+            ->where('effective_from', '<=', now())
+            ->where(fn (Builder $query): Builder => $query->whereNull('effective_to')->orWhere('effective_to', '>', now()))
+            ->get()
+            ->filter(function (CancellationPolicy $policy) use ($consultation): bool {
+                $scopeId = match ($policy->scope_type) {
+                    'subcategory' => $consultation->subcategory_id,
+                    'consultation_type' => $consultation->consultation_type_id,
+                    'category' => $consultation->category_id,
+                    'global' => null,
+                    default => null,
+                };
+
+                return $policy->scope_type === 'global'
+                    || ($scopeId !== null && (int) $policy->scope_id === $scopeId);
+            })
+            ->sort(function (CancellationPolicy $left, CancellationPolicy $right) use ($specificity): int {
+                $byScope = ($specificity[$right->scope_type] ?? 0) <=> ($specificity[$left->scope_type] ?? 0);
+
+                return $byScope !== 0
+                    ? $byScope
+                    : ((int) $right->hours_before <=> (int) $left->hours_before);
+            })
+            ->values();
+
+        $eligible = $policies->filter(fn (CancellationPolicy $policy): bool => (int) $policy->hours_before <= $noticeHours);
+        $policy = ($eligible->isNotEmpty() ? $eligible : $policies)->first();
+
+        if ($policy === null) {
+            return ['refund_rate_bps' => 10000, 'fee_minor' => 0];
+        }
+
+        return [
+            'refund_rate_bps' => (int) $policy->refund_rate_bps,
+            'fee_minor' => max(0, (int) $policy->fee_minor),
+        ];
+    }
+
+    /**
+     * @return array{fee_minor: int, refund_minor: int, rate_bps: int}
+     */
+    private function refundTerms(Consultation $consultation, int $paidMinor): array
+    {
+        $terms = $this->cancellationPolicyTerms($consultation);
+        $rateBps = max(0, min(10000, $terms['refund_rate_bps']));
+        $feeMinor = $terms['fee_minor'];
+        $refundMinor = max(0, min($paidMinor, (int) round($paidMinor * $rateBps / 10000) - $feeMinor));
+
+        return [
+            'fee_minor' => $feeMinor,
+            'refund_minor' => $refundMinor,
+            'rate_bps' => $rateBps,
+        ];
+    }
+
+    private function hasActiveRefund(Payment $payment): bool
+    {
+        return Refund::query()
+            ->where('payment_id', $payment->id)
+            ->whereIn('status', ['requested', 'approved', 'processing', 'completed'])
+            ->exists();
+    }
+
+    private function refundCapturedPayment(
+        Consultation $consultation,
+        int $amountMinor,
+        string $reason,
+        ?User $actor,
+    ): ?Refund {
+        if ($amountMinor <= 0) {
+            return null;
+        }
+
+        $payment = $consultation->payments()->where('status', 'captured')->latest('id')->first();
+        if ($payment === null || $this->hasActiveRefund($payment)) {
+            return null;
+        }
+
+        /** @var PaymentService $paymentService */
+        $paymentService = $this->container->make(PaymentService::class);
+
+        return $paymentService->refund($payment, $amountMinor, $reason, $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createAppointment(User $customer, array $data): Consultation
+    {
+        $type = ConsultationType::query()->where('code', $data['consultation_type_code'])->firstOrFail();
+        $subcategory = ExpertiseSubcategory::query()->findOrFail($data['subcategory_id']);
+        $lawyer = LawyerProfile::query()->findOrFail($data['lawyer_profile_id']);
+
+        if ($lawyer->verification_status !== 'approved' || ! $lawyer->is_active) {
+            throw ApiException::conflict('The selected lawyer is not available.', 'LAWYER_NOT_VERIFIED');
+        }
+
+        $durationMinutes = (int) ($data['duration_minutes'] ?? $type->initial_minutes);
+
+        if (! ConsultationPackage::isAllowedDuration($durationMinutes)) {
+            throw ApiException::validation(
+                'Consultations are only available in 15, 30 or 45 minute sessions.',
+                ['duration_minutes' => ['The duration must be 15, 30 or 45 minutes.']],
+            );
+        }
+
+        if (! in_array($type->code, $lawyer->consultation_modes ?? ['chat', 'voice', 'video'], true)) {
+            throw ApiException::conflict('The advocate does not offer this consultation mode.', 'LAWYER_MODE_UNAVAILABLE');
+        }
+
+        $this->assertAppointmentSlotIsFree($lawyer->id, (string) $data['scheduled_at'], $durationMinutes);
+
+        $quote = $this->pricingService->quote(
+            $customer,
+            $type->code,
+            $subcategory->id,
+            $durationMinutes,
+            $lawyer->id,
+        );
+
+        return DB::transaction(function () use ($customer, $type, $subcategory, $lawyer, $quote, $data): Consultation {
+            $consultation = $this->createConsultation($customer, $type, $subcategory, $quote, [
+                'mode' => 'appointment',
+                'status' => 'pending_payment',
+                'lawyer_profile_id' => $lawyer->id,
+                'scheduled_at' => $data['scheduled_at'],
+                'metadata' => ['notes' => $data['notes'] ?? null],
+            ]);
+
+            $this->recordEvent($consultation, 'customer', $customer->id, 'created', null, 'pending_payment');
+
+            return $consultation->load(['consultationType', 'subcategory', 'lawyerProfile']);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createInstant(User $customer, array $data): Consultation
+    {
+        $type = ConsultationType::query()->where('code', $data['consultation_type_code'])->firstOrFail();
+        $subcategory = ExpertiseSubcategory::query()->findOrFail($data['subcategory_id']);
+
+        $durationMinutes = (int) ($data['duration_minutes'] ?? $type->initial_minutes);
+
+        if (! ConsultationPackage::isAllowedDuration($durationMinutes)) {
+            throw ApiException::validation(
+                'Consultations are only available in 15, 30 or 45 minute sessions.',
+                ['duration_minutes' => ['The duration must be 15, 30 or 45 minutes.']],
+            );
+        }
+
+        $quote = $this->pricingService->quote(
+            $customer,
+            $type->code,
+            $subcategory->id,
+            $durationMinutes,
+        );
+
+        return DB::transaction(function () use ($customer, $type, $subcategory, $quote, $data): Consultation {
+            $consultation = $this->createConsultation($customer, $type, $subcategory, $quote, [
+                'mode' => 'instant',
+                'status' => 'pending_payment',
+                'metadata' => [
+                    'state_id' => $data['state_id'] ?? null,
+                    'city_id' => $data['city_id'] ?? null,
+                    'notes' => $data['notes'] ?? null,
+                    'preferred_lawyer_profile_id' => $data['preferred_lawyer_profile_id'] ?? null,
+                ],
+            ]);
+
+            $this->recordEvent($consultation, 'customer', $customer->id, 'created', null, 'pending_payment');
+
+            return $consultation->load(['consultationType', 'subcategory']);
+        });
+    }
+
+    /**
+     * Rejects a requested appointment before payment when the lawyer already
+     * has a busy slot or another live appointment overlapping that window.
+     */
+    private function assertAppointmentSlotIsFree(int $lawyerProfileId, string $scheduledAt, int $durationMinutes): void
+    {
+        $start = CarbonImmutable::parse($scheduledAt);
+        $end = $start->addMinutes(max(1, $durationMinutes));
+
+        $busy = LawyerBusySlot::query()
+            ->where('lawyer_profile_id', $lawyerProfileId)
+            ->whereRaw("during && tstzrange(?, ?, '[)')", [
+                $start->toIso8601String(),
+                $end->toIso8601String(),
+            ])
+            ->exists();
+
+        if ($busy) {
+            throw ApiException::conflict(
+                'That time is no longer available. Please choose another slot.',
+                'APPOINTMENT_SLOT_UNAVAILABLE',
+            );
+        }
+
+        $appointments = Consultation::query()
+            ->where('lawyer_profile_id', $lawyerProfileId)
+            ->where('mode', 'appointment')
+            ->whereNotIn('status', ['cancelled', 'completed', 'expired', 'refunded'])
+            ->whereBetween('scheduled_at', [
+                $start->subMinutes(240)->toIso8601String(),
+                $end->toIso8601String(),
+            ])
+            ->get(['scheduled_at', 'expected_duration_minutes']);
+
+        foreach ($appointments as $appointment) {
+            $existingStart = CarbonImmutable::parse($appointment->scheduled_at);
+            $existingEnd = $existingStart->addMinutes(max(1, (int) $appointment->expected_duration_minutes));
+
+            if ($start->lessThan($existingEnd) && $end->greaterThan($existingStart)) {
+                throw ApiException::conflict(
+                    'That time is already booked. Please choose another slot.',
+                    'APPOINTMENT_SLOT_UNAVAILABLE',
+                );
+            }
+        }
+    }
+
+    /**
+     * Called by the payment service after a successful capture.
+     */
+    public function activateAfterPayment(Consultation $consultation): void
+    {
+        if (! in_array($consultation->status, ['pending_payment'], true)) {
+            return;
+        }
+
+        DB::transaction(function () use ($consultation): void {
+            $consultation = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+            if ($consultation->status !== 'pending_payment') {
+                return;
+            }
+            if ($consultation->mode === 'appointment') {
+                $consultation->update([
+                    'metadata' => array_merge($consultation->metadata ?? [], [
+                        'preferred_lawyer_profile_id' => $consultation->lawyer_profile_id,
+                    ]),
+                    'lawyer_profile_id' => null,
+                    'expires_at' => now()->addMinutes(30)->min($consultation->scheduled_at),
+                ]);
+            }
+            $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
+            $this->publishAssignmentStatus($consultation, 'searching', 'Finding an expert lawyer.');
+            $this->dispatchAssignment($consultation, false);
+        });
+    }
+
+    public function assignNext(Consultation $consultation): ?ConsultationOffer
+    {
+        if ($consultation->status !== 'awaiting_assignment') {
+            return null;
+        }
+
+        return DB::transaction(function () use ($consultation): ?ConsultationOffer {
+            /** @var Consultation $locked */
+            $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== 'awaiting_assignment' || $locked->expires_at?->isPast()) {
+                throw ApiException::conflict('This consultation is no longer awaiting assignment.', 'ASSIGNMENT_STALE');
+            }
+
+            $attempt = (int) $locked->assignment_attempts + 1;
+            if ($attempt > $this->maxAttempts()) {
+                $this->markAssignmentFailed($locked, 'max_attempts_exceeded');
+
+                return null;
+            }
+
+            $activeExclusions = ConsultationExcludedLawyer::query()
+                ->where('consultation_id', $locked->id)
+                ->where(fn (Builder $query): Builder => $query->whereNull('excluded_until')->orWhere('excluded_until', '>', now()))
+                ->pluck('lawyer_profile_id')
+                ->all();
+
+            $previouslyOffered = ConsultationOffer::query()
+                ->where('consultation_id', $locked->id)
+                ->pluck('lawyer_profile_id')
+                ->all();
+
+            $excluded = array_values(array_unique(array_merge($activeExclusions, $previouslyOffered)));
+            $blockedUsers = DB::table('user_blocks')->where('blocker_id', $locked->customer_id)->pluck('blocked_id')->all();
+            $appointment = $locked->mode === 'appointment';
+            $preferred = (int) data_get($locked->metadata, 'preferred_lawyer_profile_id');
+            $windowStart = $appointment ? CarbonImmutable::parse($locked->scheduled_at) : CarbonImmutable::now();
+            $windowEnd = $windowStart->addMinutes(max(1, (int) $locked->expected_duration_minutes));
+
+            $previous = LawyerProfile::query()->with('languages')->find(data_get($locked->metadata, 'callback_previous_lawyer'));
+            $candidates = LawyerProfile::query()
+                ->with(['presence', 'user', 'languages', 'practiceState'])
+                ->where('verification_status', 'approved')
+                ->where('is_active', true)
+                ->where(fn (Builder $query) => $query->where('accepts_instant', true)
+                    ->when($appointment, fn (Builder $query) => $query->orWhereKey($preferred)))
+                ->where(fn (Builder $query): Builder => $query->whereNull('consultation_modes')
+                    ->orWhereJsonContains('consultation_modes', $locked->consultationType->code))
+                ->whereNotIn('id', $excluded)
+                ->whereHas('expertise', fn (Builder $query): Builder => $query
+                    ->where('subcategory_id', $locked->subcategory_id)
+                    ->where('is_active', true))
+                ->when(! $appointment, fn (Builder $query) => $query->whereHas('presence', fn (Builder $query): Builder => $query
+                    ->where('status', 'online')
+                    ->where('auto_assign_enabled', true)
+                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90)))))
+                ->get()
+                ->filter(function (LawyerProfile $profile) use ($blockedUsers, $windowStart, $windowEnd, $appointment, $preferred, $locked): bool {
+                    $presence = $profile->presence;
+
+                    if ((! ($appointment && $profile->id === $preferred) && ($presence === null
+                        || $presence->status !== 'online'
+                        || ! $presence->auto_assign_enabled
+                        || ! AvailabilityService::isFresh($presence)
+                        || $presence->current_load >= $presence->max_concurrent))
+                        || in_array($profile->user_id, $blockedUsers, true)) {
+                        return false;
+                    }
+
+                    $hasSchedule = LawyerAvailability::query()
+                        ->where('lawyer_profile_id', $profile->id)
+                        ->exists();
+                    $hasOverride = LawyerAvailabilityOverride::query()
+                        ->where('lawyer_profile_id', $profile->id)
+                        ->where('date', $windowStart->copy()->setTimezone('Asia/Kolkata')->toDateString())
+                        ->exists();
+
+                    if (($hasSchedule || $hasOverride) && ! $this->availabilityService->isAvailable($profile, $windowStart, (int) $locked->expected_duration_minutes)) {
+                        return false;
+                    }
+
+                    return ! LawyerBusySlot::query()
+                        ->where('lawyer_profile_id', $profile->id)
+                        ->whereRaw("during && tstzrange(?, ?, '[)')", [
+                            $windowStart->toIso8601String(),
+                            $windowEnd->toIso8601String(),
+                        ])
+                        ->exists();
+                })
+                ->map(function (LawyerProfile $profile) use ($locked, $previous): array {
+                    /** @var LawyerPresence $presence */
+                    $presence = $profile->presence;
+                    $score = (float) config('consultation.scoring.exact_subcategory', 40);
+
+                    if ((int) data_get($locked->metadata ?? [], 'preferred_lawyer_profile_id') === $profile->id) {
+                        $score += (float) config('consultation.scoring.preferred_lawyer', 100);
+                    }
+
+                    if ($profile->practice_state_id !== null
+                        && data_get($locked->metadata ?? [], 'state_id') === $profile->practice_state_id) {
+                        $score += (float) config('consultation.scoring.jurisdiction', 20);
+                    }
+
+                    if ($presence && $presence->current_load < $presence->max_concurrent) {
+                        $score += (float) config('consultation.scoring.load', 10);
+                    }
+
+                    $score += min((float) config('consultation.scoring.rating', 8), (float) $profile->average_rating * 2);
+
+                    if ($profile->avg_response_seconds <= 60) {
+                        $score += (float) config('consultation.scoring.response_speed', 5);
+                    }
+
+                    if ($profile->languages->contains('language_code', $locked->customer->preferred_language)) {
+                        $score += (float) config('consultation.scoring.language', 2);
+                    }
+
+                    $score += random_int(0, (int) config('consultation.scoring.jitter_max', 3));
+
+                    return [
+                        'profile' => $profile,
+                        'callback_match' => $previous === null ? [] : [
+                            $profile->languages->contains('language_code', $locked->customer->preferred_language) ? 0 : 1,
+                            $profile->languages->pluck('language_code')->intersect($previous->languages->pluck('language_code'))->isNotEmpty() ? 0 : 1,
+                            abs((int) $profile->experience_years - (int) $previous->experience_years),
+                        ],
+                        'score' => round($score, 2),
+                        'priority' => (int) ($profile->getAttribute('priority') ?? $locked->priority),
+                    ];
+                })
+                ->sort(function (array $left, array $right) use ($locked, $previous): int {
+                    if ($previous === null) {
+                        $preferred = (int) data_get($locked->metadata, 'preferred_lawyer_profile_id');
+                        $preference = (int) ($right['profile']->id === $preferred) <=> (int) ($left['profile']->id === $preferred);
+                        if ($preference !== 0) {
+                            return $preference;
+                        }
+                    }
+                    $match = $left['callback_match'] <=> $right['callback_match'];
+                    if ($match !== 0) {
+                        return $match;
+                    }
+                    $byPriority = $right['priority'] <=> $left['priority'];
+
+                    return $byPriority !== 0 ? $byPriority : ($right['score'] <=> $left['score']);
+                })
+                ->values();
+
+            if ($candidates->isEmpty()) {
+                return null;
+            }
+
+            /** @var array{profile: LawyerProfile, score: float, priority: int} $chosen */
+            $chosen = $candidates->first();
+
+            $this->transition($locked, 'offer_sent', 'system', null, 'awaiting_assignment');
+            $updatedAttempts = Consultation::query()
+                ->whereKey($locked->id)
+                ->where('status', 'offer_sent')
+                ->update(['assignment_attempts' => $attempt]);
+
+            if ($updatedAttempts === 0) {
+                throw ApiException::conflict('The consultation assignment changed concurrently.', 'ASSIGNMENT_STALE');
+            }
+
+            $locked->assignment_attempts = $attempt;
+
+            $offer = ConsultationOffer::query()->create([
+                'consultation_id' => $locked->id,
+                'lawyer_profile_id' => $chosen['profile']->id,
+                'attempt_no' => $attempt,
+                'status' => 'offered',
+                'score' => $chosen['score'],
+                'offered_at' => now(),
+                'expires_at' => $appointment
+                    ? now()->addMinutes(5)->min($locked->expires_at)
+                    : now()->addSeconds($this->lawyerResponseTimeoutSeconds()),
+            ]);
+
+            $this->recordEvent($locked, 'system', null, 'offer_sent', 'awaiting_assignment', 'offer_sent', [
+                'offer_id' => $offer->id,
+                'lawyer_profile_id' => $offer->lawyer_profile_id,
+                'score' => $chosen['score'],
+            ]);
+
+            $payload = [
+                'consultation_public_id' => $locked->public_id,
+                'offer_id' => $offer->id,
+                'subcategory_id' => $locked->subcategory_id,
+                'mode' => $locked->mode,
+                'expires_at' => $offer->expires_at?->toIso8601String(),
+                'score' => $offer->score,
+            ];
+
+            event(new OfferReceived($offer->lawyer_profile_id, $payload));
+            $this->publishStatus($locked, 'awaiting_assignment', 'offer_sent');
+            $this->publishAssignmentStatus($locked, 'offering', 'A lawyer has been offered your request.');
+            $this->notificationService->notify(
+                $chosen['profile']->user,
+                'offer.received',
+                'New consultation offer',
+                'You have a new consultation offer.',
+                $payload,
+            );
+            if (config('services.fcm.project') && config('services.fcm.account')) {
+                DB::afterCommit(function () use ($chosen, $payload): void {
+                    try {
+                        $this->notificationService->notify($chosen['profile']->user, 'offer.received',
+                            'New consultation offer', 'Open LawQik to accept or decline.', $payload, channel: 'push');
+                    } catch (\Throwable $error) {
+                        report($error);
+                    }
+                });
+            }
+
+            return $offer;
+        });
+    }
+
+    /**
+     * @return array{consultation: Consultation, offer: ConsultationOffer}
+     */
+    public function respondOffer(User $lawyer, Consultation $consultation, ConsultationOffer $offer, string $decision, ?string $note): array
+    {
+        $profile = $lawyer->lawyerProfile;
+        if ($profile === null || $profile->id !== $offer->lawyer_profile_id || $offer->consultation_id !== $consultation->id) {
+            throw ApiException::forbidden('This offer does not belong to you.');
+        }
+
+        if ($offer->status !== 'offered' || $consultation->status !== 'offer_sent') {
+            throw ApiException::conflict('This offer is no longer valid.', 'OFFER_NO_LONGER_VALID');
+        }
+
+        if ($offer->expires_at?->isPast() && $this->expireOffer($offer, 'timeout')) {
+            throw ApiException::conflict('This offer has expired.', 'OFFER_EXPIRED');
+        }
+
+        return DB::transaction(function () use ($consultation, $offer, $decision, $note, $profile): array {
+            /** @var ConsultationOffer $lockedOffer */
+            $lockedOffer = ConsultationOffer::query()->whereKey($offer->id)->lockForUpdate()->firstOrFail();
+            /** @var Consultation $lockedConsultation */
+            $lockedConsultation = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedOffer->status !== 'offered' || $lockedConsultation->status !== 'offer_sent') {
+                throw ApiException::conflict('This offer is no longer valid.', 'OFFER_NO_LONGER_VALID');
+            }
+
+            if ($lockedOffer->expires_at?->isPast()) {
+                throw ApiException::conflict('This offer has expired.', 'OFFER_EXPIRED');
+            }
+
+            /** @var LawyerProfile $freshProfile */
+            $freshProfile = LawyerProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $presence = $freshProfile->presence;
+
+            $scheduled = $lockedConsultation->mode === 'appointment';
+            if ($scheduled && $decision === 'wait') {
+                throw ApiException::conflict('Accept or decline this scheduled booking.');
+            }
+            if ($decision === 'accept') {
+                if ($freshProfile->verification_status !== 'approved' || ! $freshProfile->is_active || (! $scheduled && ! $freshProfile->accepts_instant)) {
+                    throw ApiException::conflict('You are no longer eligible for instant assignments.', 'LAWYER_NOT_ELIGIBLE');
+                }
+
+                if (! $scheduled && ($presence === null || $presence->status !== 'online' || ! AvailabilityService::isFresh($presence))) {
+                    throw ApiException::conflict('You must be online to accept a consultation.', 'LAWYER_OFFLINE');
+                }
+
+                if (! $scheduled && $presence->current_load >= $presence->max_concurrent) {
+                    throw ApiException::conflict(
+                        'You already have the maximum number of active consultations.',
+                        'PRESENCE_LOAD_FULL',
+                    );
+                }
+
+                if ($scheduled) {
+                    $this->assertAppointmentSlotIsFree($freshProfile->id, $lockedConsultation->scheduled_at->toIso8601String(), (int) $lockedConsultation->expected_duration_minutes);
+                }
+
+                if ($lockedConsultation->lawyer_profile_id !== null
+                    && $lockedConsultation->lawyer_profile_id !== $freshProfile->id) {
+                    throw ApiException::conflict('This consultation is already assigned.', 'ALREADY_ASSIGNED');
+                }
+            }
+
+            $offerStatus = match ($decision) {
+                'accept' => 'accepted',
+                'reject' => 'rejected',
+                default => 'wait_requested',
+            };
+
+            $updatedOffers = ConsultationOffer::query()
+                ->whereKey($lockedOffer->id)
+                ->where('status', 'offered')
+                ->update([
+                    'status' => $offerStatus,
+                    'responded_at' => now(),
+                    'response_note' => $note,
+                ]);
+
+            if ($updatedOffers === 0) {
+                throw ApiException::conflict('This offer was already answered.', 'OFFER_NO_LONGER_VALID');
+            }
+
+            if ($decision === 'accept') {
+                $from = $lockedConsultation->status;
+                $assigned = Consultation::query()
+                    ->whereKey($lockedConsultation->id)
+                    ->where('status', 'offer_sent')
+                    ->update([
+                        'lawyer_profile_id' => $freshProfile->id,
+                        'accepted_at' => now(),
+                    ]);
+
+                if ($assigned === 0) {
+                    throw ApiException::conflict('This consultation was assigned concurrently.', 'ALREADY_ASSIGNED');
+                }
+
+                $lockedConsultation->lawyer_profile_id = $freshProfile->id;
+                $this->transition($lockedConsultation, 'accepted', 'lawyer', $freshProfile->user_id, 'offer_sent');
+                if (! $scheduled && in_array($lockedConsultation->consultationType?->code, ['voice', 'video'], true)) {
+                    $lockedConsultation->update(['metadata' => array_merge($lockedConsultation->metadata ?? [], ['callback_pending' => true])]);
+                    $this->notificationService->notify(
+                        $freshProfile->user,
+                        'consultation.callback_due',
+                        'Call the client within 30 minutes',
+                        'Open the accepted consultation and call the client before the callback deadline.',
+                        ['consultation_id' => $lockedConsultation->public_id],
+                    );
+                }
+                $description = data_get($lockedConsultation->metadata, 'notes');
+                if (is_string($description) && trim($description) !== ''
+                    && ! ConsultationMessage::query()->where('consultation_id', $lockedConsultation->id)
+                        ->where('sender_user_id', $lockedConsultation->customer_id)->where('body', $description)->exists()) {
+                    $this->createMessage($lockedConsultation->customer, $lockedConsultation, ['body' => $description], null);
+                }
+                foreach (Attachment::query()->where('attachable_type', Consultation::class)
+                    ->where('attachable_id', $lockedConsultation->id)->where('purpose', 'document_support')
+                    ->where('uploaded_by', $lockedConsultation->customer_id)->pluck('id') as $id) {
+                    if (! ConsultationMessage::query()->where('consultation_id', $lockedConsultation->id)->where('attachment_id', $id)->exists()) {
+                        $this->createMessage($lockedConsultation->customer, $lockedConsultation, [], (int) $id);
+                    }
+                }
+                if (! $scheduled) {
+                    $this->incrementLoad($freshProfile->id);
+                }
+                $this->addBusySlot($lockedConsultation);
+                $this->recordEvent($lockedConsultation, 'lawyer', $freshProfile->user_id, 'offer_accepted', $from, 'accepted');
+                $this->publishStatus($lockedConsultation, $from, 'accepted');
+                $this->publishAssignmentStatus($lockedConsultation, 'offer_accepted', 'A lawyer has accepted your request.');
+                $this->notificationService->notify(
+                    $lockedConsultation->customer,
+                    'consultation.accepted',
+                    'Lawyer accepted your request',
+                    'Your consultation has been accepted.',
+                    ['consultation_id' => $lockedConsultation->public_id],
+                );
+            } elseif ($decision === 'reject') {
+                ConsultationExcludedLawyer::query()->updateOrCreate(
+                    [
+                        'consultation_id' => $lockedConsultation->id,
+                        'lawyer_profile_id' => $freshProfile->id,
+                    ],
+                    ['reason' => 'rejected', 'excluded_until' => null],
+                );
+                $this->transition($lockedConsultation, 'awaiting_assignment', 'lawyer', $freshProfile->user_id, 'offer_sent');
+                $this->recordEvent($lockedConsultation, 'lawyer', $freshProfile->user_id, 'offer_rejected', 'offer_sent', 'awaiting_assignment');
+                $this->publishStatus($lockedConsultation, 'offer_sent', 'awaiting_assignment');
+                $this->publishAssignmentStatus($lockedConsultation, 'searching', 'Looking for another lawyer.');
+                $this->dispatchAssignment($lockedConsultation, false);
+            } else {
+                $deadline = now()->addSeconds($this->customerWaitTimeoutSeconds());
+                ConsultationWaitRequest::query()->create([
+                    'consultation_id' => $lockedConsultation->id,
+                    'offer_id' => $lockedOffer->id,
+                    'lawyer_profile_id' => $freshProfile->id,
+                    'requested_at' => now(),
+                    'decision_deadline_at' => $deadline,
+                    'notes' => $note,
+                ]);
+                $this->transition($lockedConsultation, 'waiting_customer_decision', 'lawyer', $freshProfile->user_id, 'offer_sent');
+                $this->recordEvent($lockedConsultation, 'lawyer', $freshProfile->user_id, 'wait_requested', 'offer_sent', 'waiting_customer_decision');
+                $this->publishStatus($lockedConsultation, 'offer_sent', 'waiting_customer_decision');
+                $this->publishAssignmentStatus($lockedConsultation, 'wait_requested', 'A lawyer asked you to wait.', [
+                    'offer_id' => $lockedOffer->id,
+                    'deadline' => $deadline->toIso8601String(),
+                ]);
+                $this->notificationService->notify(
+                    $lockedConsultation->customer,
+                    'consultation.wait_requested',
+                    'Wait request',
+                    'A lawyer asked you to wait while they finish another consultation.',
+                    ['consultation_id' => $lockedConsultation->public_id, 'offer_id' => $lockedOffer->id],
+                );
+            }
+
+            return ['consultation' => $lockedConsultation->fresh(), 'offer' => $lockedOffer->fresh()];
+        });
+    }
+
+    public function waitDecision(User $customer, Consultation $consultation, string $decision): Consultation
+    {
+        if ($consultation->customer_id !== $customer->id) {
+            throw ApiException::forbidden();
+        }
+
+        if ($consultation->status !== 'waiting_customer_decision') {
+            throw ApiException::conflict('No wait decision is pending.', 'WAIT_DECISION_NOT_PENDING');
+        }
+
+        $waitRequest = ConsultationWaitRequest::query()
+            ->where('consultation_id', $consultation->id)
+            ->where('customer_decision', 'pending')
+            ->latest('id')
+            ->firstOrFail();
+
+        return DB::transaction(function () use ($consultation, $waitRequest, $decision): Consultation {
+            /** @var ConsultationWaitRequest $lockedRequest */
+            $lockedRequest = ConsultationWaitRequest::query()->whereKey($waitRequest->id)->lockForUpdate()->firstOrFail();
+            /** @var Consultation $lockedConsultation */
+            $lockedConsultation = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedConsultation->status !== 'waiting_customer_decision' || $lockedRequest->customer_decision !== 'pending') {
+                throw ApiException::conflict('No wait decision is pending.', 'WAIT_DECISION_NOT_PENDING');
+            }
+
+            $updated = ConsultationWaitRequest::query()
+                ->whereKey($lockedRequest->id)
+                ->where('customer_decision', 'pending')
+                ->update([
+                    'customer_decision' => $decision,
+                    'decided_at' => now(),
+                ]);
+
+            if ($updated === 0) {
+                throw ApiException::conflict('No wait decision is pending.', 'WAIT_DECISION_NOT_PENDING');
+            }
+
+            ConsultationExcludedLawyer::query()->updateOrCreate(
+                [
+                    'consultation_id' => $lockedConsultation->id,
+                    'lawyer_profile_id' => $lockedRequest->lawyer_profile_id,
+                ],
+                [
+                    'reason' => 'wait_skipped',
+                    'excluded_until' => $decision === 'wait'
+                        ? now()->addSeconds((int) config('consultation.wait_hold_seconds', 120))
+                        : null,
+                ],
+            );
+
+            $this->transition($lockedConsultation, 'awaiting_assignment', 'customer', $lockedConsultation->customer_id, 'waiting_customer_decision');
+            $this->recordEvent($lockedConsultation, 'customer', $lockedConsultation->customer_id, 'wait_decision', 'waiting_customer_decision', 'awaiting_assignment', ['decision' => $decision]);
+            $this->publishStatus($lockedConsultation, 'waiting_customer_decision', 'awaiting_assignment');
+            $this->publishAssignmentStatus($lockedConsultation, 'wait_decision', 'Continuing the search.', ['decision' => $decision]);
+            $this->dispatchAssignment($lockedConsultation);
+
+            return $lockedConsultation->fresh();
+        });
+    }
+
+    public function start(Consultation $consultation, User $actor): Consultation
+    {
+        if (! in_array($consultation->status, ['accepted', 'active'], true)) {
+            throw ApiException::conflict('Only an accepted consultation can be started.', 'CONSULTATION_NOT_ACCEPTED');
+        }
+
+        if (! $this->isParticipant($consultation, $actor)) {
+            throw ApiException::forbidden();
+        }
+
+        $from = $consultation->status;
+        $consultation->update(['started_at' => $consultation->started_at ?? now()]);
+        $this->transition($consultation, 'active', 'system', $actor->id, $from);
+        $this->recordEvent($consultation, 'system', $actor->id, 'started', $from, 'active');
+        $this->publishStatus($consultation, $from, 'active');
+
+        return $consultation->fresh();
+    }
+
+    public function end(Consultation $consultation, User $actor): Consultation
+    {
+        if ($consultation->status !== 'active') {
+            throw ApiException::conflict('Only an active consultation can be ended.', 'CONSULTATION_NOT_ACTIVE');
+        }
+
+        if (! $this->isParticipant($consultation, $actor)) {
+            throw ApiException::forbidden();
+        }
+
+        return DB::transaction(function () use ($consultation, $actor): Consultation {
+            $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if ($consultation->status !== 'active' || ! $this->isParticipant($consultation, $actor)) {
+                throw ApiException::conflict('This consultation is no longer active.', 'CONSULTATION_NOT_ACTIVE');
+            }
+            if ($this->isDocumentSupport($consultation) && $consultation->accepted_at?->gt(now()->subDay())) {
+                throw ApiException::conflict('Document discussions stay open for 24 hours.', 'DOCUMENT_DISCUSSION_OPEN');
+            }
+            $seconds = (int) max(0, now()->getTimestamp() - ($consultation->started_at ?? now())->getTimestamp());
+            $minutes = max(1, (int) ceil($seconds / 60));
+            $type = $consultation->consultationType;
+            $included = max(1, (int) ($consultation->price_snapshot['duration_minutes'] ?? $type->initial_minutes));
+
+            $consultation->update([
+                'ended_at' => now(),
+                'actual_duration_minutes' => $minutes,
+                'billed_minutes' => $included,
+            ]);
+            $this->transition($consultation, 'completed', 'system', $actor->id, 'active');
+
+            if ($consultation->lawyer_profile_id !== null) {
+                if ($consultation->mode === 'instant') {
+                    $this->decrementLoad($consultation->lawyer_profile_id);
+                }
+                LawyerProfile::query()->where('id', $consultation->lawyer_profile_id)->increment('total_consultations');
+                $this->ledgerService->creditLawyer($consultation, (int) $consultation->lawyer_payout_minor);
+            }
+
+            $this->recordEvent($consultation, 'system', $actor->id, 'ended', 'active', 'completed', [
+                'duration_seconds' => $seconds,
+                'billed_minutes' => $consultation->billed_minutes,
+            ]);
+            $this->publishStatus($consultation, 'active', 'completed');
+
+            return $consultation->fresh();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function cancel(User $actor, Consultation $consultation, array $data): Consultation
+    {
+        if (! $this->isParticipant($consultation, $actor) && ! $actor->hasRole('admin')) {
+            throw ApiException::forbidden();
+        }
+
+        if (in_array($consultation->status, self::TERMINAL_CONSULTATION_STATUSES, true)) {
+            throw ApiException::conflict('This consultation can no longer be cancelled.', 'CONSULTATION_NOT_CANCELLABLE');
+        }
+
+        return DB::transaction(function () use ($actor, $consultation, $data): Consultation {
+            /** @var Consultation $locked */
+            $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+            $from = $locked->status;
+
+            if (in_array($from, self::TERMINAL_CONSULTATION_STATUSES, true)) {
+                throw ApiException::conflict('This consultation can no longer be cancelled.', 'CONSULTATION_NOT_CANCELLABLE');
+            }
+
+            $payment = $locked->payments()->where('status', 'captured')->latest('id')->first();
+            $terms = $this->refundTerms($locked, $payment === null ? 0 : (int) $payment->total_minor);
+            $refundMinor = $locked->started_at === null && $payment !== null ? $terms['refund_minor'] : 0;
+
+            ConsultationCancellation::query()->create([
+                'consultation_id' => $locked->id,
+                'actor_type' => $actor->hasRole('admin') ? 'admin' : ($locked->customer_id === $actor->id ? 'customer' : 'lawyer'),
+                'actor_id' => $actor->id,
+                'reason_code' => $data['reason_code'],
+                'reason_text' => $data['reason_text'] ?? null,
+                'fee_minor' => $locked->started_at === null ? $terms['fee_minor'] : 0,
+                'refund_minor' => $refundMinor,
+                'currency' => $locked->currency,
+            ]);
+
+            $locked->update([
+                'cancellation_reason' => $data['reason_code'],
+                'cancelled_by' => $actor->id,
+            ]);
+            $this->transition($locked, 'cancelled', 'system', $actor->id, $from);
+
+            if ($locked->mode === 'instant' && $locked->lawyer_profile_id !== null) {
+                $this->decrementLoad($locked->lawyer_profile_id);
+            }
+
+            if ($refundMinor > 0) {
+                $this->refundCapturedPayment($locked, $refundMinor, (string) $data['reason_code'], $actor);
+            }
+
+            $finalStatus = (string) $locked->fresh()->status;
+            $this->recordEvent($locked, 'system', $actor->id, 'cancelled', $from, $finalStatus, [
+                'reason_code' => $data['reason_code'],
+                'refund_minor' => $refundMinor,
+                'fee_minor' => $terms['fee_minor'],
+            ]);
+            $this->publishStatus($locked, $from, $finalStatus);
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createConsultation(User $customer, ConsultationType $type, ExpertiseSubcategory $subcategory, PriceQuote $quote, array $attributes): Consultation
+    {
+        $snapshot = is_array($quote->price_snapshot) ? $quote->price_snapshot : [];
+        $commissionMinor = (int) data_get($snapshot, 'commission_minor', 0);
+        $assignmentTtl = max(
+            (int) config('consultation.assignment_timeout_seconds', 180),
+            $this->lawyerResponseTimeoutSeconds() + $this->customerWaitTimeoutSeconds(),
+        );
+        $scheduledAt = $attributes['scheduled_at'] ?? null;
+        $expiresAt = $attributes['mode'] === 'appointment' && $scheduledAt !== null
+            ? CarbonImmutable::parse($scheduledAt)->addMinutes($quote->duration_minutes)
+            : CarbonImmutable::now()->addSeconds($assignmentTtl);
+
+        return Consultation::query()->create(array_merge([
+            'public_id' => (string) Str::ulid(),
+            'customer_id' => $customer->id,
+            'consultation_type_id' => $type->id,
+            'category_id' => $subcategory->category_id,
+            'subcategory_id' => $subcategory->id,
+            'mode' => $attributes['mode'],
+            'status' => $attributes['status'],
+            'priority' => $this->assignmentPriority(),
+            'expires_at' => $expiresAt,
+            'expected_duration_minutes' => $quote->duration_minutes,
+            'billed_minutes' => $quote->duration_minutes,
+            'price_snapshot' => [
+                'quote_public_id' => $quote->public_id,
+                'base_minor' => $quote->base_minor,
+                'duration_minutes' => $quote->duration_minutes,
+                'rules' => $snapshot,
+            ],
+            'tax_snapshot' => data_get($snapshot, 'tax_rule', []),
+            'commission_snapshot' => data_get($snapshot, 'commission_rule', []),
+            'total_minor' => $quote->total_minor,
+            'tax_minor' => $quote->tax_minor,
+            'platform_commission_minor' => $commissionMinor,
+            'lawyer_payout_minor' => max(0, $quote->base_minor - $commissionMinor),
+            'currency' => $quote->currency,
+            'metadata' => [],
+        ], array_intersect_key($attributes, array_flip(['lawyer_profile_id', 'scheduled_at', 'metadata']))));
+    }
+
+    public function recordEvent(
+        Consultation $consultation,
+        string $actorType,
+        ?int $actorId,
+        string $eventType,
+        ?string $fromStatus,
+        ?string $toStatus,
+        array $payload = [],
+    ): ConsultationEvent {
+        return ConsultationEvent::query()->create([
+            'consultation_id' => $consultation->id,
+            'actor_type' => $actorType,
+            'actor_id' => $actorId,
+            'event_type' => $eventType,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'payload' => $payload,
+        ]);
+    }
+
+    public function transition(
+        Consultation $consultation,
+        string $status,
+        string $actorType,
+        ?int $actorId,
+        ?string $expectedStatus = null,
+    ): bool {
+        if ($expectedStatus !== null && $consultation->status !== $expectedStatus) {
+            throw ApiException::conflict('The consultation status changed concurrently.', 'CONSULTATION_STALE');
+        }
+
+        $from = $consultation->status;
+        $updated = Consultation::query()
+            ->whereKey($consultation->id)
+            ->when($expectedStatus !== null, fn (Builder $query): Builder => $query->where('status', $expectedStatus))
+            ->update(['status' => $status]);
+
+        if ($updated === 0) {
+            throw ApiException::conflict('The consultation status changed concurrently.', 'CONSULTATION_STALE');
+        }
+
+        $consultation->status = $status;
+        $this->recordEvent($consultation, $actorType, $actorId, 'status_changed', $from, $status);
+
+        return true;
+    }
+
+    public function expireDueOffers(): int
+    {
+        $offers = ConsultationOffer::query()
+            ->whereIn('status', ['offered', 'wait_requested'])
+            ->where('expires_at', '<=', now())
+            ->orderBy('id')
+            ->get();
+
+        $expired = 0;
+        foreach ($offers as $offer) {
+            if ($this->expireOffer($offer, 'timeout')) {
+                $expired++;
+            }
+        }
+
+        return $expired;
+    }
+
+    public function expireDueWaitRequests(): int
+    {
+        $waitRequests = ConsultationWaitRequest::query()
+            ->where('customer_decision', 'pending')
+            ->where('decision_deadline_at', '<=', now())
+            ->orderBy('id')
+            ->get();
+
+        $expired = 0;
+        foreach ($waitRequests as $waitRequest) {
+            if ($this->expireWaitRequest($waitRequest)) {
+                $expired++;
+            }
+        }
+
+        return $expired;
+    }
+
+    private function isDocumentSupport(Consultation $consultation): bool
+    {
+        return str_starts_with((string) data_get($consultation->metadata, 'notes'), 'Legal Document Support · ');
+    }
+
+    private function completeDiscussion(Consultation $consultation): void
+    {
+        if ($consultation->status === 'accepted') {
+            $consultation->update(['started_at' => $consultation->accepted_at ?? now()]);
+            $this->transition($consultation, 'active', 'system', null, 'accepted');
+        }
+        if ($this->currentCallSession($consultation) !== null) {
+            $this->endCall($consultation);
+        }
+        $this->end($consultation, $consultation->customer);
+    }
+
+    public function completeExpiredConsultations(): void
+    {
+        Consultation::query()->whereIn('status', ['accepted', 'active'])
+            ->where(fn (Builder $query): Builder => $query
+                ->where('accepted_at', '<=', now()->subDay())
+                ->orWhereHas('callSessions', fn (Builder $calls): Builder => $calls
+                    ->where('status', 'connected')->whereNotNull('connected_at')))
+            ->eachById(function (Consultation $consultation): void {
+                DB::transaction(function () use ($consultation): void {
+                    $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+                    if (! in_array($locked->status, ['accepted', 'active'], true)) {
+                        return;
+                    }
+                    if ($this->isDocumentSupport($locked) && $locked->accepted_at?->lte(now()->subDay())) {
+                        $this->completeDiscussion($locked);
+
+                        return;
+                    }
+                    $call = $this->currentCallSession($locked);
+                    $minutes = max(1, (int) $locked->expected_duration_minutes);
+                    if ($call?->connected_at?->lte(now()->subMinutes($minutes))) {
+                        if ($this->isDocumentSupport($locked)) {
+                            $this->endCall($locked);
+                        } else {
+                            $this->completeDiscussion($locked);
+                        }
+                    }
+                });
+            });
+    }
+
+    public function reassignMissedCallbacks(): void
+    {
+        $deadline = now()->subMinutes(30);
+        Consultation::query()->whereIn('status', ['accepted', 'active'])
+            ->where('accepted_at', '<=', $deadline)
+            ->whereJsonContains('metadata->callback_pending', true)
+            ->eachById(function (Consultation $consultation) use ($deadline): void {
+                DB::transaction(function () use ($consultation, $deadline): void {
+                    $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+                    if (! in_array($locked->status, ['accepted', 'active'], true)
+                        || $locked->accepted_at === null || $locked->accepted_at->gt($deadline)
+                        || ! data_get($locked->metadata, 'callback_pending')
+                        || $locked->lawyer_profile_id === null) {
+                        return;
+                    }
+
+                    $this->decrementLoad($locked->lawyer_profile_id);
+                    LawyerBusySlot::query()->where('consultation_id', $locked->id)->delete();
+                    $locked->callSessions()->whereIn('status', ['ringing', 'connected'])->update(['status' => 'ended']);
+                    $from = $locked->status;
+                    $locked->update([
+                        'metadata' => array_merge($locked->metadata, [
+                            'callback_pending' => false,
+                            'callback_previous_lawyer' => $locked->lawyer_profile_id,
+                        ]),
+                        'lawyer_profile_id' => null,
+                        'accepted_at' => null,
+                        'started_at' => null,
+                        'expires_at' => now()->addSeconds((int) config('consultation.assignment_timeout_seconds', 180)),
+                    ]);
+                    $this->transition($locked, 'awaiting_assignment', 'system', null, $from);
+                    $this->publishStatus($locked, $from, 'awaiting_assignment');
+                    $this->publishAssignmentStatus($locked, 'awaiting_assignment', 'Your advocate missed the callback. We are finding a replacement.');
+                    $this->dispatchAssignment($locked, false);
+                });
+            });
+    }
+
+    public function retryWaitingAssignments(): void
+    {
+        Consultation::query()->where('status', 'awaiting_assignment')
+            ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->eachById(fn (Consultation $consultation) => $this->dispatchAssignment($consultation, false));
+    }
+
+    public function expireStaleAssignments(): int
+    {
+        $stale = Consultation::query()
+            ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+            ->where(function (Builder $query): void {
+                $query->where('expires_at', '<=', now())
+                    ->orWhere(fn (Builder $instant) => $instant->where('mode', 'instant')
+                        ->where('updated_at', '<=', now()->subSeconds(
+                            (int) config('consultation.assignment_timeout_seconds', 180),
+                        )));
+            })
+            ->orderBy('id')
+            ->get();
+
+        $expired = 0;
+        foreach ($stale as $consultation) {
+            $expired += DB::transaction(function () use ($consultation): int {
+                /** @var Consultation $locked */
+                $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+
+                if (! in_array($locked->status, self::ACTIVE_ASSIGNMENT_STATUSES, true)) {
+                    return 0;
+                }
+
+                $reason = $locked->expires_at?->isPast() === true ? 'consultation_expired' : 'assignment_timeout';
+                $this->markAssignmentFailed($locked, $reason);
+
+                return 1;
+            });
+        }
+
+        return $expired;
+    }
+
+    public function markAssignmentFailed(Consultation $consultation, string $reason): void
+    {
+        DB::transaction(function () use ($consultation, $reason): void {
+            /** @var Consultation $locked */
+            $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, self::ACTIVE_ASSIGNMENT_STATUSES, true)) {
+                return;
+            }
+
+            $from = $locked->status;
+            $this->transition($locked, 'assignment_failed', 'system', null, $from);
+            $this->recordEvent($locked, 'system', null, 'assignment_failed', $from, 'assignment_failed', [
+                'reason' => $reason,
+            ]);
+            $this->publishStatus($locked, $from, 'assignment_failed');
+            $this->publishAssignmentStatus($locked, 'assignment_failed', 'We could not assign a lawyer to your request.', [
+                'reason' => $reason,
+            ]);
+            $this->notificationService->notify(
+                $locked->customer,
+                'consultation.assignment_failed',
+                'Assignment could not be completed',
+                'We could not find an available lawyer for your request.',
+                ['consultation_id' => $locked->public_id, 'reason' => $reason],
+            );
+
+            if (! $this->shouldRefundFailedAssignment()) {
+                return;
+            }
+
+            $payment = $locked->payments()->where('status', 'captured')->latest('id')->first();
+            $terms = $this->assignmentFailureRefundTerms($payment === null ? 0 : (int) $payment->total_minor);
+            $refund = $this->refundCapturedPayment($locked, $terms['refund_minor'], 'assignment_failed', null);
+
+            ConsultationCancellation::query()->firstOrCreate(
+                ['consultation_id' => $locked->id],
+                [
+                    'actor_type' => 'system',
+                    'actor_id' => null,
+                    'reason_code' => 'assignment_failed:'.$reason,
+                    'reason_text' => $reason,
+                    'fee_minor' => $terms['fee_minor'],
+                    'refund_minor' => $refund?->amount_minor ?? 0,
+                    'currency' => $locked->currency,
+                ],
+            );
+        });
+    }
+
+    private function expireOffer(ConsultationOffer $offer, string $reason): bool
+    {
+        return DB::transaction(function () use ($offer, $reason): bool {
+            /** @var ConsultationOffer|null $locked */
+            $locked = ConsultationOffer::query()->whereKey($offer->id)->lockForUpdate()->first();
+
+            if ($locked === null
+                || ! in_array($locked->status, ['offered', 'wait_requested'], true)
+                || $locked->expires_at?->isPast() !== true) {
+                return false;
+            }
+
+            $updated = ConsultationOffer::query()
+                ->whereKey($locked->id)
+                ->whereIn('status', ['offered', 'wait_requested'])
+                ->update(['status' => 'expired', 'responded_at' => now()]);
+
+            if ($updated === 0) {
+                return false;
+            }
+
+            ConsultationExcludedLawyer::query()->updateOrCreate(
+                [
+                    'consultation_id' => $locked->consultation_id,
+                    'lawyer_profile_id' => $locked->lawyer_profile_id,
+                ],
+                ['reason' => $reason, 'excluded_until' => null],
+            );
+
+            /** @var Consultation|null $consultation */
+            $consultation = Consultation::query()->whereKey($locked->consultation_id)->lockForUpdate()->first();
+
+            if ($consultation !== null && in_array($consultation->status, ['offer_sent', 'waiting_customer_decision'], true)) {
+                $from = $consultation->status;
+                ConsultationWaitRequest::query()
+                    ->where('offer_id', $locked->id)
+                    ->where('customer_decision', 'pending')
+                    ->update(['customer_decision' => 'expired', 'decided_at' => now()]);
+
+                $this->transition($consultation, 'awaiting_assignment', 'system', null, $from);
+                $this->recordEvent($consultation, 'system', null, 'offer_expired', $from, 'awaiting_assignment', [
+                    'offer_id' => $locked->id,
+                    'reason' => $reason,
+                ]);
+                $this->publishStatus($consultation, $from, 'awaiting_assignment');
+                $this->publishAssignmentStatus($consultation, 'offer_expired', 'The offer expired. Continuing the search.', [
+                    'offer_id' => $locked->id,
+                ]);
+                $this->dispatchAssignment($consultation, false);
+            }
+
+            return true;
+        });
+    }
+
+    private function expireWaitRequest(ConsultationWaitRequest $waitRequest): bool
+    {
+        return DB::transaction(function () use ($waitRequest): bool {
+            /** @var ConsultationWaitRequest|null $locked */
+            $locked = ConsultationWaitRequest::query()->whereKey($waitRequest->id)->lockForUpdate()->first();
+
+            if ($locked === null
+                || $locked->customer_decision !== 'pending'
+                || $locked->decision_deadline_at?->isPast() !== true) {
+                return false;
+            }
+
+            $updated = ConsultationWaitRequest::query()
+                ->whereKey($locked->id)
+                ->where('customer_decision', 'pending')
+                ->update(['customer_decision' => 'expired', 'decided_at' => now()]);
+
+            if ($updated === 0) {
+                return false;
+            }
+
+            ConsultationExcludedLawyer::query()->updateOrCreate(
+                [
+                    'consultation_id' => $locked->consultation_id,
+                    'lawyer_profile_id' => $locked->lawyer_profile_id,
+                ],
+                ['reason' => 'wait_skipped', 'excluded_until' => null],
+            );
+
+            /** @var Consultation|null $consultation */
+            $consultation = Consultation::query()->whereKey($locked->consultation_id)->lockForUpdate()->first();
+
+            if ($consultation !== null && $consultation->status === 'waiting_customer_decision') {
+                $this->transition($consultation, 'awaiting_assignment', 'system', null, 'waiting_customer_decision');
+                $this->recordEvent($consultation, 'system', null, 'wait_decision', 'waiting_customer_decision', 'awaiting_assignment', [
+                    'decision' => 'expired',
+                    'wait_request_id' => $locked->id,
+                ]);
+                $this->publishStatus($consultation, 'waiting_customer_decision', 'awaiting_assignment');
+                $this->publishAssignmentStatus($consultation, 'wait_decision_expired', 'The wait request expired. Continuing the search.');
+                $this->dispatchAssignment($consultation);
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    public function publishAssignmentStatus(Consultation $consultation, string $status, string $message, array $extra = []): void
+    {
+        event(new AssignmentStatusUpdated($consultation->customer_id, array_merge([
+            'consultation_public_id' => $consultation->public_id,
+            'status' => $status,
+            'message' => $message,
+        ], $extra)));
+    }
+
+    /**
+     * @param  array<int, Channel>  $extraChannels
+     */
+    public function publishStatus(Consultation $consultation, string $from, string $to, array $extraChannels = []): void
+    {
+        $channels = array_merge([
+            new PrivateChannel('consultation.'.$consultation->id),
+            new PrivateChannel('customer.'.$consultation->customer_id),
+        ], $extraChannels);
+
+        event(new ConsultationStatusChanged($channels, [
+            'consultation_public_id' => $consultation->public_id,
+            'from' => $from,
+            'to' => $to,
+        ]));
+    }
+
+    public function isParticipant(Consultation $consultation, User $user): bool
+    {
+        return $consultation->customer_id === $user->id
+            || $consultation->lawyerProfile?->user_id === $user->id;
+    }
+
+    /**
+     * @return LengthAwarePaginator<Consultation>
+     */
+    public function listForUser(User $user)
+    {
+        return Consultation::query()
+            ->with(['customer', 'consultationType', 'subcategory', 'lawyerProfile.user'])
+            ->when(! $user->hasAnyRole(['admin', 'staff', 'finance']), function (Builder $query) use ($user): void {
+                $query->where('customer_id', $user->id)
+                    ->orWhereHas('lawyerProfile', fn (Builder $q) => $q->where('user_id', $user->id));
+            })
+            ->latest('id')
+            ->paginate((int) config('api.pagination.default_per_page', 20));
+    }
+
+    public function addBusySlot(Consultation $consultation): void
+    {
+        if ($consultation->lawyer_profile_id === null) {
+            return;
+        }
+
+        $start = $consultation->scheduled_at ?? now();
+        $end = $start->copy()->addMinutes((int) $consultation->expected_duration_minutes);
+
+        $startLiteral = $start->toIso8601String();
+        $endLiteral = $end->toIso8601String();
+
+        DB::table('lawyer_busy_slots')->insert([
+            'lawyer_profile_id' => $consultation->lawyer_profile_id,
+            'consultation_id' => $consultation->id,
+            'reason' => 'consultation',
+            'during' => DB::raw("tstzrange('".$startLiteral."', '".$endLiteral."', '[)')"),
+            'created_at' => now(),
+        ]);
+    }
+
+    private function incrementLoad(int $lawyerProfileId): void
+    {
+        LawyerPresence::query()->where('lawyer_profile_id', $lawyerProfileId)
+            ->increment('current_load');
+    }
+
+    private function decrementLoad(int $lawyerProfileId): void
+    {
+        LawyerPresence::query()->where('lawyer_profile_id', $lawyerProfileId)
+            ->where('current_load', '>', 0)
+            ->decrement('current_load');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function sendMessage(User $actor, Consultation $consultation, array $data): ConsultationMessage
+    {
+        if (! $this->isParticipant($consultation, $actor) && ! $actor->hasRole('admin')) {
+            throw ApiException::forbidden();
+        }
+
+        $attachmentId = isset($data['attachment_id']) ? (int) $data['attachment_id'] : null;
+        if ($attachmentId !== null) {
+            $attachment = Attachment::query()->findOrFail($attachmentId);
+            if ($attachment->uploaded_by !== $actor->id && ! $actor->hasRole('admin')) {
+                throw ApiException::forbidden('You may only attach your own files.');
+            }
+
+            if ($attachment->attachable_type !== Consultation::class
+                || (int) $attachment->attachable_id !== $consultation->id) {
+                throw ApiException::forbidden('This attachment does not belong to this consultation.');
+            }
+        }
+
+        $clientTempId = $data['client_temp_id'] ?? null;
+        if ($clientTempId === null) {
+            return $this->createMessage($actor, $consultation, $data, $attachmentId);
+        }
+
+        if (! is_string($clientTempId) || $clientTempId === '') {
+            throw ApiException::validation('The client temp id is invalid.', [
+                'client_temp_id' => ['The client temp id must be a non-empty string.'],
+            ]);
+        }
+
+        $dedupeKey = 'consultation-message:'.$consultation->id.':'.$actor->id.':'.hash('sha256', $clientTempId);
+        $messageIdKey = $dedupeKey.':id';
+
+        return Cache::lock($dedupeKey, 10)->block(5, function () use ($actor, $consultation, $data, $attachmentId, $messageIdKey): ConsultationMessage {
+            $existingMessageId = Cache::get($messageIdKey);
+            if (is_numeric($existingMessageId)) {
+                $existingMessage = ConsultationMessage::query()->find((int) $existingMessageId);
+                if ($existingMessage !== null && $existingMessage->consultation_id === $consultation->id) {
+                    return $existingMessage;
+                }
+            }
+
+            $message = $this->createMessage($actor, $consultation, $data, $attachmentId);
+            Cache::put($messageIdKey, $message->id, now()->addSeconds(self::MESSAGE_DEDUPE_TTL_SECONDS));
+
+            return $message;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function createMessage(User $actor, Consultation $consultation, array $data, ?int $attachmentId): ConsultationMessage
+    {
+        return DB::transaction(function () use ($actor, $consultation, $data, $attachmentId): ConsultationMessage {
+            $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if (in_array($consultation->status, self::TERMINAL_CONSULTATION_STATUSES, true)
+                || ($this->isDocumentSupport($consultation) && $consultation->accepted_at?->lte(now()->subDay()))) {
+                throw ApiException::conflict('This discussion is closed.', 'CHAT_CLOSED');
+            }
+            if ($consultation->consultationType?->code === 'chat') {
+                if (! in_array($consultation->status, ['accepted', 'active'], true)) {
+                    throw ApiException::conflict('This chat is available after the advocate accepts.', 'CHAT_NOT_OPEN');
+                }
+
+                if (! empty($data['body']) && $actor->id === $consultation->customer_id
+                    && ConsultationMessage::query()->where('consultation_id', $consultation->id)
+                        ->where('sender_user_id', $actor->id)->whereNotNull('body')->count() >= 3) {
+                    throw ApiException::conflict('You have used both follow-up questions.', 'CHAT_FOLLOW_UP_LIMIT');
+                }
+            }
+
+            $message = ConsultationMessage::query()->create([
+                'consultation_id' => $consultation->id,
+                'sender_type' => $this->senderType($consultation, $actor),
+                'sender_user_id' => $actor->id,
+                'body' => $data['body'] ?? null,
+                'attachment_id' => $attachmentId,
+                'is_read' => false,
+                'sent_at' => now(),
+            ]);
+
+            event(new MessageSent($consultation->id, [
+                'message_id' => $message->id,
+                'consultation_public_id' => $consultation->public_id,
+                'sender_type' => $message->sender_type,
+                'sender_user_id' => $actor->id,
+                'body' => $message->body,
+                'attachment_id' => $attachmentId,
+                'sent_at' => $message->sent_at?->toIso8601String(),
+            ]));
+
+            if ($consultation->consultationType?->code === 'chat' && ! $this->isDocumentSupport($consultation)
+                && $actor->id === $consultation->lawyerProfile?->user_id
+                && $consultation->messages()->where('sender_user_id', $consultation->customer_id)
+                    ->whereNotNull('body')->count() >= 3) {
+                $this->completeDiscussion($consultation);
+            }
+
+            return $message;
+        });
+    }
+
+    public function markMessageRead(Consultation $consultation, ConsultationMessage $message, User $actor): ConsultationMessage
+    {
+        if ($message->consultation_id !== $consultation->id) {
+            throw ApiException::notFound('Message not found in this consultation.');
+        }
+
+        if (! $this->isParticipant($consultation, $actor) || $message->sender_user_id === $actor->id) {
+            throw ApiException::forbidden('You may only mark a message from the other party as read.');
+        }
+
+        $message->update(['is_read' => true]);
+
+        return $message->fresh();
+    }
+
+    /**
+     * @return LengthAwarePaginator<ConsultationMessage>
+     */
+    public function messages(Consultation $consultation)
+    {
+        return ConsultationMessage::query()
+            ->where('consultation_id', $consultation->id)
+            ->latest('sent_at')
+            ->paginate((int) config('api.pagination.default_per_page', 20));
+    }
+
+    /**
+     * @return Collection<int, ConsultationNote>
+     */
+    public function notes(Consultation $consultation, User $actor)
+    {
+        return ConsultationNote::query()
+            ->with('author')
+            ->where('consultation_id', $consultation->id)
+            ->when(! $actor->hasAnyRole(['admin', 'staff', 'finance']), function (Builder $query) use ($actor): void {
+                $query->where(function (Builder $q) use ($actor): void {
+                    $q->where('is_private', false)->orWhere('author_id', $actor->id);
+                });
+            })
+            ->latest()
+            ->get();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function addNote(User $actor, Consultation $consultation, array $data): ConsultationNote
+    {
+        if (! $actor->hasAnyRole(['admin', 'staff'])) {
+            $profile = $actor->lawyerProfile;
+            if ($profile === null || $profile->id !== $consultation->lawyer_profile_id) {
+                throw ApiException::forbidden('Only the assigned lawyer may add notes.');
+            }
+        }
+
+        return ConsultationNote::query()->create([
+            'consultation_id' => $consultation->id,
+            'author_id' => $actor->id,
+            'note' => $data['note'],
+            'is_private' => $data['is_private'] ?? true,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function review(User $customer, Consultation $consultation, array $data): ConsultationReview
+    {
+        if ($consultation->customer_id !== $customer->id) {
+            throw ApiException::forbidden();
+        }
+
+        if ($consultation->status !== 'completed' || $consultation->lawyer_profile_id === null) {
+            throw ApiException::conflict('Only completed consultations can be reviewed.', 'CONSULTATION_NOT_COMPLETED');
+        }
+
+        return DB::transaction(function () use ($customer, $consultation, $data): ConsultationReview {
+            $review = ConsultationReview::query()->create([
+                'consultation_id' => $consultation->id,
+                'customer_id' => $customer->id,
+                'lawyer_profile_id' => $consultation->lawyer_profile_id,
+                'rating' => $data['rating'],
+                'comment' => $data['comment'] ?? null,
+                'status' => 'pending',
+            ]);
+
+            $reviews = ConsultationReview::query()
+                ->where('lawyer_profile_id', $consultation->lawyer_profile_id)
+                ->where('status', 'published');
+
+            LawyerProfile::query()->where('id', $consultation->lawyer_profile_id)->update([
+                'average_rating' => (float) (clone $reviews)->avg('rating'),
+            ]);
+
+            return $review;
+        });
+    }
+
+    public function assertCallActionAllowed(Consultation $consultation): void
+    {
+        if (in_array($consultation->status, self::TERMINAL_CONSULTATION_STATUSES, true)) {
+            throw ApiException::conflict('Call actions are not available for a closed consultation.', 'CONSULTATION_CLOSED');
+        }
+    }
+
+    public function currentCallSession(Consultation $consultation): ?CallSession
+    {
+        return CallSession::query()
+            ->where('consultation_id', $consultation->id)
+            ->whereIn('status', ['ringing', 'connected'])
+            ->latest('id')
+            ->first();
+    }
+
+    private function activeCallSession(Consultation $consultation, string $notFoundMessage): CallSession
+    {
+        $session = $this->currentCallSession($consultation);
+        if ($session !== null) {
+            return $session;
+        }
+
+        $latest = CallSession::query()
+            ->where('consultation_id', $consultation->id)
+            ->latest('id')
+            ->first();
+
+        if ($latest !== null && in_array($latest->status, ['ended', 'failed', 'missed'], true)) {
+            throw ApiException::conflict('This call is already closed.', 'CALL_NOT_ALLOWED');
+        }
+
+        throw ApiException::notFound($notFoundMessage);
+    }
+
+    public function inviteCall(User $actor, Consultation $consultation, array $signal = []): CallSession
+    {
+        return DB::transaction(function () use ($actor, $consultation, $signal): CallSession {
+            $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if (data_get($locked->metadata, 'callback_pending')
+                && $locked->accepted_at?->lte(now()->subMinutes(30))) {
+                throw ApiException::conflict('The callback window has expired.', 'CALLBACK_EXPIRED');
+            }
+            if ($actor->id !== $locked->lawyerProfile?->user_id) {
+                throw ApiException::forbidden('Only the assigned advocate can start a call.');
+            }
+            $mode = match ($locked->consultationType?->code) {
+                'voice' => 'audio',
+                'video' => 'video',
+                default => throw ApiException::forbidden('This consultation does not include a call.'),
+            };
+            if (($signal['mode'] ?? $mode) !== $mode) {
+                throw ApiException::forbidden('The call must match the booked consultation type.');
+            }
+            $signal['mode'] = $mode;
+            $session = $this->inviteLockedCall($actor, $locked, $signal);
+            if ($session->status === 'ringing' && ! empty($signal['sdp'])) {
+                $meta = $locked->metadata ?? [];
+                unset($meta['callback_requested_at'], $meta['missed_at']);
+                $locked->update(['metadata' => $meta]);
+                $this->notificationService->notify($locked->customer, 'call.incoming', 'Incoming '.$mode.' call',
+                    'Open LawQik to answer.', ['call' => $session->public_id], 'push');
+            }
+            if (data_get($locked->metadata, 'callback_pending') && ! empty($signal['sdp'])
+                && $actor->id === $locked->lawyerProfile?->user_id) {
+                $locked->update(['metadata' => array_merge($locked->metadata, ['callback_pending' => false])]);
+            }
+
+            return $session;
+        });
+    }
+
+    private function inviteLockedCall(User $actor, Consultation $consultation, array $signal): CallSession
+    {
+        if (! $this->isParticipant($consultation, $actor)) {
+            throw ApiException::forbidden();
+        }
+
+        $this->assertCallActionAllowed($consultation);
+
+        if (! in_array($consultation->status, ['accepted', 'active'], true)) {
+            throw ApiException::conflict('Calls are only available for accepted consultations.', 'CALL_NOT_ALLOWED');
+        }
+
+        $existing = $this->currentCallSession($consultation);
+        if ($existing !== null) {
+            if (! empty($signal['sdp'])) {
+                $metadata = $existing->metadata ?? [];
+                $metadata['offer_sdp'] = $signal['sdp'];
+                $metadata['invited_at'] = now()->timestamp;
+                unset($metadata['answer_sdp']);
+                $metadata['initiator_id'] = $actor->id;
+                if (! empty($signal['mode'])) {
+                    $metadata['mode'] = $signal['mode'];
+                }
+                $existing->update(['metadata' => $metadata]);
+                event(new CallSignaling($consultation->id, 'CallInvited', [
+                    'call_public_id' => $existing->public_id,
+                    'room_name' => $existing->room_name,
+                    'initiator_id' => $actor->id,
+                    'type' => 'offer',
+                    'mode' => $metadata['mode'] ?? 'audio',
+                    'sdp' => $signal['sdp'],
+                ]));
+            }
+
+            return $existing;
+        }
+
+        return DB::transaction(function () use ($actor, $consultation, $signal): CallSession {
+            $attempt = (int) CallSession::query()->where('consultation_id', $consultation->id)->max('attempt_no') + 1;
+            $session = CallSession::query()->create([
+                'public_id' => (string) Str::ulid(),
+                'consultation_id' => $consultation->id,
+                'attempt_no' => $attempt,
+                'provider' => 'webrtc',
+                'room_name' => 'consultation-'.$consultation->public_id.'-'.$attempt,
+                'status' => 'ringing',
+                'recording_enabled' => false,
+                'ice_servers_snapshot' => [],
+                'metadata' => [
+                    'offer_sdp' => $signal['sdp'] ?? null,
+                    'invited_at' => now()->timestamp,
+                    'initiator_id' => $actor->id,
+                    'mode' => $signal['mode'] ?? 'audio',
+                ],
+            ]);
+
+            foreach ([$consultation->customer_id, $consultation->lawyerProfile?->user_id] as $userId) {
+                if ($userId !== null) {
+                    CallParticipant::query()->create([
+                        'call_session_id' => $session->id,
+                        'user_id' => $userId,
+                        'role' => $userId === $consultation->customer_id ? 'customer' : 'lawyer',
+                    ]);
+                }
+            }
+
+            event(new CallSignaling($consultation->id, 'CallInvited', [
+                'call_public_id' => $session->public_id,
+                'room_name' => $session->room_name,
+                'initiator_id' => $actor->id,
+                'type' => 'offer',
+                'mode' => $signal['mode'] ?? 'audio',
+                'sdp' => $signal['sdp'] ?? null,
+            ]));
+
+            return $session;
+        });
+    }
+
+    public function answerCall(User $actor, Consultation $consultation, array $signal = []): CallSession
+    {
+        if ($actor->id !== $consultation->customer_id) {
+            throw ApiException::forbidden();
+        }
+        $this->assertCallActionAllowed($consultation);
+
+        $session = $this->activeCallSession($consultation, 'No active call invitation.');
+
+        if (! in_array($session->status, ['ringing', 'connected'], true)) {
+            throw ApiException::conflict('This call invitation is no longer answerable.', 'CALL_NOT_ALLOWED');
+        }
+
+        $metadata = $session->metadata ?? [];
+        if (! empty($signal['sdp'])) {
+            $metadata['answer_sdp'] = $signal['sdp'];
+        }
+        $updates = ['metadata' => $metadata];
+        if ($session->status === 'ringing') {
+            $updates['status'] = 'connected';
+            $updates['started_at'] = now();
+            $updates['connected_at'] = now();
+        }
+        $session->update($updates);
+        CallParticipant::query()->where('call_session_id', $session->id)->where('user_id', $actor->id)
+            ->update(['joined_at' => now()]);
+
+        event(new CallSignaling($consultation->id, 'CallAnswered', [
+            'call_public_id' => $session->public_id,
+            'user_id' => $actor->id,
+            'type' => 'answer',
+            'sdp' => $signal['sdp'] ?? null,
+        ]));
+
+        return $session->fresh();
+    }
+
+    public function expireRingingCalls(): void
+    {
+        CallSession::query()->where('status', 'ringing')->eachById(function (CallSession $call) {
+            if (($call->metadata['invited_at'] ?? PHP_INT_MAX) > now()->subSeconds(90)->timestamp) {
+                return;
+            }
+            DB::transaction(function () use ($call) {
+                $row = Consultation::query()->lockForUpdate()->findOrFail($call->consultation_id);
+                $current = $call->fresh();
+                if ($current->status !== 'ringing' || ($current->metadata['invited_at'] ?? PHP_INT_MAX) > now()->subSeconds(90)->timestamp) {
+                    return;
+                }
+                $current->update(['status' => 'missed', 'ended_at' => now()]);
+                $row->update(['metadata' => array_merge($row->metadata ?? [], ['missed_at' => now()->toIso8601String()])]);
+                $this->notificationService->notify($row->customer, 'call.missed', 'Missed consultation call',
+                    'Request a callback in Consult.', ['consultation' => $row->public_id]);
+            });
+        });
+    }
+
+    public function declineCall(User $actor, Consultation $consultation): CallSession
+    {
+        $this->assertCallActionAllowed($consultation);
+
+        $session = $this->activeCallSession($consultation, 'No active call invitation.');
+
+        if ($session->status !== 'ringing') {
+            throw ApiException::conflict('This call invitation is no longer declinable.', 'CALL_NOT_ALLOWED');
+        }
+
+        $session->update(['status' => 'missed', 'ended_at' => now()]);
+        event(new CallSignaling($consultation->id, 'CallDeclined', [
+            'call_public_id' => $session->public_id,
+            'user_id' => $actor->id,
+        ]));
+
+        return $session->fresh();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public function relayIceCandidate(User $actor, Consultation $consultation, array $payload): void
+    {
+        if (! $this->isParticipant($consultation, $actor)) {
+            throw ApiException::forbidden();
+        }
+
+        $this->assertCallActionAllowed($consultation);
+
+        $this->activeCallSession($consultation, 'No active call session.');
+
+        event(new CallSignaling($consultation->id, 'IceCandidate', [
+            'user_id' => $actor->id,
+            'candidate' => $payload['candidate'] ?? null,
+        ]));
+    }
+
+    public function endCall(Consultation $consultation): CallSession
+    {
+        $this->assertCallActionAllowed($consultation);
+
+        $session = $this->activeCallSession($consultation, 'No active call session.');
+
+        $billingStartedAt = $session->connected_at ?? $session->started_at ?? now();
+        $seconds = max(0, abs((int) now()->diffInSeconds($billingStartedAt)));
+        $session->update([
+            'status' => 'ended',
+            'ended_at' => now(),
+            'duration_seconds' => $seconds,
+        ]);
+
+        event(new CallSignaling($consultation->id, 'CallEnded', [
+            'call_public_id' => $session->public_id,
+            'duration_seconds' => $seconds,
+        ]));
+
+        return $session->fresh();
+    }
+
+    public function recordConsent(User $actor, Consultation $consultation): CallParticipant
+    {
+        $session = CallSession::query()->where('consultation_id', $consultation->id)->latest('id')->firstOrFail();
+        $participant = CallParticipant::query()
+            ->where('call_session_id', $session->id)
+            ->where('user_id', $actor->id)
+            ->firstOrFail();
+
+        $participant->update(['recording_consented_at' => now()]);
+
+        return $participant->fresh();
+    }
+
+    private function senderType(Consultation $consultation, User $actor): string
+    {
+        if ($consultation->customer_id === $actor->id) {
+            return 'customer';
+        }
+
+        if ($consultation->lawyerProfile?->user_id === $actor->id) {
+            return 'lawyer';
+        }
+
+        return 'admin';
+    }
+}

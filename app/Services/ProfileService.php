@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Exceptions\ApiException;
+use App\Models\Attachment;
+use App\Models\CustomerProfile;
+use App\Models\LawyerExpertise;
+use App\Models\LawyerLanguage;
+use App\Models\LawyerProfile;
+use App\Models\LawyerServiceArea;
+use App\Models\LawyerVerificationDocument;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class ProfileService
+{
+    public function updateCustomer(User $user, array $data): CustomerProfile
+    {
+        $profile = $user->customerProfile()->firstOrFail();
+        $profile->update($data);
+
+        return $profile->fresh();
+    }
+
+    public function ownLawyerProfile(User $user): LawyerProfile
+    {
+        $profile = $user->lawyerProfile()->firstOrFail();
+
+        return $profile->load(['user.avatar', 'expertise', 'languages', 'serviceAreas', 'practiceState', 'practiceCity']);
+    }
+
+    public function updateLawyer(User $user, array $data): LawyerProfile
+    {
+        $profile = $user->lawyerProfile()->firstOrFail();
+
+        return DB::transaction(function () use ($profile, $data): LawyerProfile {
+            $profile->update(array_intersect_key($data, array_flip([
+                'display_name',
+                'bar_registration_number',
+                'bar_council',
+                'enrollment_year',
+                'practice_state_id',
+                'practice_city_id',
+                'experience_years',
+                'bio',
+                'accepts_instant',
+                'consultation_modes',
+            ])));
+
+            if (array_key_exists('expertise', $data)) {
+                LawyerExpertise::query()->where('lawyer_profile_id', $profile->id)->delete();
+
+                $primaryAssigned = false;
+                foreach ($data['expertise'] as $item) {
+                    $isPrimary = (bool) ($item['is_primary'] ?? false);
+                    if ($primaryAssigned) {
+                        $isPrimary = false;
+                    }
+                    $primaryAssigned = $primaryAssigned || $isPrimary;
+
+                    LawyerExpertise::query()->create([
+                        'lawyer_profile_id' => $profile->id,
+                        'subcategory_id' => $item['subcategory_id'],
+                        'proficiency_level' => $item['proficiency_level'] ?? 'intermediate',
+                        'experience_years' => $item['experience_years'] ?? 0,
+                        'is_primary' => $isPrimary,
+                        'is_active' => true,
+                    ]);
+                }
+            }
+
+            if (array_key_exists('languages', $data)) {
+                LawyerLanguage::query()->where('lawyer_profile_id', $profile->id)->delete();
+                foreach ($data['languages'] as $code) {
+                    LawyerLanguage::query()->create([
+                        'lawyer_profile_id' => $profile->id,
+                        'language_code' => $code,
+                        'proficiency' => 'fluent',
+                    ]);
+                }
+            }
+
+            if (array_key_exists('service_areas', $data)) {
+                LawyerServiceArea::query()->where('lawyer_profile_id', $profile->id)->delete();
+                $primaryAssigned = false;
+                foreach ($data['service_areas'] as $item) {
+                    $isPrimary = (bool) ($item['is_primary'] ?? false);
+                    if ($primaryAssigned) {
+                        $isPrimary = false;
+                    }
+                    $primaryAssigned = $primaryAssigned || $isPrimary;
+
+                    LawyerServiceArea::query()->create([
+                        'lawyer_profile_id' => $profile->id,
+                        'state_id' => $item['state_id'],
+                        'district_id' => $item['district_id'] ?? null,
+                        'city_id' => $item['city_id'] ?? null,
+                        'is_primary' => $isPrimary,
+                    ]);
+                }
+            }
+
+            return $profile->fresh()->load(['expertise', 'languages', 'serviceAreas']);
+        });
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $documents
+     */
+    public function submitVerification(User $user, array $documents): LawyerProfile
+    {
+        $profile = $user->lawyerProfile()->firstOrFail();
+
+        return DB::transaction(function () use ($user, $profile, $documents): LawyerProfile {
+            foreach ($documents as $document) {
+                $attachment = Attachment::query()->findOrFail($document['attachment_id']);
+
+                if ($attachment->uploaded_by !== $user->id) {
+                    throw ApiException::forbidden('You may only attach your own documents.');
+                }
+
+                LawyerVerificationDocument::query()->updateOrCreate(
+                    [
+                        'lawyer_profile_id' => $profile->id,
+                        'attachment_id' => $attachment->id,
+                        'document_type' => $document['document_type'],
+                    ],
+                    [
+                        'document_number_enc' => $document['document_number'] ?? null,
+                        'status' => 'pending',
+                    ],
+                );
+            }
+
+            $profile->update(['verification_status' => 'submitted']);
+
+            return $profile->fresh()->load('verificationDocuments.attachment');
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function publicLawyers(array $filters = [])
+    {
+        return LawyerProfile::query()
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
+            ->withCount('publishedReviews as reviews_count')
+            ->where('verification_status', 'approved')
+            ->where('is_active', true)
+            ->when(data_get($filters, 'subcategory_id'), fn ($query, $id) => $query->whereHas('expertise', fn ($q) => $q->where('subcategory_id', $id)->where('is_active', true)))
+            ->when(data_get($filters, 'category_id'), fn ($query, $id) => $query->whereHas('expertise.subcategory', fn ($q) => $q->where('category_id', $id)))
+            ->when(data_get($filters, 'state_id'), fn ($query, $id) => $query->where('practice_state_id', $id))
+            ->when(data_get($filters, 'district_id'), fn ($query, $id) => $query->whereHas(
+                'practiceCity',
+                fn ($query) => $query->where('district_id', $id),
+            ))
+            ->when(data_get($filters, 'city_id'), fn ($query, $id) => $query->where('practice_city_id', $id))
+            ->when(data_get($filters, 'min_experience_years'), fn ($query, $years) => $query->where('experience_years', '>=', $years))
+            ->when(data_get($filters, 'max_experience_years'), fn ($query, $years) => $query->where('experience_years', '<=', $years))
+            ->when(data_get($filters, 'min_rating'), fn ($query, $rating) => $query->where('average_rating', '>=', $rating))
+            ->when(data_get($filters, 'language_code'), fn ($query, $code) => $query->whereHas('languages', fn ($q) => $q->where('language_code', $code)))
+            ->when(data_get($filters, 'online_only'), fn ($query, $online) => $online
+                ? $query->whereHas('presence', fn ($q) => $q
+                    ->where('status', 'online')
+                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))))
+                : $query)
+            ->when(data_get($filters, 'search'), fn ($query, $search) => $query->where('display_name', 'ilike', "%{$search}%"))
+            ->when(
+                data_get($filters, 'sort') === 'experience',
+                fn ($query) => $query->orderByDesc('experience_years'),
+                fn ($query) => $query->orderByDesc('average_rating')->orderBy('id'),
+            )
+            ->paginate((int) data_get($filters, 'per_page', config('api.pagination.default_per_page', 20)));
+    }
+
+    public function slug(string $displayName): string
+    {
+        return Str::slug($displayName).'-'.Str::lower(Str::random(6));
+    }
+}

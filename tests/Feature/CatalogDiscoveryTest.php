@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\City;
+use App\Models\District;
+use App\Models\ExpertiseCategory;
+use App\Models\LawyerLanguage;
+use App\Models\State;
+use Tests\TestCase;
+
+class CatalogDiscoveryTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_public_catalog_endpoints_return_seeded_reference_data(): void
+    {
+        $this->getJson('/api/v1/categories')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonFragment(['name' => 'Civil Law']);
+
+        $category = ExpertiseCategory::query()->where('name', 'Civil Law')->firstOrFail();
+
+        $this->getJson('/api/v1/categories/'.$category->id.'/subcategories')
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Contract Dispute']);
+
+        $this->getJson('/api/v1/locations/countries')->assertOk()->assertJsonPath('success', true);
+        $this->getJson('/api/v1/locations/states')->assertOk()->assertJsonPath('success', true);
+        $this->getJson('/api/v1/languages')->assertOk()->assertJsonPath('success', true);
+        $this->getJson('/api/v1/consultation-types')
+            ->assertOk()
+            ->assertJsonFragment(['code' => 'video']);
+    }
+
+    public function test_lawyer_search_returns_only_approved_active_profiles_and_supports_filters(): void
+    {
+        $user = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($user, ['display_name' => 'Filters Advocate', 'experience_years' => 12]);
+        $subcategory = $this->expertiseFor($profile);
+        LawyerLanguage::query()->create([
+            'lawyer_profile_id' => $profile->id,
+            'language_code' => 'en',
+            'proficiency' => 'fluent',
+        ]);
+        $this->onlinePresence($profile);
+
+        $draftUser = $this->userWithRoles(['lawyer']);
+        $draftProfile = $this->lawyerProfile($draftUser, [
+            'display_name' => 'Draft Advocate',
+            'verification_status' => 'draft',
+            'is_active' => false,
+        ]);
+
+        $this->getJson('/api/v1/lawyers/search?subcategory_id='.$subcategory->id.'&online_only=1&language_code=en&min_experience_years=10')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.data.0.display_name', 'Filters Advocate');
+
+        $this->getJson('/api/v1/lawyers/'.$profile->id)
+            ->assertOk()
+            ->assertJsonPath('data.display_name', 'Filters Advocate')
+            ->assertJsonPath('data.experience_years', 12)
+            ->assertJsonPath('data.is_online', true)
+            ->assertJsonPath('data.reviews_count', 0);
+
+        $this->getJson('/api/v1/lawyers/'.$draftProfile->id)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+
+        $this->getJson('/api/v1/lawyers/'.$profile->id.'/availability?date='.now()->addDay()->toDateString())
+            ->assertOk()
+            ->assertJsonPath('data.lawyer_profile_id', $profile->id);
+    }
+
+    public function test_lawyer_search_supports_district_filter(): void
+    {
+        $state = State::query()->firstOrFail();
+        $district = District::query()->where('state_id', $state->id)->firstOrFail();
+        $city = City::query()->where('district_id', $district->id)->firstOrFail();
+
+        $user = $this->userWithRoles(['lawyer']);
+        $this->lawyerProfile($user, [
+            'display_name' => 'District Advocate',
+            'practice_state_id' => $state->id,
+            'practice_city_id' => $city->id,
+        ]);
+
+        $otherUser = $this->userWithRoles(['lawyer']);
+        $this->lawyerProfile($otherUser, ['display_name' => 'Outside Advocate']);
+
+        $this->getJson('/api/v1/lawyers/search?district_id='.$district->id)
+            ->assertOk()
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.data.0.display_name', 'District Advocate');
+    }
+
+    public function test_customer_can_block_and_unblock_a_lawyer(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/lawyers/'.$profile->id.'/block', ['reason' => 'Conflict of interest'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('user_blocks', [
+            'blocker_id' => $customer->id,
+            'blocked_id' => $lawyer->id,
+        ]);
+
+        $this->actingAs($customer, 'sanctum')
+            ->deleteJson('/api/v1/lawyers/'.$profile->id.'/block')
+            ->assertOk();
+
+        $this->assertDatabaseMissing('user_blocks', [
+            'blocker_id' => $customer->id,
+            'blocked_id' => $lawyer->id,
+        ]);
+    }
+
+    public function test_location_filters_require_existing_records(): void
+    {
+        $state = State::query()->firstOrFail();
+
+        $this->getJson('/api/v1/locations/states/'.$state->id.'/districts')
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->getJson('/api/v1/lawyers/search?language_code=zz')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+    }
+}

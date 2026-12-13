@@ -1,0 +1,63 @@
+# LawQik backend and admin panel
+
+This repository contains the Laravel API, PostgreSQL migrations and Blade admin panel. The two Flutter apps connect to the hosted API.
+
+## Deploy to a VPS
+
+You need a Linux VPS with Docker Engine and the Docker Compose plugin, a hostname pointing to the VPS, and inbound TCP ports 80 and 443. Caddy uses the hostname to obtain and renew its HTTPS certificate.
+
+### First deployment
+
+Run these commands from the repository root on the VPS. Keep the environment file and generated credentials private.
+
+```sh
+cp .env.example .env
+chmod 600 .env
+```
+
+Edit `.env` on the server and set the following values.
+
+| Variable | Value |
+| --- | --- |
+| `SITE_DOMAIN` | Your staging hostname without a scheme, such as `staging.example.com` |
+| `APP_ENV`, `APP_DEBUG` | `production`, `false` |
+| `APP_KEY` | Generate the value with `printf 'base64:'; openssl rand -base64 32` and keep it stable across deployments |
+| `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Choose database and user names. Generate the password with `openssl rand -hex 24` |
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Choose an app ID and generate independent random key and secret values |
+| `LOG_LEVEL` | `info` |
+| `MAIL_MAILER` and SMTP settings | Configure these for email verification when ready |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Use staging test credentials for payment checks |
+
+Compose supplies the internal database, Redis and Reverb addresses. Use the local file disk for uploads. Configure TURN for calls across mobile networks and push credentials for background notifications when testing those integrations.
+
+```sh
+docker compose build app
+docker compose up -d --wait postgres redis
+docker compose run --rm app php artisan migrate --seed --force
+docker compose run --rm app php artisan user:create-admin you@example.com "LawQik Admin"
+docker compose up -d
+docker compose ps
+```
+
+The admin command prints a generated initial password in the server terminal. Open `/admin/login` on your hostname. Check `/api/v1/health` and then sign in on each mobile app. The production seed adds reference data, roles and prices. Create staging users and sample publications through the apps and admin portal.
+
+### Connect the Flutter apps
+
+Set `API_BASE_URL` to `https://YOUR_HOST/api/v1`, `API_WS_URL` to `wss://YOUR_HOST` and `REVERB_APP_KEY` to the public app key. Run the following from each Flutter app folder.
+
+```sh
+flutter run --dart-define=API_BASE_URL=https://YOUR_HOST/api/v1 --dart-define=API_WS_URL=wss://YOUR_HOST --dart-define=REVERB_APP_KEY=YOUR_PUBLIC_KEY
+```
+
+### Apply updates
+
+Back up PostgreSQL, the `app-storage` volume and the server environment file before upgrades. Keep these backups private. The Compose project uses named volumes for database records, uploads, Redis and certificates. Avoid removing volumes during a redeploy.
+
+```sh
+git pull --ff-only
+docker compose build app
+docker compose run --rm app php artisan migrate --force
+docker compose up -d --force-recreate app queue scheduler reverb
+```
+
+Use `docker compose logs --tail=100 app queue scheduler reverb` to check service startup. See the [Laravel deployment guide](https://laravel.com/docs/13.x/deployment) and [Reverb deployment guide](https://laravel.com/docs/13.x/reverb#running-reverb-in-production).

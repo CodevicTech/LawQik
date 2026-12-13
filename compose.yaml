@@ -1,0 +1,94 @@
+name: lawqik
+
+x-laravel: &laravel
+  image: lawqik-backend:local
+  init: true
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    LOG_CHANNEL: stderr
+    APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
+    APP_URL: https://${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    SESSION_SECURE_COOKIE: "true"
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_READ_HOST: postgres
+    DB_READ_PORT: "5432"
+    DB_READ_DATABASE: ${DB_DATABASE:?Set DB_DATABASE in .env}
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    QUEUE_CONNECTION: redis
+    REDIS_QUEUE_RETRY_AFTER: "180"
+    BROADCAST_CONNECTION: reverb
+    REVERB_HOST: reverb
+    REVERB_PORT: "8080"
+    REVERB_SCHEME: http
+    REVERB_SERVER_HOST: 0.0.0.0
+    REVERB_APP_ID: ${REVERB_APP_ID:?Set REVERB_APP_ID in .env}
+    REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY in .env}
+    REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET in .env}
+  volumes:
+    - app-storage:/app/storage/app
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *laravel
+    build: .
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - app-storage:/app/storage/app
+      - caddy-data:/data
+      - caddy-config:/config
+  queue:
+    <<: *laravel
+    command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--timeout=120"]
+  scheduler:
+    <<: *laravel
+    command: ["php", "artisan", "schedule:work"]
+  reverb:
+    <<: *laravel
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?Set DB_DATABASE in .env}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  app-storage:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:

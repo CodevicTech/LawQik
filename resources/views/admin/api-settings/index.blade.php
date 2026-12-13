@@ -1,0 +1,70 @@
+@extends('layouts.admin')
+
+@section('title', 'API settings')
+
+@section('content')
+    <div class="mb-4">
+        <h1 class="page-title h3 mb-1">API settings</h1>
+        <p class="page-subtitle mb-0">SMTP, AI consulting, object cloud, push, Google auth, payments and other integrations. Secrets are encrypted at rest and never shown after saving.</p>
+    </div>
+
+    <div class="row g-3">
+        @foreach ($groups as $group => $items)
+            <div class="col-lg-6" id="{{ $group }}" style="scroll-margin-top: 90px">
+                <div class="admin-card p-4 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="mb-0">{{ $group === 'smtp' ? 'SMTP email & verification codes' : str_replace('_', ' ', ucfirst($group)) }}</h5>
+                        <span class="badge badge-admin badge-info">{{ count($items) }} setting(s)</span>
+                    </div>
+
+                    @if ($group === 'smtp')
+                        <p class="small text-muted">Select smtp for profile verification. Enter your provider’s host, credentials and approved sender. Use smtp for STARTTLS (usually port 587) or smtps for implicit TLS (usually 465). Codes expire after 10 minutes.</p>
+                    @endif
+                    <form method="POST" action="{{ route('admin.api-settings.update') }}">
+                        @csrf
+                        @method('PUT')
+
+                        @foreach ($items as $setting)
+                            <div class="mb-3">
+                                <label class="form-label" for="setting-{{ $loop->parent->index }}-{{ $loop->index }}">{{ $setting['label'] }}</label>
+                                @if ($setting['secret'])
+                                    <input
+                                        class="form-control"
+                                        id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"
+                                        name="settings[{{ explode('.', $setting['key'], 2)[0] }}][{{ $setting['field'] }}]"
+                                        type="password"
+                                        value=""
+                                        autocomplete="new-password"
+                                        placeholder="{{ $setting['configured'] ? 'Leave blank to keep current value' : 'Not configured' }}"
+                                    >
+                                @else
+                                    <input
+                                        class="form-control"
+                                        id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"
+                                        name="settings[{{ explode('.', $setting['key'], 2)[0] }}][{{ $setting['field'] }}]"
+                                        type="text"
+                                        value="{{ old('settings.'.$setting['key'], $setting['display_value']) }}"
+                                        @if (! empty($setting['options'])) list="options-{{ $loop->parent->index }}-{{ $loop->index }}" @endif
+                                    >
+                                    @if (! empty($setting['options']))
+                                        <datalist id="options-{{ $loop->parent->index }}-{{ $loop->index }}">
+                                            @foreach ($setting['options'] as $option)
+                                                <option value="{{ $option }}"></option>
+                                            @endforeach
+                                        </datalist>
+                                    @endif
+                                @endif
+                                @if ($setting['secret'] && $setting['configured'])
+                                    <div class="form-text">Current value: ••••••••</div>
+                                @endif
+                                <div class="form-text">{{ $setting['description'] }}</div>
+                            </div>
+                        @endforeach
+
+                        <button class="btn btn-gold">Save {{ str_replace('_', ' ', $group) }} settings</button>
+                    </form>
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endsection
