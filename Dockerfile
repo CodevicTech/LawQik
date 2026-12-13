@@ -15,6 +15,8 @@ RUN mkdir -p storage/app/public/object storage/app/private storage/framework/cac
 COPY deploy/Caddyfile /etc/frankenphp/Caddyfile
 COPY deploy/php.ini /usr/local/etc/php/conf.d/lawqik.ini
 
+ENV BROADCAST_CONNECTION=null LOG_CHANNEL=stderr
+
 HEALTHCHECK NONE
 
 CMD ["sh", "-c", "export CADDY_SITE_ADDRESS=\"${CADDY_SITE_ADDRESS:-:${PORT:-80}}\"; exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]

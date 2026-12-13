@@ -73,7 +73,7 @@ flutter run --dart-define=API_BASE_URL=https://YOUR_HOST/api/v1 --dart-define=AP
 
 Use the root Dockerfile with Vercel's Container preset. Set `APP_URL` to your public HTTPS URL and leave `CADDY_SITE_ADDRESS` unset. The image listens on the HTTP port set by `PORT` or port 80 by default. Vercel handles public HTTPS. The VPS Compose stack sets the Caddy hostname separately so it can manage HTTPS itself.
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` and your private PostgreSQL connection variables on the project. For an initial API test without realtime events, set `BROADCAST_CONNECTION=log`. A Dockerfile-only deployment starts the HTTP service. Reverb, the queue worker and scheduled jobs require separate services for the full app.
+Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` and your private PostgreSQL connection variables on the project. A Dockerfile-only deployment starts the HTTP service with broadcasting disabled and Laravel logs sent to the platform logs. If the platform has an explicit `BROADCAST_CONNECTION=reverb` setting, supply its credentials and endpoint or remove the setting while checking the HTTP API. The VPS Compose stack already sets the Reverb connection. Reverb, the queue worker and scheduled jobs require separate services for the full app.
 
 ### Apply updates
 
