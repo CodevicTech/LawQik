@@ -25,9 +25,7 @@ use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Admin\WrittenAdviceController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', fn () => redirect()->route('admin.dashboard'));
 
 Route::get('/admin/login', [AuthController::class, 'showLoginForm'])
     ->name('admin.login')

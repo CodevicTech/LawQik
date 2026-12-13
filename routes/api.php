@@ -33,7 +33,18 @@ use App\Http\Controllers\Api\V1\WrittenAdviceOrderController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix(config('api.version', 'v1'))->group(function (): void {
+$apiVersion = config('api.version', 'v1');
+$apiIndex = fn () => ApiResponse::success([
+    'service' => 'LawQik API',
+    'version' => $apiVersion,
+    'base_path' => '/api/'.$apiVersion,
+    'health_path' => '/api/'.$apiVersion.'/health',
+]);
+
+Route::get('/', $apiIndex);
+
+Route::prefix($apiVersion)->group(function () use ($apiIndex): void {
+    Route::get('/', $apiIndex);
     Route::get('/health', fn () => ApiResponse::success([
         'status' => 'ok',
         'version' => config('api.version'),
