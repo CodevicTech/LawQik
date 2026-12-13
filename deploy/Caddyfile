@@ -1,12 +1,12 @@
-{$SITE_DOMAIN} {
-    encode zstd gzip
+{$CADDY_SITE_ADDRESS::80} {
+	encode zstd gzip
 
-    handle /app/* {
-        reverse_proxy reverb:8080
-    }
+	handle /app/* {
+		reverse_proxy reverb:8080
+	}
 
-    handle {
-        root * /app/public
-        php_server
-    }
+	handle {
+		root * /app/public
+		php_server
+	}
 }

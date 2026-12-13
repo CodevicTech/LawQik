@@ -11,6 +11,7 @@ x-laravel: &laravel
     LOG_CHANNEL: stderr
     APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
     APP_URL: https://${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    CADDY_SITE_ADDRESS: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
     SESSION_SECURE_COOKIE: "true"
     DB_CONNECTION: pgsql
     DB_HOST: postgres
