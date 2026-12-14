@@ -32,6 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        if (filled(env('RAILWAY_PUBLIC_DOMAIN'))) {
+            $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_PROTO);
+        }
+
         $middleware->redirectGuestsTo('/admin/login');
         $middleware->append(RequestId::class);
 
