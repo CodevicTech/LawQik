@@ -63,11 +63,13 @@ Use `migrate --force` for updates to an initialized database. On an empty databa
 
 ### Connect the Flutter apps
 
-Set `API_BASE_URL` to `https://YOUR_HOST/api/v1`, `API_WS_URL` to `wss://YOUR_HOST` and `REVERB_APP_KEY` to the public app key. Run the following from each Flutter app folder.
+Both apps default to `https://lawqik-production.up.railway.app/api/v1`. A build can target another host with `API_BASE_URL`. For realtime features, set `API_WS_URL` and `REVERB_APP_KEY` for your running Reverb service. Run the following from each Flutter app folder when overriding the host.
 
 ```sh
 flutter run --dart-define=API_BASE_URL=https://YOUR_HOST/api/v1 --dart-define=API_WS_URL=wss://YOUR_HOST --dart-define=REVERB_APP_KEY=YOUR_PUBLIC_KEY
 ```
+
+For local Android testing, use `--dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1` with USB port forwarding or substitute `10.0.2.2` for the Android emulator. Clear a saved client debug server override with **Use default** on its login screen.
 
 ### Run the HTTP container on Vercel
 
