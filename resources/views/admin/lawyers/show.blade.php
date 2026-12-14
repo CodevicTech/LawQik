@@ -14,6 +14,24 @@
         </div>
     </div>
 
+    @if(auth()->user()->hasRole('admin'))
+        @php($disabled = in_array($lawyer->user?->status, ['suspended', 'banned'], true))
+        <div class="admin-card p-3 mb-3 d-flex flex-wrap gap-2 align-items-center">
+            <strong class="me-auto">Account {{ $disabled ? 'disabled' : ($lawyer->user?->status ?? 'unknown') }}</strong>
+            <form method="post" action="{{ route('admin.lawyers.account-status', $lawyer) }}">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="active" value="{{ $disabled ? 1 : 0 }}">
+                <button class="btn btn-outline-navy">{{ $disabled ? 'Enable lawyer' : 'Disable lawyer' }}</button>
+            </form>
+            <form method="post" action="{{ route('admin.lawyers.destroy', $lawyer) }}">
+                @csrf
+                @method('DELETE')
+                <button class="btn btn-outline-danger" data-confirm="Delete this lawyer profile and revoke access? Order and payment history will be kept.">Delete lawyer</button>
+            </form>
+        </div>
+    @endif
+
     <div class="row g-3">
         <div class="col-lg-8">
             <div class="admin-card mb-3">

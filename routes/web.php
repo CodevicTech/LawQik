@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AiCreditController;
 use App\Http\Controllers\Admin\ApiServiceSettingsController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Admin\CommunityPublicationController;
 use App\Http\Controllers\Admin\ConsultationController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\CustomerController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Admin\DraftingController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\LawyerController;
 use App\Http\Controllers\Admin\LawyerPriceRequestController;
+use App\Http\Controllers\Admin\PaidOrderController;
 use App\Http\Controllers\Admin\PricingController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\ReportController;
@@ -39,7 +41,17 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function (): void {
-        Route::middleware('role:admin')->controller(\App\Http\Controllers\Admin\CommunityPublicationController::class)->group(function (): void {
+        Route::middleware('role:admin')->group(function (): void {
+            Route::get('/free-questions', [CommunityPublicationController::class, 'questions'])->name('free-questions.index');
+            Route::get('/free-questions/{post}', [CommunityPublicationController::class, 'question'])->whereNumber('post')->name('free-questions.show');
+            Route::get('/paid-orders', [PaidOrderController::class, 'index'])->name('paid-orders.index');
+            Route::get('/paid-orders/{payment}', [PaidOrderController::class, 'show'])->name('paid-orders.show');
+            Route::post('/paid-orders/{payment}/assign', [PaidOrderController::class, 'assign'])->name('paid-orders.assign');
+            Route::post('/paid-orders/{payment}/close', [PaidOrderController::class, 'close'])->name('paid-orders.close');
+            Route::get('/consultation-base-prices', [PricingController::class, 'basePrices'])->name('pricing.base');
+            Route::put('/consultation-base-prices', [PricingController::class, 'updateBasePrices'])->name('pricing.base.update');
+        });
+        Route::middleware('role:admin')->controller(CommunityPublicationController::class)->group(function (): void {
             Route::get('/publications', 'index')->name('publications.index');
             Route::post('/publications/import', 'importPdf')->middleware('throttle:5,1')->name('publications.import');
             Route::post('/publications/demo', 'demo')->name('publications.demo');
@@ -67,6 +79,13 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
 
         Route::prefix('lawyers')->name('lawyers.')->group(function (): void {
             Route::get('/', [LawyerController::class, 'index'])->name('index');
+            Route::middleware('role:admin')->group(function (): void {
+                Route::get('/create', [LawyerController::class, 'create'])->name('create');
+                Route::post('/', [LawyerController::class, 'store'])->name('store');
+                Route::post('/demo', [LawyerController::class, 'demo'])->name('demo');
+                Route::patch('/{lawyer}/account-status', [LawyerController::class, 'accountStatus'])->name('account-status');
+                Route::delete('/{lawyer}', [LawyerController::class, 'destroy'])->name('destroy');
+            });
             Route::get('/{lawyer}', [LawyerController::class, 'show'])->name('show');
             Route::get('/{lawyer}/edit', [LawyerController::class, 'edit'])->name('edit');
             Route::put('/{lawyer}', [LawyerController::class, 'update'])->name('update');

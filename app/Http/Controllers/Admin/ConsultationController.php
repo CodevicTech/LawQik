@@ -136,7 +136,12 @@ class ConsultationController extends Controller
         $lawyer = LawyerProfile::query()->findOrFail((int) $data['lawyer_profile_id']);
         $this->assertLawyerEligible($consultation, $lawyer);
 
-        $this->performReassignment($consultation, $lawyer, auth()->user());
+        DB::transaction(function () use ($consultation, $lawyer, $request): void {
+            $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            $this->assertReassignableStatus($locked);
+            $this->assertLawyerEligible($locked, $lawyer);
+            $this->performReassignment($locked, $lawyer, $request->user());
+        });
 
         return back()->with('success', 'Consultation reassigned.');
     }
@@ -194,10 +199,12 @@ class ConsultationController extends Controller
             ->with('presence')
             ->where('verification_status', 'approved')
             ->where('is_active', true)
-            ->where('accepts_instant', true);
+            ->whereHas('user', fn (Builder $builder) => $builder->where('status', 'active'))
+            ->where(fn (Builder $builder) => $builder->whereNull('consultation_modes')
+                ->orWhereJsonContains('consultation_modes', $consultation->consultationType->code));
 
         if ($consultation->mode === 'instant') {
-            $query->whereHas('expertise', fn (Builder $builder) => $builder
+            $query->where('accepts_instant', true)->whereHas('expertise', fn (Builder $builder) => $builder
                 ->where('subcategory_id', $consultation->subcategory_id)
                 ->where('is_active', true))
                 ->whereHas('presence', fn (Builder $builder) => $builder->where('status', 'online'));
@@ -217,11 +224,6 @@ class ConsultationController extends Controller
                         || $presence->current_load >= $presence->max_concurrent) {
                         return false;
                     }
-                } elseif ($presence !== null
-                    && ($presence->status !== 'online'
-                        || ! AvailabilityService::isFresh($presence)
-                        || $presence->current_load >= $presence->max_concurrent)) {
-                    return false;
                 }
 
                 return ! LawyerBusySlot::query()
@@ -247,16 +249,23 @@ class ConsultationController extends Controller
         $lawyerChanged = $previousLawyerId !== $lawyer->id;
 
         $updated = DB::transaction(function () use ($consultation, $lawyer, $actor, $from, $previousLawyerId, $lawyerChanged): Consultation {
+            $consultation->offers()->whereIn('status', ['offered', 'wait_requested'])->update([
+                'status' => 'cancelled', 'responded_at' => now(),
+            ]);
             if ($lawyerChanged) {
                 if ($previousLawyerId !== null) {
-                    LawyerPresence::query()
-                        ->where('lawyer_profile_id', $previousLawyerId)
-                        ->where('current_load', '>', 0)
-                        ->decrement('current_load');
+                    if ($consultation->mode === 'instant' && $from === 'accepted') {
+                        LawyerPresence::query()
+                            ->where('lawyer_profile_id', $previousLawyerId)
+                            ->where('current_load', '>', 0)
+                            ->decrement('current_load');
+                    }
                     DB::table('lawyer_busy_slots')->where('consultation_id', $consultation->id)->delete();
                 }
 
-                LawyerPresence::query()->where('lawyer_profile_id', $lawyer->id)->increment('current_load');
+                if ($consultation->mode === 'instant') {
+                    LawyerPresence::query()->where('lawyer_profile_id', $lawyer->id)->increment('current_load');
+                }
             }
 
             $consultation->update([

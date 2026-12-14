@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\LawyerWallet;
 use App\Models\Payment;
@@ -53,7 +54,10 @@ class FinanceController extends Controller
     {
         $payment->load(['customer', 'consultation', 'transactions', 'refunds', 'ledgerEntries.account']);
 
-        return view('admin.finance.payment', ['payment' => $payment]);
+        $refundRemaining = max(0, $payment->total_minor - $payment->refunds
+            ->whereIn('status', ['requested', 'approved', 'processing', 'completed'])->sum('amount_minor'));
+
+        return view('admin.finance.payment', compact('payment', 'refundRemaining'));
     }
 
     public function capture(Request $request, Payment $payment): RedirectResponse
@@ -77,9 +81,13 @@ class FinanceController extends Controller
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        $this->paymentService->refund($payment, (int) $data['amount_minor'], $data['reason'], auth()->user());
+        try {
+            $refund = $this->paymentService->refund($payment, (int) $data['amount_minor'], $data['reason'], $request->user());
+        } catch (ApiException $exception) {
+            return back()->withErrors(['refund' => $exception->getMessage()]);
+        }
 
-        return back()->with('success', 'Refund processed successfully.');
+        return back()->with('success', 'Refund status: '.str_replace('_', ' ', $refund->status).'.');
     }
 
     public function refunds(Request $request): View

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\VerificationReview;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class AdminService
 {
@@ -22,6 +23,64 @@ class AdminService
         private readonly AuditService $auditService,
         private readonly NotificationService $notificationService,
     ) {}
+
+    /** @param array<string, mixed> $data */
+    public function createLawyer(array $data, ?User $actor, bool $demo = false): LawyerProfile
+    {
+        $user = User::query()->create([
+            'account_type' => 'lawyer',
+            'name' => $data['display_name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'status' => $demo ? 'suspended' : 'active',
+        ]);
+        $user->roles()->attach(Role::query()->where('name', 'lawyer')->firstOrFail()->id, [
+            'assigned_by' => $actor?->id,
+            'assigned_at' => now(),
+        ]);
+        $lawyer = LawyerProfile::query()->create([
+            'user_id' => $user->id,
+            'display_name' => $data['display_name'],
+            'slug' => Str::limit(Str::slug($data['display_name']), 140, '').'-'.Str::lower($user->public_id),
+            'bar_registration_number' => $data['bar_registration_number'] ?? null,
+            'experience_years' => $data['experience_years'] ?? 0,
+            'bio' => $data['bio'] ?? null,
+            'verification_status' => 'draft',
+            'is_active' => false,
+            'accepts_instant' => false,
+        ]);
+        if (! empty($data['subcategory_id'])) {
+            $lawyer->expertise()->create(['subcategory_id' => $data['subcategory_id'], 'is_primary' => true]);
+        }
+        $this->auditService->record('lawyer.created', LawyerProfile::class, $lawyer->id, [], ['demo' => $demo], $actor);
+
+        return $lawyer;
+    }
+
+    public function addDemoLawyers(?User $actor = null): int
+    {
+        $examples = ['Meera Iyer' => 'Family matters', 'Arjun Nair' => 'Criminal matters', 'Kavita Rao' => 'Civil disputes'];
+
+        return DB::transaction(function () use ($examples, $actor): int {
+            $created = 0;
+            foreach ($examples as $name => $practice) {
+                $email = Str::slug($name).'@lawqik-demo.example';
+                if (User::query()->where('email', $email)->exists()) {
+                    continue;
+                }
+                $this->createLawyer([
+                    'display_name' => "Demo · $name",
+                    'email' => $email,
+                    'password' => Str::password(32),
+                    'experience_years' => 8,
+                    'bio' => "Sample lawyer profile for admin testing. Practice area: $practice.",
+                ], $actor, demo: true);
+                $created++;
+            }
+
+            return $created;
+        });
+    }
 
     public function reviewVerification(User $reviewer, LawyerProfile $profile, string $decision, ?string $notes): LawyerProfile
     {
@@ -50,7 +109,7 @@ class AdminService
 
             $profile->update([
                 'verification_status' => $status,
-                'is_active' => in_array($status, ['approved'], true),
+                'is_active' => $status === 'approved' && ! in_array($profile->user?->status, ['suspended', 'banned'], true),
                 'approved_at' => $status === 'approved' ? ($profile->approved_at ?? now()) : null,
             ]);
 

@@ -8,12 +8,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReviewVerificationRequest;
 use App\Http\Requests\Admin\UpdateLawyerRequest;
 use App\Models\City;
+use App\Models\ExpertiseSubcategory;
 use App\Models\LawyerProfile;
 use App\Models\State;
+use App\Models\User;
 use App\Services\AdminService;
 use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class LawyerController extends Controller
@@ -62,6 +66,76 @@ class LawyerController extends Controller
         ])->loadCount('consultations');
 
         return view('admin.lawyers.show', ['lawyer' => $lawyer]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.lawyers.create', [
+            'expertise' => ExpertiseSubcategory::query()->where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'confirmed', 'string', 'min:12', 'max:72'],
+            'bar_registration_number' => ['nullable', 'string', 'max:100'],
+            'experience_years' => ['nullable', 'integer', 'between:0,80'],
+            'subcategory_id' => ['nullable', Rule::exists('expertise_subcategories', 'id')->where('is_active', true)],
+            'bio' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $lawyer = DB::transaction(fn (): LawyerProfile => $this->adminService->createLawyer($data, $request->user()));
+
+        return redirect()->route('admin.lawyers.show', $lawyer)->with('success', 'Lawyer added. Review verification to publish the profile.');
+    }
+
+    public function demo(Request $request): RedirectResponse
+    {
+        $created = $this->adminService->addDemoLawyers($request->user());
+
+        return back()->with('success', "$created demo lawyer profiles added. Demo profiles start disabled.");
+    }
+
+    public function accountStatus(Request $request, LawyerProfile $lawyer): RedirectResponse
+    {
+        $active = $request->validate(['active' => ['required', 'boolean']]);
+        $enable = (bool) $active['active'];
+        $this->changeAccountStatus($lawyer, $request->user(), $enable);
+
+        return back()->with('success', $enable ? 'Lawyer account enabled.' : 'Lawyer account disabled.');
+    }
+
+    public function destroy(Request $request, LawyerProfile $lawyer): RedirectResponse
+    {
+        $this->changeAccountStatus($lawyer, $request->user(), false, delete: true);
+
+        return redirect()->route('admin.lawyers.index')->with('success', 'Lawyer removed. Consultation and payment records were retained.');
+    }
+
+    private function changeAccountStatus(LawyerProfile $lawyer, User $actor, bool $enable, bool $delete = false): void
+    {
+        DB::transaction(function () use ($lawyer, $actor, $enable, $delete): void {
+            $lawyer = LawyerProfile::query()->lockForUpdate()->findOrFail($lawyer->id);
+            $user = $lawyer->user;
+            $before = ['status' => $user->status, 'is_active' => $lawyer->is_active];
+            $status = $enable ? 'active' : 'suspended';
+            $user->update(['status' => $status]);
+            $lawyer->update(['is_active' => $enable && $lawyer->verification_status === 'approved']);
+
+            if (! $enable) {
+                $user->tokens()->delete();
+                $lawyer->presence()->update(['status' => 'offline']);
+            }
+            if ($delete) {
+                $lawyer->delete();
+            }
+
+            $this->auditService->record($delete ? 'lawyer.deleted' : 'lawyer.account_status', LawyerProfile::class,
+                $lawyer->id, $before, ['status' => $status, 'is_active' => $lawyer->is_active], $actor);
+        });
     }
 
     public function edit(LawyerProfile $lawyer): View

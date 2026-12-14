@@ -93,6 +93,16 @@ class ServiceOrder extends Model
         return $this->hasOne(WrittenAdviceOrder::class);
     }
 
+    public function draftingOrder(): HasOne
+    {
+        return $this->hasOne(DraftingOrder::class);
+    }
+
+    public function documentAnalysisOrder(): HasOne
+    {
+        return $this->hasOne(DocumentAnalysisOrder::class);
+    }
+
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);

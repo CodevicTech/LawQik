@@ -57,6 +57,14 @@
         </a>
 
         <div class="nav-label">Consultations</div>
+        @if(auth()->user()->hasRole('admin'))
+            <a class="nav-link {{ request()->routeIs('admin.paid-orders.*') ? 'active' : '' }}" href="{{ route('admin.paid-orders.index') }}">
+                <i class="bi bi-receipt-cutoff"></i><span>Paid orders</span>
+            </a>
+            <a class="nav-link {{ request()->routeIs('admin.pricing.base*') ? 'active' : '' }}" href="{{ route('admin.pricing.base') }}">
+                <i class="bi bi-currency-rupee"></i><span>Base session prices</span>
+            </a>
+        @endif
         <a class="nav-link {{ request()->is('admin/appointments*') ? 'active' : '' }}" href="{{ url('/admin/appointments') }}">
             <i class="bi bi-calendar-event"></i><span>Appointments</span>
         </a>
@@ -116,6 +124,9 @@
             <i class="bi bi-journal-bookmark"></i><span>AI legal sources</span>
         </a>
         @if(auth()->user()->hasRole('admin'))
+        <a class="nav-link {{ request()->routeIs('admin.free-questions.*') ? 'active' : '' }}" href="{{ route('admin.free-questions.index') }}">
+            <i class="bi bi-chat-left-text"></i><span>Free questions</span>
+        </a>
         <a class="nav-link" href="{{ route('admin.publications.index') }}"><i class="bi bi-newspaper"></i><span>Legal publications</span></a>
         @endif
         <a class="nav-link {{ request()->is('admin/banners*') ? 'active' : '' }}" href="{{ url('/admin/banners') }}">

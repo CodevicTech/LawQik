@@ -3,9 +3,20 @@
 @section('title', 'Lawyers')
 
 @section('content')
-    <div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
         <h1 class="page-title h3 mb-1">Lawyers</h1>
         <p class="page-subtitle mb-0">Review profiles, verification state and practice details.</p>
+        </div>
+        @if(auth()->user()->hasRole('admin'))
+            <div class="d-flex flex-wrap gap-2">
+                <form method="post" action="{{ route('admin.lawyers.demo') }}">
+                    @csrf
+                    <button class="btn btn-outline-navy">Add demo lawyers</button>
+                </form>
+                <a class="btn btn-gold" href="{{ route('admin.lawyers.create') }}">Add lawyer</a>
+            </div>
+        @endif
     </div>
 
     <div class="admin-card">

@@ -83,13 +83,15 @@
                 </div>
             @endif
 
-            @if (in_array($payment->status, ['captured', 'partially_refunded'], true))
-                <div class="admin-card p-3">
+            @if ($refundRemaining > 0 && in_array($payment->status, ['captured', 'partially_refunded'], true))
+                <div id="refund" class="admin-card p-3">
                     <h6 class="fw-bold mb-3">Issue refund</h6>
                     <form method="POST" action="{{ route('admin.payments.refund', $payment) }}">
                         @csrf
-                        <input class="form-control mb-2" type="number" name="amount_minor" min="1" max="{{ $payment->total_minor }}" value="{{ $payment->total_minor }}" required>
-                        <textarea class="form-control mb-2" name="reason" rows="3" required placeholder="Refund reason"></textarea>
+                        <label class="form-label" for="amount_minor">Amount in paise</label>
+                        <input class="form-control mb-2" id="amount_minor" type="number" name="amount_minor" min="1" max="{{ $refundRemaining }}" value="{{ old('amount_minor', $refundRemaining) }}" required>
+                        <label class="form-label" for="refund_reason">Reason</label>
+                        <textarea class="form-control mb-2" id="refund_reason" name="reason" rows="3" maxlength="500" required>{{ old('reason') }}</textarea>
                         <button class="btn btn-outline-danger w-100" data-confirm="Process this refund?">Refund</button>
                     </form>
                 </div>

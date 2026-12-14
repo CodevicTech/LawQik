@@ -38,28 +38,30 @@ class PricingService
         }
 
         $lawyerProfileId ??= $user->lawyerProfile?->id;
+        $package = ConsultationPackage::query()
+            ->active()
+            ->where('consultation_type_id', $type->id)
+            ->where('duration_minutes', $duration)
+            ->first();
         $priceRule = $this->activeRule(
-            PriceRule::query(),
+            PriceRule::query()->when(
+                ($package?->metadata['admin_base_price'] ?? false) === true,
+                fn (Builder $query) => $query->where('scope_type', 'lawyer'),
+            ),
             $type->id,
             $subcategory->id,
             $duration,
             $lawyerProfileId,
         );
 
-        $package = null;
         $units = 1;
 
         if ($priceRule !== null) {
+            $package = null;
             $units = (int) ceil($duration / $priceRule->duration_minutes);
             $baseMinor = $priceRule->amount_minor * $units;
             $currency = (string) $priceRule->currency;
         } else {
-            $package = ConsultationPackage::query()
-                ->active()
-                ->where('consultation_type_id', $type->id)
-                ->where('duration_minutes', $duration)
-                ->first();
-
             if ($package !== null) {
                 $baseMinor = (int) $package->price_minor;
                 $currency = (string) $package->currency;

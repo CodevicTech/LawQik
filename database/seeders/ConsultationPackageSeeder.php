@@ -22,7 +22,7 @@ class ConsultationPackageSeeder extends Seeder
             $type = ConsultationType::query()->where('code', $code)->firstOrFail();
 
             foreach ($durations as $duration => $priceMinor) {
-                ConsultationPackage::query()->updateOrCreate(
+                ConsultationPackage::query()->firstOrCreate(
                     [
                         'consultation_type_id' => $type->id,
                         'duration_minutes' => $duration,

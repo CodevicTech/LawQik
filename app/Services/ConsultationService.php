@@ -921,23 +921,27 @@ class ConsultationService
         return $consultation->fresh();
     }
 
-    public function end(Consultation $consultation, User $actor): Consultation
+    public function end(Consultation $consultation, User $actor, bool $adminClose = false): Consultation
     {
         if ($consultation->status !== 'active') {
             throw ApiException::conflict('Only an active consultation can be ended.', 'CONSULTATION_NOT_ACTIVE');
         }
 
-        if (! $this->isParticipant($consultation, $actor)) {
+        $adminClose = $adminClose && $actor->hasRole('admin');
+        if (! $adminClose && ! $this->isParticipant($consultation, $actor)) {
             throw ApiException::forbidden();
         }
 
-        return DB::transaction(function () use ($consultation, $actor): Consultation {
+        return DB::transaction(function () use ($consultation, $actor, $adminClose): Consultation {
             $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
-            if ($consultation->status !== 'active' || ! $this->isParticipant($consultation, $actor)) {
+            if ($consultation->status !== 'active' || (! $adminClose && ! $this->isParticipant($consultation, $actor))) {
                 throw ApiException::conflict('This consultation is no longer active.', 'CONSULTATION_NOT_ACTIVE');
             }
-            if ($this->isDocumentSupport($consultation) && $consultation->accepted_at?->gt(now()->subDay())) {
+            if (! $adminClose && $this->isDocumentSupport($consultation) && $consultation->accepted_at?->gt(now()->subDay())) {
                 throw ApiException::conflict('Document discussions stay open for 24 hours.', 'DOCUMENT_DISCUSSION_OPEN');
+            }
+            if ($adminClose && $this->currentCallSession($consultation) !== null) {
+                $this->endCall($consultation);
             }
             $seconds = (int) max(0, now()->getTimestamp() - ($consultation->started_at ?? now())->getTimestamp());
             $minutes = max(1, (int) ceil($seconds / 60));
@@ -949,7 +953,7 @@ class ConsultationService
                 'actual_duration_minutes' => $minutes,
                 'billed_minutes' => $included,
             ]);
-            $this->transition($consultation, 'completed', 'system', $actor->id, 'active');
+            $this->transition($consultation, 'completed', $adminClose ? 'admin' : 'system', $actor->id, 'active');
 
             if ($consultation->lawyer_profile_id !== null) {
                 if ($consultation->mode === 'instant') {

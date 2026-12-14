@@ -20,6 +20,43 @@ class CommunityPublicationController extends Controller
         return view('admin.community.index', ['posts' => DB::table('community_posts')->orderByDesc('id')->paginate(20)]);
     }
 
+    public function questions(Request $request): View
+    {
+        $search = trim($request->string('q')->toString());
+        $questions = DB::table('community_posts as post')
+            ->leftJoin('users as author', 'author.id', '=', 'post.user_id')
+            ->where('post.section', 'advice')
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('post.title', 'ilike', '%'.$search.'%')
+                ->orWhere('post.body', 'ilike', '%'.$search.'%')
+                ->orWhere('author.name', 'ilike', '%'.$search.'%')))
+            ->select('post.*', 'author.name as author')
+            ->selectSub(DB::table('community_responses')->whereColumn('post_id', 'post.id')->selectRaw('count(*)'), 'answer_count')
+            ->latest('post.id')->paginate(25)->withQueryString();
+
+        return view('admin.community.questions', compact('questions', 'search'));
+    }
+
+    public function question(int $post): View
+    {
+        $question = DB::table('community_posts as post')
+            ->leftJoin('users as author', 'author.id', '=', 'post.user_id')
+            ->where('post.section', 'advice')->where('post.id', $post)
+            ->first(['post.*', 'author.name as author']);
+        abort_unless($question, 404);
+
+        $answers = DB::table('community_responses as response')
+            ->leftJoin('users as author', 'author.id', '=', 'response.user_id')
+            ->leftJoin('lawyer_profiles as lawyer', 'lawyer.user_id', '=', 'response.user_id')
+            ->where('response.post_id', $post)
+            ->orderBy('response.id')
+            ->select('response.*', 'author.name as author')
+            ->selectRaw('case when lawyer.deleted_at is null then lawyer.id end as lawyer_id')
+            ->paginate(30);
+
+        return view('admin.community.question', compact('question', 'answers'));
+    }
+
     public function importPdf(Request $request, LegalActPdfImport $importer): RedirectResponse
     {
         $data = $request->validate([

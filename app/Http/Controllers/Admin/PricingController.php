@@ -17,14 +17,19 @@ use App\Models\LawyerProfile;
 use App\Models\PriceRule;
 use App\Models\State;
 use App\Models\TaxRule;
+use App\Services\AuditService;
 use App\Services\PricingFloorService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PricingController extends Controller
 {
+    private const BASE_MODES = ['chat' => 'Chat', 'voice' => 'Audio call', 'video' => 'Video call'];
+
     public function __construct(private readonly PricingFloorService $pricingFloorService) {}
 
     /**
@@ -101,6 +106,59 @@ class PricingController extends Controller
         return view('admin.pricing.minimum', [
             'amountMinor' => $this->pricingFloorService->minimumMinor(),
         ]);
+    }
+
+    public function basePrices(): View
+    {
+        $packages = ConsultationPackage::query()->with('consultationType')->get()
+            ->keyBy(fn (ConsultationPackage $package): string => $package->consultationType->code.'.'.$package->duration_minutes);
+
+        return view('admin.pricing.base', [
+            'modes' => self::BASE_MODES,
+            'durations' => ConsultationPackage::ALLOWED_DURATIONS,
+            'packages' => $packages,
+        ]);
+    }
+
+    public function updateBasePrices(Request $request, AuditService $audit): RedirectResponse
+    {
+        $rules = [];
+        foreach (self::BASE_MODES as $code => $label) {
+            foreach (ConsultationPackage::ALLOWED_DURATIONS as $duration) {
+                $rules["prices.$code.$duration"] = ['required', 'numeric', 'decimal:0,2', 'between:0.01,1000000'];
+            }
+        }
+        $prices = $request->validate($rules)['prices'];
+        foreach ($prices['chat'] as $duration => $amount) {
+            if ((int) round((float) $amount * 100) < $this->pricingFloorService->minimumMinor()) {
+                throw ValidationException::withMessages(["prices.chat.$duration" => 'The chat price is below the configured chat minimum.']);
+            }
+        }
+
+        DB::transaction(function () use ($prices, $request, $audit): void {
+            $typeIds = ConsultationType::query()->whereIn('code', array_keys(self::BASE_MODES))->pluck('id', 'code');
+            foreach (array_keys(self::BASE_MODES) as $code) {
+                foreach (ConsultationPackage::ALLOWED_DURATIONS as $duration) {
+                    $package = ConsultationPackage::query()->firstOrNew([
+                        'consultation_type_id' => $typeIds[$code],
+                        'duration_minutes' => $duration,
+                    ]);
+                    $before = $package->only(['price_minor', 'is_active']);
+                    $package->fill([
+                        'price_minor' => (int) round((float) $prices[$code][$duration] * 100),
+                        'currency' => 'INR',
+                        'is_active' => true,
+                        'metadata' => [...($package->metadata ?? []), 'admin_base_price' => true],
+                    ])->save();
+                    if ($package->wasChanged() || $package->wasRecentlyCreated) {
+                        $audit->record('consultation.base_price_updated', ConsultationPackage::class,
+                            $package->id, $before, $package->only(['price_minor', 'is_active']), $request->user());
+                    }
+                }
+            }
+        });
+
+        return back()->with('success', 'Base session prices saved.');
     }
 
     public function updateMinimum(UpdatePricingFloorRequest $request): RedirectResponse
