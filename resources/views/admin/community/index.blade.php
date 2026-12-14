@@ -94,6 +94,6 @@
     </div>
 </template>
 @push('scripts')
-<script src="{{ asset('js/news-editor.js') }}" defer></script>
+<script src="/js/news-editor.js" defer></script>
 @endpush
 @endsection

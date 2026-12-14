@@ -7,7 +7,7 @@
     <title>Sign in — Legal Advice Marketplace</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="{{ asset('assets/admin.css') }}" rel="stylesheet">
+    <link href="/assets/admin.css" rel="stylesheet">
 </head>
 <body>
     <div class="container-fluid min-vh-100">
@@ -56,7 +56,7 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ url('/admin/login') }}">
+                    <form method="POST" action="{{ route('admin.login.store', absolute: false) }}">
                         @csrf
                         <div class="mb-3">
                             <label class="form-label" for="email">Email address</label>
