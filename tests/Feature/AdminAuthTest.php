@@ -44,4 +44,31 @@ class AdminAuthTest extends AdminTestCase
     {
         $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
     }
+
+    public function test_existing_admin_password_changes_only_with_an_explicit_reset(): void
+    {
+        $admin = $this->adminUser();
+        $originalHash = $admin->getAuthPassword();
+        $arguments = [
+            'email' => $admin->email,
+            'name' => $admin->name,
+            '--password' => 'NewTestPassword123!',
+        ];
+
+        $this->artisan('user:create-admin', $arguments)
+            ->expectsOutput('Existing password retained. Use --reset-password to replace it.')
+            ->doesntExpectOutput('Temporary password: NewTestPassword123!')
+            ->assertSuccessful();
+
+        $this->assertSame($originalHash, $admin->refresh()->getAuthPassword());
+
+        $this->artisan('user:create-admin', $arguments + ['--reset-password' => true])
+            ->expectsOutput('Temporary password: NewTestPassword123!')
+            ->assertSuccessful();
+
+        $this->post(route('admin.login.store'), [
+            'email' => $admin->email,
+            'password' => 'NewTestPassword123!',
+        ])->assertRedirect(route('admin.dashboard'));
+    }
 }
