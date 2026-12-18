@@ -186,12 +186,18 @@ class ProfileService
             })
             ->when(data_get($filters, 'consultation_mode'), fn ($query, $mode) => $query
                 ->where(fn ($query) => $query->whereNull('consultation_modes')->orWhereJsonContains('consultation_modes', $mode)))
+            ->when(data_get($filters, 'prioritize_online'), fn ($query) => $query
+                ->withExists(['presence as is_live' => fn ($presence) => $presence
+                    ->where('status', 'online')
+                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90)))])
+                ->orderByDesc('is_live'))
             ->when(
                 data_get($filters, 'sort') === 'experience',
                 fn ($query) => $query->orderByDesc('experience_years'),
                 fn ($query) => $query->orderByDesc('average_rating')->orderBy('id'),
             )
-            ->paginate((int) data_get($filters, 'per_page', config('api.pagination.default_per_page', 20)));
+            ->paginate((int) data_get($filters, 'per_page', config('api.pagination.default_per_page', 20)),
+                page: data_get($filters, 'prioritize_online') ? 1 : null);
     }
 
     public function slug(string $displayName): string

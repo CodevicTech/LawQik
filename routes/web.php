@@ -33,6 +33,7 @@ Route::get('/en', [WebsiteController::class, 'home'])->name('website.home');
 Route::view('/legal-services', 'website-services')->name('website.services');
 Route::name('website.')->controller(WebsiteController::class)->group(function (): void {
     Route::get('/lawyers', 'lawyers')->name('lawyers');
+    Route::get('/home/advocates', 'advocateCarousel')->middleware('throttle:30,1')->name('home.advocates');
     Route::view('/register-lawyer', 'website-register-lawyer')->name('lawyer.register');
     Route::post('/register-lawyer', 'registerLawyer')->middleware('throttle:auth')->name('lawyer.register.store');
     Route::view('/sign-in', 'website-auth', ['screen' => 'login'])->name('customer.login');

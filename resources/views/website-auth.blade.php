@@ -21,6 +21,7 @@
             <form method="post" action="{{ route('website.sign-in') }}">
                 @csrf
                 <input type="hidden" name="next" value="{{ request('next') }}">
+                <input type="hidden" name="lawyer" value="{{ request()->integer('lawyer') ?: '' }}">
                 <label class="field">Username, email or mobile<input name="identity" value="{{ old('identity') }}" autocomplete="username" required></label>
                 <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
                 <button class="button button-primary">Sign in</button>

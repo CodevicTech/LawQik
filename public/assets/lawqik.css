@@ -279,3 +279,118 @@ details p { padding: 0 0 15px 16px; font-size: .9rem; }
 .account-card .account-links { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
 .account-card .account-error { color: #9d2525; }
 
+.advocate-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 2.25rem) / 4);
+    gap: .75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: .25rem .15rem .7rem;
+}
+.advocate-tile { scroll-snap-align: start; min-width: 0; }
+.advocate-tile-top { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
+.advocate-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 50px;
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 50%;
+    background: #e7eef7;
+    color: #153654;
+    font-weight: 800;
+}
+.advocate-status { color: #4a6177; font-size: .78rem; font-weight: 700; }
+.advocate-status.is-live { color: #146047; }
+.advocate-status.is-live::before {
+    content: '';
+    display: inline-block;
+    width: .48rem;
+    height: .48rem;
+    margin-right: .35rem;
+    border-radius: 50%;
+    background: #218f67;
+}
+.carousel-controls { display: flex; justify-content: flex-end; gap: .55rem; margin-top: .55rem; }
+.carousel-controls[hidden] { display: none; }
+.carousel-controls button {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid #c6d4e4;
+    border-radius: 50%;
+    background: #fff;
+    color: #143656;
+    font: inherit;
+    cursor: pointer;
+}
+.carousel-controls button:hover { background: #eaf0f8; }
+.home-answer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.home-answer { display: flex; align-items: flex-start; flex-direction: column; }
+.home-answer .text-link { margin-top: auto; }
+.answer-byline { font-size: .85rem; }
+.app-promotion { background: #0b2544; color: #fff; overflow: hidden; }
+.app-promo-heading { text-align: center; max-width: 42rem; margin: 0 auto 2.6rem; }
+.app-promo-heading h2 { color: #fff; }
+.app-promo-heading p { color: #d5e4f4; margin-block: .7rem 1.25rem; }
+.app-promo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(245px, 292px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(2rem, 4.5vw, 4.5rem);
+    max-width: 1000px;
+    margin-inline: auto;
+}
+.app-features { display: grid; gap: 1.25rem; }
+.app-feature {
+    position: relative;
+    padding: 1.15rem 1.3rem;
+    border: 1px solid #3d5774;
+    border-radius: 1rem;
+    background: #163656;
+}
+.app-feature h3 { color: #fff; margin: .45rem 0 .25rem; font-size: 1.15rem; }
+.app-feature p { color: #d5e4f4; margin: 0; font-size: .91rem; }
+.app-feature-icon { width: 2rem; height: 2rem; color: #ffda77; background: #304d6a; font-size: 1rem; }
+.feature-arrow { position: absolute; top: 45%; font-size: 1.7rem; color: #ffce54; }
+.app-features-left .feature-arrow { right: -2.2rem; }
+.app-features-right .feature-arrow { left: -2.2rem; }
+.app-phone {
+    background: #07162b;
+    border: 1px solid #647e99;
+    border-radius: 2rem;
+    padding: .55rem;
+    box-shadow: 0 24px 60px #031221aa;
+}
+.app-phone-screen { position: relative; display: grid; gap: .65rem; border-radius: 1.55rem; padding: 1.65rem .85rem .75rem; background: #f1f5fa; color: #102e4d; }
+.app-phone-camera { position: absolute; width: 3.25rem; height: .38rem; top: .48rem; left: 50%; translate: -50%; border-radius: .4rem; background: #203950; }
+.app-phone-header { display: flex; align-items: center; justify-content: space-between; padding: .2rem .2rem .35rem; }
+.app-phone-intro { display: grid; gap: .15rem; padding: .9rem .8rem; border-radius: .8rem; background: #183d64; color: #fff; }
+.app-phone-intro span, .app-phone-tile small { font-size: .73rem; }
+.app-phone-tile { background: #fff; border: 1px solid #dfe8f0; border-radius: .7rem; padding: .5rem; display: flex; align-items: center; gap: .5rem; }
+.app-phone-tile .service-icon { width: 2rem; height: 2rem; flex: 0 0 2rem; }
+.app-phone-tile strong, .app-phone-tile small { display: block; }
+.app-phone-tile strong { font-size: .82rem; }
+.app-phone-nav { display: flex; justify-content: space-around; font-size: .72rem; font-weight: 700; padding: .65rem .2rem .2rem; }
+.service-guide { margin-bottom: 2rem; }
+.service-guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0 1.5rem; }
+.service-guide-grid h3 { margin-top: 0; }
+.service-guide details { max-width: 54rem; }
+@media (max-width: 960px) {
+    .advocate-track { grid-auto-columns: calc((100% - 1.5rem) / 3); }
+    .app-promo-grid { gap: 2rem; }
+    .feature-arrow { font-size: 1.2rem; }
+    .app-features-left .feature-arrow { right: -1.6rem; }
+    .app-features-right .feature-arrow { left: -1.6rem; }
+}
+@media (max-width: 710px) {
+    .advocate-track { grid-auto-columns: minmax(230px, 73%); }
+    .home-answer-grid, .service-guide-grid { grid-template-columns: 1fr; }
+    .app-promo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .app-phone { grid-area: 1 / 1 / 2 / 3; max-width: 280px; width: 100%; justify-self: center; margin-bottom: .8rem; }
+    .app-features { gap: .75rem; align-self: stretch; grid-auto-rows: 1fr; }
+    .app-feature { padding: .8rem; }
+    .app-feature h3 { font-size: 1rem; }
+    .feature-arrow { display: none; }
+}

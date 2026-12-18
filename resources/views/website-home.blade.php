@@ -54,6 +54,10 @@
     </section>
 @endif
 
+<section class="shell section advocate-section" aria-labelledby="home-advocates-title" data-live-advocates="{{ route('website.home.advocates', absolute: false) }}">
+    @include('website-partials.advocate-carousel')
+</section>
+
 <section class="shell section" id="services" aria-labelledby="services-title">
     <div class="section-heading">
         <div><p class="eyebrow"><span></span> SERVICES</p><h2 id="services-title">How can we help?</h2></div>
@@ -115,6 +119,38 @@
         </ol>
     </div>
 </section>
+
+<section class="shell section" aria-labelledby="home-questions-title">
+    <div class="section-heading">
+        <div><h2 id="home-questions-title">Free questions and answers</h2><p>Read recent public answers from verified advocates.</p></div>
+        <div class="actions">
+            <a class="button button-light" href="{{ route('website.questions') }}">Browse questions</a>
+            <a class="button button-primary" href="{{ route('website.ask') }}">Ask a free question</a>
+        </div>
+    </div>
+    @if ($answered->isEmpty())
+        <p class="notice">Recent advocate answers will appear here. You can still post a question.</p>
+    @else
+        <div class="home-answer-grid">
+            @foreach ($answered as $question)
+                <article class="listing-card home-answer">
+                    @if ($question->category)<span class="tag">{{ $question->category }}</span>@endif
+                    <h3>{{ $question->title }}</h3>
+                    <p>{{ Illuminate\Support\Str::limit(Illuminate\Support\Str::squish($question->answer), 180) }}</p>
+                    <p class="answer-byline">{{ $question->advocate }}
+                        @if ($question->answered_at)
+                            @php($answerDate = Illuminate\Support\Carbon::parse($question->answered_at)->timezone('Asia/Kolkata'))
+                            · <time datetime="{{ $answerDate->toIso8601String() }}">{{ $answerDate->format('j M Y') }}</time>
+                        @endif
+                    </p>
+                    <a class="text-link" href="{{ route('website.question', $question->id) }}" aria-label="Read answer to {{ $question->title }}">Read full answer ↗</a>
+                </article>
+            @endforeach
+        </div>
+    @endif
+</section>
+
+@include('website-partials.app-promotion')
 
 <section class="shell section faq" aria-labelledby="faq-title">
     <div><p class="eyebrow"><span></span> FAQs</p><h2 id="faq-title">Common questions</h2></div>

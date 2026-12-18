@@ -8,7 +8,7 @@
     <h1>Legal services</h1>
     <p>Browse consultations, document services, written advice, and free legal help.</p>
     @guest('customer-web')
-        <div class="actions"><a class="button button-primary" href="{{ route('website.ask', ['next' => 'services']) }}">Sign in to book or order</a></div>
+        <div class="actions"><a class="button button-primary" href="{{ route('website.customer.login', ['next' => 'services']) }}">Sign in to book or order</a></div>
     @endguest
 </div></section>
 <div class="shell page-content">

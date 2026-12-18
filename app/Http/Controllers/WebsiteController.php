@@ -27,6 +27,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -34,7 +36,7 @@ use Illuminate\Validation\ValidationException;
 
 class WebsiteController extends Controller
 {
-    public function home(): View
+    public function home(ProfileService $profiles): View
     {
         $images = HomepageBanner::query()
             ->whereIn('placement', ['website_hero', 'website_banner'])
@@ -44,10 +46,32 @@ class WebsiteController extends Controller
             ->orderBy('sort_order')->orderBy('id')->get()
             ->filter(fn (HomepageBanner $banner) => self::publicAssetUrl($banner->image_url) !== null);
 
+        $latest = $this->publicAnswers()->selectRaw('a.post_id, max(a.id) as answer_id')->groupBy('a.post_id');
+        $answered = $this->publicQuestions()
+            ->joinSub($latest, 'latest', 'latest.post_id', '=', 'q.id')
+            ->join('community_responses as answer', 'answer.id', '=', 'latest.answer_id')
+            ->join('lawyer_profiles as advocate', 'advocate.user_id', '=', 'answer.user_id')
+            ->addSelect('answer.body as answer', 'answer.created_at as answered_at', 'advocate.display_name as advocate')
+            ->orderByDesc('answer.created_at')->orderByDesc('answer.id')->limit(3)->get();
+
         return view('website-home', [
             'hero' => $images->firstWhere('placement', 'website_hero'),
             'banners' => $images->where('placement', 'website_banner')->take(8),
+            'advocates' => $this->homeAdvocates($profiles),
+            'answered' => $answered,
+            'appUrl' => $this->appDownloadUrl(),
         ]);
+    }
+
+    public function advocateCarousel(ProfileService $profiles): Response
+    {
+        return response()->view('website-partials.advocate-carousel', ['advocates' => $this->homeAdvocates($profiles)])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function homeAdvocates(ProfileService $profiles): Collection
+    {
+        return $profiles->publicLawyers(['prioritize_online' => true, 'per_page' => 8])->getCollection();
     }
 
     public static function publicAssetUrl(?string $url): ?string
@@ -359,11 +383,16 @@ class WebsiteController extends Controller
             return redirect()->route('website.service', 'chat');
         }
 
+        return view('website-app', ['service' => $service, 'appUrl' => $this->appDownloadUrl()]);
+    }
+
+    private function appDownloadUrl(): ?string
+    {
         $appUrl = SystemSetting::query()->find('app.client.contacts')?->value['download_url'] ?? config('app.customer_app_url');
         if (! is_string($appUrl) || ! filter_var($appUrl, FILTER_VALIDATE_URL) || parse_url($appUrl, PHP_URL_SCHEME) !== 'https') {
             $appUrl = null;
         }
 
-        return view('website-app', compact('service', 'appUrl'));
+        return $appUrl;
     }
 }

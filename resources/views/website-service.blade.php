@@ -9,10 +9,11 @@
     @if ($lawyer)<p>Selected advocate · {{ $lawyer->display_name }}</p>@endif
 </div></section>
 <div class="shell page-content">
+    @include('website-partials.service-guide', ['guideService' => $service])
     @guest('customer-web')
         <div class="readable">
             <p>Sign in to {{ in_array($flow, ['chat', 'session']) ? 'start or book a consultation' : 'continue with this service' }}.</p>
-            <a class="button button-primary" href="{{ route('website.ask', ['next' => $service, 'lawyer' => $lawyer?->id]) }}">Sign in to continue</a>
+            <a class="button button-primary" href="{{ route('website.customer.login', ['next' => $service, 'lawyer' => $lawyer?->id]) }}">Sign in to continue</a>
             <a class="button button-light" href="{{ route('website.services') }}">All services</a>
         </div>
     @else

@@ -1,12 +1,21 @@
 @extends('layouts.website')
 
-@section('title', ($article->title ?? 'Legal resources').' | LawQik')
+@php
+    [$resourceHeading, $resourceIntro] = match ($section ?? '') {
+        'news' => ['Legal news and updates', 'Browse published LawQik updates about courts, legislation, and legal services.'],
+        'codes' => ['BNS / BNSS / BSA', 'Browse published material on India’s criminal law, procedure and evidence codes.'],
+        'judgments' => ['Landmark judgments', 'Explore published case summaries. Keep the court, decision date, and case name handy when you discuss a judgment.'],
+        'learning' => ['Legal guides', 'Find explanations and resources to help you prepare for a legal conversation.'],
+        default => ['Legal resources', 'Explore legal updates, published judgment summaries, and guides.'],
+    };
+@endphp
+@section('title', ($article->title ?? $resourceHeading).' | LawQik')
 
 @section('content')
 <section class="page-top"><div class="shell">
     <p class="eyebrow"><span></span> LAWQIK RESOURCES</p>
-    <h1>{{ $article->title ?? 'Legal resources' }}</h1>
-    @if (! isset($article))<p>Read updates and guides published by LawQik.</p>@endif
+    <h1>{{ $article->title ?? $resourceHeading }}</h1>
+    @if (! isset($article))<p>{{ $resourceIntro }}</p>@endif
 </div></section>
 <div class="shell page-content">
     @isset($article)
@@ -23,7 +32,14 @@
         @if ($articles === null)
             <p class="notice">Legal resources are temporarily unavailable. Please try again shortly.</p>
         @elseif ($articles->isEmpty())
-            <p class="notice">There are no published articles yet.</p>
+            <section class="readable">
+                <h2>Explore related help</h2>
+                <p>There are no published articles in this section yet.</p>
+                <div class="actions">
+                    <a class="button button-light" href="{{ route('website.questions') }}">Browse public Q&amp;A</a>
+                    <a class="button button-light" href="{{ route('website.lawyers') }}">Find an advocate</a>
+                </div>
+            </section>
         @else
             <div class="directory-grid">
                 @foreach ($articles as $story)

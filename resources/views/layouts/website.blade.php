@@ -45,7 +45,10 @@
                 <a href="{{ route('website.service', 'review') }}">Expert document review</a>
                 <a href="{{ route('website.service', 'drafting') }}">Draft a document</a>
             </div></details>
-            <a href="{{ route('website.questions') }}">Public Q&amp;A</a>
+            <details class="nav-drop"><summary>Free Q&amp;A</summary><div class="nav-panel">
+                <a href="{{ route('website.ask') }}">Ask a free question</a>
+                <a href="{{ route('website.questions') }}">Read advocate answers</a>
+            </div></details>
             <details class="nav-drop"><summary>Legal resources</summary><div class="nav-panel nav-panel-right">
                 <a href="{{ route('website.resources') }}">All resources</a>
                 <a href="{{ route('website.resources', ['section' => 'news']) }}">Legal news and updates</a>

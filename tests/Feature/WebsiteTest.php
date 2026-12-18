@@ -56,6 +56,35 @@ class WebsiteTest extends TestCase
             ->assertSee('https://example.test/client');
     }
 
+    public function test_home_carousel_prioritizes_live_advocates_and_keeps_the_offline_directory(): void
+    {
+        $this->seed();
+        $live = $this->lawyerProfile($this->userWithRoles(['lawyer']), ['display_name' => 'Live Advocate']);
+        $offline = $this->lawyerProfile($this->userWithRoles(['lawyer']), ['display_name' => 'Directory Advocate']);
+        $unapproved = $this->lawyerProfile($this->userWithRoles(['lawyer']), [
+            'display_name' => 'Unapproved Advocate', 'verification_status' => 'draft',
+        ]);
+        $presence = $this->onlinePresence($live);
+        $this->onlinePresence($unapproved);
+        config(['app.customer_app_url' => 'https://example.test/client']);
+
+        $this->get('/')->assertOk()
+            ->assertSee('Advocates online now')->assertSeeInOrder([$live->display_name, $offline->display_name])
+            ->assertDontSee($unapproved->display_name)->assertSee('Free questions and answers')
+            ->assertSee('Download the LawQik app')->assertSee('https://example.test/client');
+
+        $presence->update(['last_seen_at' => now()->subMinutes(10)]);
+        $this->get(route('website.home.advocates'))->assertOk()->assertSee('Meet our advocates')
+            ->assertSee($live->display_name)->assertSee($offline->display_name)->assertDontSee('Online now');
+    }
+
+    public function test_service_menu_pages_explain_the_service_before_sign_in(): void
+    {
+        $this->get(route('website.service', 'contract'))->assertOk()
+            ->assertSee('What to prepare')->assertSee('Share the current version')
+            ->assertSee(route('website.customer.login', ['next' => 'contract']));
+    }
+
     public function test_directory_respects_practice_area_mode_and_profile_visibility(): void
     {
         $this->seed();
@@ -141,9 +170,12 @@ class WebsiteTest extends TestCase
         $this->get(route('website.question', $question))
             ->assertOk()->assertSee('A public advocate answer')->assertSee('Public Answer Advocate')
             ->assertDontSee('Private Customer Identity');
+        $this->get('/')->assertOk()->assertSee('A public advocate answer')
+            ->assertDontSee('Private Customer Identity');
 
         DB::table('community_posts')->where('id', $question)->update(['hidden_at' => now()]);
         $this->get(route('website.question', $question))->assertNotFound();
+        $this->get('/')->assertOk()->assertDontSee('A public advocate answer');
     }
 
     public function test_web_customer_can_create_a_chat_order_and_cannot_start_a_call_or_confirm_a_manual_payment(): void
