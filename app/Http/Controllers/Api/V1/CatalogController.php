@@ -17,6 +17,7 @@ use App\Models\District;
 use App\Models\ExpertiseSubcategory;
 use App\Models\HomepageBanner;
 use App\Models\Language;
+use App\Models\ServiceFee;
 use App\Models\State;
 use App\Models\SystemSetting;
 use App\Services\CatalogService;
@@ -36,6 +37,8 @@ class CatalogController extends Controller
 
         return ApiResponse::success([
             'categories' => ExpertiseCategoryResource::collection($this->catalogService->categories()),
+            'document_types' => $this->catalogService->documentTypes(),
+            'document_review_prices' => array_column($this->catalogService->documentReviewPricing(), 'price_minor'),
             'states' => $states->map->only(['id', 'name']),
             'districts' => $districts,
             'cities' => City::query()->where('is_active', true)->whereIn('district_id', $districts->modelKeys())
@@ -165,6 +168,9 @@ class CatalogController extends Controller
 
         return ApiResponse::success([
             'service_cards' => $app === 'client' ? (SystemSetting::query()->find('app.client.service_cards')?->value ?? []) : [],
+            'custom_services' => $app === 'client' ? ServiceFee::query()->customCatalogue()
+                ->with('subcategory')->orderBy('sort_order')->orderBy('id')->get()->map->catalogueEntry() : [],
+            'document_types' => $app === 'client' ? $this->catalogService->documentTypes() : [],
             'email' => $contacts['email'] ?? null,
             'whatsapp' => $contacts['whatsapp'] ?? null,
             'facebook' => $contacts['facebook'] ?? null,

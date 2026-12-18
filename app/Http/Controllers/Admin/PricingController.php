@@ -126,16 +126,20 @@ class PricingController extends Controller
         foreach (self::BASE_MODES as $code => $label) {
             foreach (ConsultationPackage::ALLOWED_DURATIONS as $duration) {
                 $rules["prices.$code.$duration"] = ['required', 'numeric', 'decimal:0,2', 'between:0.01,1000000'];
+                $rules["instant.$code.$duration"] = ['nullable', 'numeric', 'decimal:0,2', 'between:0.01,1000000'];
             }
         }
-        $prices = $request->validate($rules)['prices'];
-        foreach ($prices['chat'] as $duration => $amount) {
-            if ((int) round((float) $amount * 100) < $this->pricingFloorService->minimumMinor()) {
-                throw ValidationException::withMessages(["prices.chat.$duration" => 'The chat price is below the configured chat minimum.']);
+        $data = $request->validate($rules);
+        $minimum = $this->pricingFloorService->minimumMinor();
+        foreach (['prices', 'instant'] as $group) {
+            foreach ($data[$group]['chat'] ?? [] as $duration => $amount) {
+                if ($amount !== null && (int) round((float) $amount * 100) < $minimum) {
+                    throw ValidationException::withMessages(["$group.chat.$duration" => 'The chat price is below the configured chat minimum.']);
+                }
             }
         }
 
-        DB::transaction(function () use ($prices, $request, $audit): void {
+        DB::transaction(function () use ($data, $request, $audit): void {
             $typeIds = ConsultationType::query()->whereIn('code', array_keys(self::BASE_MODES))->pluck('id', 'code');
             foreach (array_keys(self::BASE_MODES) as $code) {
                 foreach (ConsultationPackage::ALLOWED_DURATIONS as $duration) {
@@ -143,16 +147,26 @@ class PricingController extends Controller
                         'consultation_type_id' => $typeIds[$code],
                         'duration_minutes' => $duration,
                     ]);
-                    $before = $package->only(['price_minor', 'is_active']);
+                    $fields = ['price_minor', 'is_active', 'metadata'];
+                    $before = $package->only($fields);
+                    $metadata = [...($package->metadata ?? []), 'admin_base_price' => true];
+                    if (array_key_exists($duration, $data['instant'][$code] ?? [])) {
+                        $fee = $data['instant'][$code][$duration];
+                        if ($fee === null) {
+                            unset($metadata['instant_fee_minor']);
+                        } else {
+                            $metadata['instant_fee_minor'] = (int) round((float) $fee * 100);
+                        }
+                    }
                     $package->fill([
-                        'price_minor' => (int) round((float) $prices[$code][$duration] * 100),
+                        'price_minor' => (int) round((float) $data['prices'][$code][$duration] * 100),
                         'currency' => 'INR',
                         'is_active' => true,
-                        'metadata' => [...($package->metadata ?? []), 'admin_base_price' => true],
+                        'metadata' => $metadata,
                     ])->save();
                     if ($package->wasChanged() || $package->wasRecentlyCreated) {
                         $audit->record('consultation.base_price_updated', ConsultationPackage::class,
-                            $package->id, $before, $package->only(['price_minor', 'is_active']), $request->user());
+                            $package->id, $before, $package->only($fields), $request->user());
                     }
                 }
             }

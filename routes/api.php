@@ -6,11 +6,11 @@ use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AiAssistantController;
 use App\Http\Controllers\Api\V1\AiCreditController;
 use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\ProfileIdentityController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
 use App\Http\Controllers\Api\V1\BroadcastingController;
 use App\Http\Controllers\Api\V1\CallController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CommunityController;
 use App\Http\Controllers\Api\V1\ConsultationController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\CustomerProfileController;
@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\OtpController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PayoutController;
 use App\Http\Controllers\Api\V1\PricingController;
+use App\Http\Controllers\Api\V1\ProfileIdentityController;
 use App\Http\Controllers\Api\V1\ServiceOrderController;
 use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\VerificationController;
@@ -62,12 +63,13 @@ Route::prefix(config('api.version', 'v1'))
             Route::post('/auth/register/lawyer', [AuthController::class, 'registerLawyer']);
             Route::post('/auth/login', [AuthController::class, 'login']);
             Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword']);
+            Route::post('/auth/password/verify', [AuthController::class, 'verifyPasswordCodes']);
             Route::post('/auth/password/reset', [AuthController::class, 'resetPassword']);
             Route::post('/auth/otp/send', [OtpController::class, 'send'])->middleware('throttle:otp');
             Route::post('/auth/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:otp');
         });
 
-        Route::middleware(['auth:sanctum', 'role:customer|lawyer'])->prefix('community')->controller(\App\Http\Controllers\Api\V1\CommunityController::class)->group(function (): void {
+        Route::middleware(['auth:sanctum', 'role:customer|lawyer'])->prefix('community')->controller(CommunityController::class)->group(function (): void {
             Route::get('/posts', 'index');
             Route::post('/posts/{post}/view', 'viewPost')->whereNumber('post');
             Route::post('/posts/{post}/bookmark', 'bookmark')->whereNumber('post');
@@ -161,6 +163,8 @@ Route::prefix(config('api.version', 'v1'))
             Route::prefix('lawyer')->middleware('role:lawyer')->group(function (): void {
                 Route::get('/profile', [LawyerProfileController::class, 'show']);
                 Route::put('/profile', [LawyerProfileController::class, 'update']);
+                Route::get('/offered-services', [LawyerProfileController::class, 'offeredServices']);
+                Route::put('/offered-services', [LawyerProfileController::class, 'saveOfferedServices']);
                 Route::put('/expertise', [LawyerProfileController::class, 'updateExpertise']);
                 Route::put('/languages', [LawyerProfileController::class, 'updateLanguages']);
                 Route::put('/service-areas', [LawyerProfileController::class, 'updateServiceAreas']);
@@ -210,6 +214,9 @@ Route::prefix(config('api.version', 'v1'))
                 Route::post('/{consultation}/messages', [ConsultationController::class, 'sendMessage'])->middleware('throttle:60,1');
                 Route::post('/{consultation}/messages/{message}/read', [ConsultationController::class, 'markMessageRead']);
                 Route::post('/{consultation}/attachments', [ConsultationController::class, 'storeAttachment'])->middleware('idempotent');
+                Route::get('/{consultation}/attachments/{attachment}', [ConsultationController::class, 'showAttachment'])->whereNumber('attachment');
+                Route::get('/{consultation}/order-files', [ConsultationController::class, 'orderFiles']);
+                Route::post('/{consultation}/order-actions', [ConsultationController::class, 'orderAction'])->middleware(['role:lawyer', 'throttle:15,1']);
                 Route::get('/{consultation}/notes', [ConsultationController::class, 'notes']);
                 Route::post('/{consultation}/notes', [ConsultationController::class, 'addNote'])->middleware('role:lawyer|admin|staff');
                 Route::post('/{consultation}/review', [ConsultationController::class, 'review'])->middleware(['role:customer', 'idempotent']);

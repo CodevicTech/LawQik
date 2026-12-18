@@ -11,6 +11,7 @@ use App\Models\ConsultationType;
 use App\Models\ExpertiseSubcategory;
 use App\Models\PriceQuote;
 use App\Models\PriceRule;
+use App\Models\ServiceFee;
 use App\Models\TaxRule;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +25,7 @@ class PricingService
     /**
      * @return array<string, mixed>
      */
-    public function quote(User $user, string $typeCode, int $subcategoryId, ?int $durationMinutes = null, ?int $lawyerProfileId = null): PriceQuote
+    public function quote(User $user, string $typeCode, int $subcategoryId, ?int $durationMinutes = null, ?int $lawyerProfileId = null, bool $instant = false, ?array $documentReview = null, ?ServiceFee $customService = null, bool $freeChat = false): PriceQuote
     {
         $type = ConsultationType::query()->where('code', $typeCode)->where('is_active', true)->firstOrFail();
         $subcategory = ExpertiseSubcategory::query()->findOrFail($subcategoryId);
@@ -37,55 +38,67 @@ class PricingService
             );
         }
 
-        $lawyerProfileId ??= $user->lawyerProfile?->id;
-        $package = ConsultationPackage::query()
-            ->active()
-            ->where('consultation_type_id', $type->id)
-            ->where('duration_minutes', $duration)
-            ->first();
-        $priceRule = $this->activeRule(
-            PriceRule::query()->when(
-                ($package?->metadata['admin_base_price'] ?? false) === true,
-                fn (Builder $query) => $query->where('scope_type', 'lawyer'),
-            ),
-            $type->id,
-            $subcategory->id,
-            $duration,
-            $lawyerProfileId,
-        );
-
         $units = 1;
-
-        if ($priceRule !== null) {
-            $package = null;
-            $units = (int) ceil($duration / $priceRule->duration_minutes);
-            $baseMinor = $priceRule->amount_minor * $units;
-            $currency = (string) $priceRule->currency;
+        $instantFee = $package = $priceRule = null;
+        if ($freeChat) {
+            $baseMinor = 0;
+            $currency = 'INR';
+        } elseif ($customService !== null) {
+            $baseMinor = $customService->amount_minor;
+            $currency = $customService->currency;
+        } elseif ($documentReview !== null) {
+            $baseMinor = $documentReview['price_minor'];
+            $currency = 'INR';
         } else {
-            if ($package !== null) {
-                $baseMinor = (int) $package->price_minor;
-                $currency = (string) $package->currency;
-            } else {
-                $priceRule = $this->activeRule(
-                    PriceRule::query(),
-                    $type->id,
-                    $subcategory->id,
-                    (int) $type->default_duration_minutes,
-                    $lawyerProfileId,
-                );
+            $lawyerProfileId ??= $user->lawyerProfile?->id;
+            $package = ConsultationPackage::query()
+                ->active()
+                ->where('consultation_type_id', $type->id)
+                ->where('duration_minutes', $duration)
+                ->first();
+            $instantFee = $instant ? ($package?->metadata['instant_fee_minor'] ?? null) : null;
+            $priceRule = $instantFee !== null ? null : $this->activeRule(
+                PriceRule::query()->when(
+                    ($package?->metadata['admin_base_price'] ?? false) === true,
+                    fn (Builder $query) => $query->where('scope_type', 'lawyer'),
+                ),
+                $type->id,
+                $subcategory->id,
+                $duration,
+                $lawyerProfileId,
+            );
 
-                if ($priceRule === null) {
-                    throw ApiException::unavailable('No active price rule is configured.', 'PRICE_RULE_MISSING');
-                }
-
+            if ($priceRule !== null) {
+                $package = null;
                 $units = (int) ceil($duration / $priceRule->duration_minutes);
                 $baseMinor = $priceRule->amount_minor * $units;
                 $currency = (string) $priceRule->currency;
-            }
-        }
+            } else {
+                if ($package !== null) {
+                    $baseMinor = (int) ($instantFee ?? $package->price_minor);
+                    $currency = (string) $package->currency;
+                } else {
+                    $priceRule = $this->activeRule(
+                        PriceRule::query(),
+                        $type->id,
+                        $subcategory->id,
+                        (int) $type->default_duration_minutes,
+                        $lawyerProfileId,
+                    );
 
-        if ($type->code === 'chat') {
-            $this->pricingFloorService->assertAtLeast($baseMinor, 'base_minor');
+                    if ($priceRule === null) {
+                        throw ApiException::unavailable('No active price rule is configured.', 'PRICE_RULE_MISSING');
+                    }
+
+                    $units = (int) ceil($duration / $priceRule->duration_minutes);
+                    $baseMinor = $priceRule->amount_minor * $units;
+                    $currency = (string) $priceRule->currency;
+                }
+            }
+
+            if ($type->code === 'chat') {
+                $this->pricingFloorService->assertAtLeast($baseMinor, 'base_minor');
+            }
         }
 
         $taxRule = TaxRule::query()
@@ -100,7 +113,12 @@ class PricingService
             ->orderByRaw("CASE scope_type WHEN 'subcategory' THEN 0 WHEN 'category' THEN 1 ELSE 2 END")
             ->first();
 
-        $taxMinor = $taxRule ? (int) round($baseMinor * $taxRule->rate_bps / 10000) : 0;
+        if ($documentReview !== null && $taxRule !== null) {
+            $baseMinor = (int) round($baseMinor * 10000 / (10000 + $taxRule->rate_bps));
+        }
+        $taxMinor = $documentReview !== null
+            ? $documentReview['price_minor'] - $baseMinor
+            : ($taxRule ? (int) round($baseMinor * $taxRule->rate_bps / 10000) : 0);
 
         $commissionRule = $this->activeRule(
             CommissionRule::query(),
@@ -117,6 +135,12 @@ class PricingService
             }
         }
 
+        if ($documentReview !== null) {
+            $commissionMinor = $documentReview['margin_bps'] === null
+                ? min($baseMinor, $commissionMinor)
+                : (int) round($baseMinor * $documentReview['margin_bps'] / 10000);
+        }
+
         $snapshot = [
             'consultation_type' => ['id' => $type->id, 'code' => $type->code, 'billing_mode' => $type->billing_mode],
             'subcategory' => ['id' => $subcategory->id, 'category_id' => $subcategory->category_id],
@@ -127,6 +151,24 @@ class PricingService
             'commission_minor' => $commissionMinor,
             'duration_units' => $units,
         ];
+
+        if ($documentReview !== null) {
+            $snapshot['document_review'] = $documentReview;
+        }
+        if ($customService !== null) {
+            $taxMinor = $customService->tax_minor;
+            $snapshot['commission_minor'] = $customService->platform_commission_minor;
+            $snapshot['custom_service'] = $customService->catalogueEntry();
+        }
+        if ($freeChat) {
+            $snapshot['commission_minor'] = 0;
+            $snapshot['free_chat'] = true;
+        }
+
+        if ($instantFee !== null) {
+            $snapshot['package']['instant_fee_minor'] = $baseMinor;
+            $snapshot['package']['price_minor'] = $baseMinor;
+        }
 
         return DB::transaction(fn (): PriceQuote => PriceQuote::query()->create([
             'customer_id' => $user->id,

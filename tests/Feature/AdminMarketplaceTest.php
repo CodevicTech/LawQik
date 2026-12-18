@@ -4,18 +4,168 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Attachment;
 use App\Models\ConsultationType;
 use App\Models\ExpertiseSubcategory;
 use App\Models\LawyerProfile;
 use App\Models\Payment;
 use App\Models\PriceRule;
+use App\Models\ServiceFee;
 use App\Models\ServiceOrder;
 use App\Models\WrittenAdviceOrder;
+use App\Services\CatalogService;
+use App\Services\ConsultationService;
 use App\Services\PricingService;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
 
 class AdminMarketplaceTest extends AdminTestCase
 {
+    public function test_free_chat_is_available_without_payment_and_rejects_a_second_open_request(): void
+    {
+        $customer = $this->userWithRoles();
+        $area = ExpertiseSubcategory::query()->where('is_active', true)->firstOrFail();
+        Sanctum::actingAs($customer);
+        $request = [
+            'consultation_type_code' => 'chat', 'subcategory_id' => $area->id,
+            'free_chat' => true, 'notes' => 'Can you help me get started?',
+        ];
+        $this->postJson('/api/v1/consultations/instant', $request, $this->idempotencyHeader())->assertCreated()
+            ->assertJsonPath('data.total_minor', 0)
+            ->assertJsonPath('data.expected_duration_minutes', 15);
+        $this->postJson('/api/v1/consultations/instant', $request, $this->idempotencyHeader())->assertConflict();
+    }
+
+    public function test_custom_service_uses_admin_form_price_and_lawyer_opt_in(): void
+    {
+        $lawyerUser = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $lawyer = $this->lawyerProfile($lawyerUser);
+        $area = $this->expertiseFor($lawyer);
+        $this->onlinePresence($lawyer);
+        $this->actingAs($this->adminUser())->post(route('admin.service-fees.store'), [
+            'service_type' => 'custom_service', 'subcategory_id' => $area->id,
+            'title' => 'Family document review', 'description' => 'Review a family case document.',
+            'amount_minor' => 60000, 'tax_minor' => 9900, 'platform_commission_minor' => 10000,
+            'currency' => 'INR', 'is_active' => true, 'allow_upload' => true,
+            'followup_limit' => 2, 'response_deadline_hours' => 24, 'delivery_deadline_hours' => 72,
+            'fields' => [['label' => 'Case details', 'kind' => 'description', 'required' => true]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $fee = ServiceFee::query()->where('title', 'Family document review')->firstOrFail();
+        $this->get(route('admin.service-fees.edit', $fee))->assertOk()
+            ->assertSee('Allow document uploads')->assertSee('Case details');
+        $this->getJson('/api/v1/apps/client/contacts')->assertOk()
+            ->assertJsonPath('data.custom_services.0.fields.0.label', 'Case details')
+            ->assertJsonPath('data.custom_services.0.allow_upload', true);
+
+        $customer = $this->userWithRoles();
+        $service = app(ConsultationService::class);
+        $book = fn () => $service->createInstant($customer, [
+            'custom_service' => $fee->public_id,
+            'service_form_revision' => $fee->catalogueEntry()['form_revision'],
+            'service_answers' => ['Review the attached draft.'],
+        ]);
+        $booking = $book();
+        $this->assertSame(69900, $booking->total_minor);
+        $this->assertSame(10000, $booking->platform_commission_minor);
+        $this->assertStringContainsString('Review the attached draft.', $booking->metadata['notes']);
+        $booking->update(['status' => 'awaiting_assignment']);
+        $this->assertNull($service->assignNext($booking));
+
+        Sanctum::actingAs($lawyerUser);
+        $this->putJson('/api/v1/lawyer/offered-services', ['services' => [$fee->public_id]])->assertOk();
+        $this->getJson('/api/v1/lawyer/offered-services')->assertOk()->assertJsonPath('data.services.0.offered', true);
+        $booking = $book();
+        $booking->update(['status' => 'awaiting_assignment']);
+        $offer = $service->assignNext($booking);
+        $this->assertSame($lawyer->id, $offer?->lawyer_profile_id);
+        $service->respondOffer($lawyerUser, $booking->fresh(), $offer, 'accept', null);
+        $booking->refresh();
+        $attachment = Attachment::query()->create([
+            'attachable_type' => $booking::class, 'attachable_id' => $booking->id,
+            'uploaded_by' => $customer->id, 'original_file_name' => 'case.pdf',
+            'purpose' => 'document_support', 'disk_path' => 'tests/case.pdf', 'mime_type' => 'application/pdf',
+            'size_bytes' => 100, 'checksum_sha256' => str_repeat('0', 64), 'scan_status' => 'clean', 'is_private' => true,
+        ]);
+        $service->sendMessage($customer, $booking, ['attachment_id' => $attachment->id]);
+        for ($index = 0; $index < 21; $index++) {
+            $service->sendMessage($index % 2 === 0 ? $lawyerUser : $customer, $booking, ['body' => 'Message '.$index]);
+        }
+        $path = '/api/v1/consultations/'.$booking->public_id;
+        $this->postJson($path.'/order-actions', ['action' => 'request_documents', 'message' => 'Share the signed copy.'])
+            ->assertOk()->assertJsonPath('data.requested_documents', 'Share the signed copy.');
+        $this->getJson('/api/v1/consultations?view=orders&order_stage=waiting')->assertOk()
+            ->assertJsonPath('data.data.0.public_id', $booking->public_id);
+        $service->sendMessage($customer, $booking, ['attachment_id' => $attachment->id]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.requested_documents', null);
+        $deliverable = $attachment->replicate(['public_id']);
+        $deliverable->fill([
+            'purpose' => 'service_deliverable', 'uploaded_by' => $lawyerUser->id,
+            'original_file_name' => 'review.pdf', 'disk_path' => 'tests/review.pdf',
+        ])->save();
+        $this->postJson($path.'/order-actions', [
+            'action' => 'deliver', 'message' => 'The review is complete.', 'attachment_id' => $deliverable->id,
+        ])
+            ->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.written_summary', 'The review is complete.');
+        $this->getJson($path.'/order-files')->assertOk()->assertJsonFragment(['original_file_name' => 'case.pdf']);
+        $this->getJson('/api/v1/consultations?view=orders&order_stage=delivered')->assertOk()
+            ->assertJsonPath('data.data.0.public_id', $booking->public_id);
+        $this->postJson($path.'/messages', ['body' => 'Closed reply'])->assertConflict();
+        $this->getJson($path.'/messages?page=2')->assertOk()
+            ->assertJsonFragment(['original_file_name' => 'case.pdf'])
+            ->assertJsonStructure(['data' => ['data' => [['sent_at']]]]);
+        $this->getJson($path.'/attachments/'.$attachment->id)->assertOk()->assertJsonStructure(['data' => ['url']]);
+        $this->getJson('/api/v1/consultations?view=orders')->assertOk()->assertJsonPath('data.data.0.status', 'completed');
+        Sanctum::actingAs($customer);
+        $this->getJson($path.'/order-files')->assertOk()->assertJsonFragment(['original_file_name' => 'review.pdf']);
+        $this->getJson($path.'/attachments/'.$deliverable->id)->assertOk()->assertJsonStructure(['data' => ['url']]);
+    }
+
+    public function test_document_review_page_bands_set_the_total_and_admin_margin(): void
+    {
+        $catalog = app(CatalogService::class);
+        $customer = $this->userWithRoles();
+        $type = $catalog->documentTypes()[0];
+        $service = app(ConsultationService::class);
+        $request = [
+            'consultation_type_code' => 'chat', 'duration_minutes' => 15,
+            'subcategory_id' => $type['subcategory_id'], 'document_type' => $type['name'],
+        ];
+
+        foreach ([9 => 39900, 10 => 69900, 20 => 69900, 21 => 99900] as $pages => $total) {
+            $booking = $service->createInstant($customer, [...$request, 'document_pages' => $pages]);
+            $this->assertSame($total, $booking->total_minor);
+        }
+
+        $this->actingAs($this->adminUser())->put(route('admin.apps.document-pricing'), [
+            'bands' => [
+                ['price' => 450, 'margin' => 25],
+                ['price' => 700, 'margin' => 20],
+                ['price' => 1000, 'margin' => 30],
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $booking = $service->createInstant($customer, [...$request, 'document_pages' => 9]);
+        $this->assertSame(45000, $booking->total_minor);
+        $base = $booking->total_minor - $booking->tax_minor;
+        $this->assertSame((int) round($base * .25), $booking->platform_commission_minor);
+        $this->assertSame($base - $booking->platform_commission_minor, $booking->lawyer_payout_minor);
+    }
+
+    public function test_admin_controls_the_document_types_in_the_client_directory(): void
+    {
+        $area = ExpertiseSubcategory::query()->where('is_active', true)->firstOrFail();
+        $this->actingAs($this->adminUser())->get(route('admin.apps.customisation', 'client'))
+            ->assertOk()->assertSee('Add document type');
+        $types = [
+            ['name' => 'Lease review', 'subcategory_id' => $area->id],
+            ['name' => 'Deed review', 'subcategory_id' => $area->id],
+        ];
+        $this->put(route('admin.apps.document-types'), ['types' => $types, 'type_count' => 2])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->getJson('/api/v1/catalog/directory')->assertOk()->assertJsonPath('data.document_types', $types);
+        $this->put(route('admin.apps.document-types'), ['type_count' => 0])->assertSessionHasNoErrors();
+        $this->getJson('/api/v1/catalog/directory')->assertOk()->assertJsonCount(0, 'data.document_types');
+    }
+
     public function test_admin_can_add_disable_and_remove_a_lawyer_and_seed_demo_profiles(): void
     {
         $admin = $this->adminUser();
@@ -89,6 +239,28 @@ class AdminMarketplaceTest extends AdminTestCase
             'effective_from' => now()->subMinute(), 'is_active' => true,
         ]);
         $this->assertSame(95000, $pricing->quote($customer, 'voice', $subcategory->id, 15, $lawyer->id)->base_minor);
+    }
+
+    public function test_instant_fee_applies_to_preview_and_booking_only_for_the_configured_session(): void
+    {
+        $customer = $this->userWithRoles();
+        $subcategory = ExpertiseSubcategory::query()->where('is_active', true)->firstOrFail();
+        $prices = array_fill_keys(['chat', 'voice', 'video'], [15 => 699, 30 => 1399, 45 => 2099]);
+        $this->actingAs($this->adminUser())->put(route('admin.pricing.base.update'), [
+            'prices' => $prices,
+            'instant' => ['voice' => [15 => '525.50']],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->get(route('admin.pricing.base'))->assertOk()->assertSee('525.50');
+
+        Sanctum::actingAs($customer);
+        $session = ['consultation_type_code' => 'voice', 'subcategory_id' => $subcategory->id, 'duration_minutes' => 15];
+        $preview = $this->postJson('/api/v1/pricing/quote', [...$session, 'instant' => true])
+            ->assertOk()->assertJsonPath('data.base_minor', 52550);
+        $booking = app(ConsultationService::class)->createInstant($customer, $session);
+        $this->assertSame($preview->json('data.total_minor'), $booking->total_minor);
+        $this->postJson('/api/v1/pricing/quote', $session)->assertOk()->assertJsonPath('data.base_minor', 69900);
+        $this->postJson('/api/v1/pricing/quote', [...$session, 'instant' => true, 'duration_minutes' => 30])
+            ->assertOk()->assertJsonPath('data.base_minor', 139900);
     }
 
     public function test_admin_can_find_and_replace_the_lawyer_on_a_paid_written_order(): void

@@ -6,10 +6,10 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
             <h1 class="page-title h3 mb-1">Service fees</h1>
-            <p class="page-subtitle mb-0">Fixed prices for written advice and other non-consultation services.</p>
+            <p class="page-subtitle mb-0">Manage written advice fees and create services clients can book in the app.</p>
         </div>
         <a href="{{ route('admin.service-fees.create') }}" class="btn btn-gold">
-            <i class="bi bi-plus-lg me-2"></i> Add service fee
+            <i class="bi bi-plus-lg me-2"></i> Add service
         </a>
     </div>
 
@@ -27,7 +27,7 @@
                 <label class="form-label small" for="service_type">Service</label>
                 <select id="service_type" name="service_type" class="form-select">
                     <option value="">All services</option>
-                    @foreach (['written_advice'] as $option)
+                    @foreach (['written_advice', 'custom_service'] as $option)
                         <option value="{{ $option }}" @selected($serviceType === $option)>{{ str_replace('_', ' ', ucfirst($option)) }}</option>
                     @endforeach
                 </select>

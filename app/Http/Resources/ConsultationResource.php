@@ -25,11 +25,20 @@ class ConsultationResource extends JsonResource
             'category_id' => $this->category_id,
             'subcategory_id' => $this->subcategory_id,
             'document_support' => str_starts_with((string) data_get($this->metadata, 'notes'), 'Legal Document Support · '),
+            'service_title' => data_get($this->price_snapshot, 'rules.custom_service.title')
+                ?? data_get($this->price_snapshot, 'rules.document_review.type'),
+            'is_service_order' => data_get($this->metadata, 'custom_service_id') !== null
+                || data_get($this->price_snapshot, 'rules.document_review') !== null
+                || str_starts_with((string) data_get($this->metadata, 'notes'), 'Legal Document Support · ')
+                || str_starts_with((string) data_get($this->metadata, 'notes'), 'Document review for '),
             'mode' => $this->mode,
             'status' => $this->status,
             'scheduled_at' => $this->scheduled_at,
             'accepted_at' => $this->accepted_at,
             'written_summary' => data_get($this->metadata, 'written_summary'),
+            'delivered_at' => data_get($this->metadata, 'delivered_at'),
+            'requested_documents' => data_get($this->metadata, 'requested_documents'),
+            'review_due_at' => $this->accepted_at?->addDay(),
             'callback_requested_at' => data_get($this->metadata, 'callback_requested_at'),
             'missed_at' => data_get($this->metadata, 'missed_at'),
             'started_at' => $this->started_at,

@@ -61,7 +61,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('auth', function (Request $request): Limit {
-            $identity = Str::lower((string) ($request->input('email') ?: $request->input('phone') ?: $request->ip()));
+            $identity = Str::lower((string) ($request->input('identifier') ?: $request->input('identity') ?: $request->input('email') ?: $request->input('phone_e164') ?: $request->input('phone') ?: $request->ip()));
 
             return Limit::perMinute(5)->by($identity.'|'.$request->ip());
         });

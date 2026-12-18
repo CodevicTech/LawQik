@@ -16,11 +16,13 @@ use App\Models\User;
 use App\Services\AdminService;
 use App\Services\AssignmentSettingsService;
 use App\Services\AuditService;
+use App\Services\CatalogService;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AdministrationController extends Controller
@@ -122,13 +124,59 @@ class AdministrationController extends Controller
         return view('admin.administration.audit', ['logs' => $logs, 'action' => $action]);
     }
 
-    public function appCustomisation(string $app): View
+    public function appCustomisation(string $app, CatalogService $catalog): View
     {
         $contacts = SystemSetting::query()->find('app.'.$app.'.contacts')?->value ?? [];
 
         $cards = SystemSetting::query()->find('app.client.service_cards')?->value ?? [];
 
-        return view('admin.administration.app-customisation', compact('app', 'contacts', 'cards'));
+        $documentTypes = $app === 'client' ? $catalog->documentTypes(includeUnavailable: true) : [];
+        $expertise = $app === 'client' ? $catalog->documentExpertise() : [];
+
+        $documentPricing = $app === 'client' ? $catalog->documentReviewPricing() : [];
+
+        return view('admin.administration.app-customisation', compact('app', 'contacts', 'cards', 'documentTypes', 'expertise', 'documentPricing'));
+    }
+
+    public function saveDocumentPricing(Request $request): RedirectResponse
+    {
+        $rules = [];
+        for ($index = 0; $index < 3; $index++) {
+            $rules["bands.$index.price"] = ['required', 'numeric', 'decimal:0,2', 'between:0.01,1000000'];
+            $rules["bands.$index.margin"] = ['required', 'numeric', 'decimal:0,2', 'between:0,100'];
+        }
+        $bands = $request->validate($rules)['bands'];
+        $pricing = [];
+        for ($index = 0; $index < 3; $index++) {
+            $pricing[] = [
+                'price_minor' => (int) round($bands[$index]['price'] * 100),
+                'margin_bps' => (int) round($bands[$index]['margin'] * 100),
+            ];
+        }
+        $this->adminService->updateSetting($request->user(), 'app.client.document_review_pricing', [
+            'value' => $pricing, 'description' => 'Document review pricing and platform margin', 'is_public' => false,
+        ]);
+
+        return back()->with('success', 'Document review prices saved.');
+    }
+
+    public function saveDocumentTypes(Request $request, CatalogService $catalog): RedirectResponse
+    {
+        $data = $request->validate([
+            'type_count' => ['required', 'integer', 'min:0'],
+            'types' => ['sometimes', 'array'],
+            'types.*.name' => ['required', 'string', 'max:120', 'distinct:ignore_case'],
+            'types.*.subcategory_id' => ['required', 'integer', Rule::in($catalog->documentExpertise()->keys()->all())],
+        ]);
+        $types = array_values($data['types'] ?? []);
+        if (count($types) !== (int) $data['type_count']) {
+            return back()->withErrors(['types' => 'The list was incomplete. Please try again.'])->withInput();
+        }
+        $this->adminService->updateSetting($request->user(), 'app.client.document_types', [
+            'value' => $types, 'description' => 'Document review types', 'is_public' => true,
+        ]);
+
+        return back()->with('success', 'Document types saved.');
     }
 
     public function saveServiceCards(Request $request): RedirectResponse
@@ -168,6 +216,7 @@ class AdministrationController extends Controller
             'linkedin' => ['nullable', 'url', 'max:2048'],
             'youtube' => ['nullable', 'url', 'max:2048'],
             'x' => ['nullable', 'url', 'max:2048'],
+            ...($app === 'client' ? ['download_url' => ['nullable', 'url:https', 'max:2048']] : []),
         ]);
         $this->adminService->updateSetting($request->user(), 'app.'.$app.'.contacts', [
             'value' => $contacts,
@@ -175,7 +224,7 @@ class AdministrationController extends Controller
             'is_public' => true,
         ]);
 
-        return back()->with('success', 'App contacts saved.');
+        return back()->with('success', 'App links and contacts saved.');
     }
 
     public function settings(): View

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Jobs\SendOtpCode;
 use App\Models\Consultation;
 use App\Models\ExpertiseSubcategory;
 use App\Models\Payment;
 use App\Models\User;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -111,17 +113,24 @@ class TokenLifecycleSecurityTest extends TestCase
 
         $this->clearOtpRateLimit($email);
 
-        $sent = $this->postJson('/api/v1/auth/password/forgot', [
-            'destination' => $email,
-            'channel' => 'email',
-        ])->assertOk();
-
-        $code = (string) $sent->json('data.code');
-        $this->assertNotSame('', $code);
+        $user->update(['phone_e164' => '+919876543210', 'username' => 'reset_user']);
+        Bus::fake([SendOtpCode::class]);
+        $challenge = $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => 'reset_user',
+        ])->assertOk()->json('data.challenge');
+        $codes = Bus::dispatched(SendOtpCode::class)->keyBy('channel');
+        $this->assertCount(2, $codes);
+        $verification = [
+            'challenge' => $challenge,
+            'email_code' => $codes['email']->code,
+            'sms_code' => $codes['sms']->code,
+        ];
+        $resetToken = $this->postJson('/api/v1/auth/password/verify', $verification)
+            ->assertOk()->json('data.reset_token');
 
         $this->postJson('/api/v1/auth/password/reset', [
-            'destination' => $email,
-            'code' => $code,
+            'challenge' => $challenge,
+            'reset_token' => $resetToken,
             'password' => 'new-password-123',
             'password_confirmation' => 'new-password-123',
         ])->assertOk()->assertJsonPath('success', true);

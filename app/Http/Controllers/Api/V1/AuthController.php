@@ -6,22 +6,19 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\V1\ForgotPasswordRequest;
 use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Requests\Api\V1\RegisterCustomerRequest;
 use App\Http\Requests\Api\V1\RegisterLawyerRequest;
-use App\Http\Requests\Api\V1\ResetPasswordRequest;
 use App\Http\Requests\Api\V1\StoreDeviceTokenRequest;
 use App\Http\Requests\Api\V1\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\DeviceToken;
 use App\Models\User;
 use App\Services\AuthService;
-use App\Services\OtpService;
+use App\Services\PasswordRecoveryService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -123,27 +120,32 @@ class AuthController extends Controller
         return ApiResponse::success(new UserResource($user->fresh()->load(['roles', 'avatar'])), 'Profile updated.');
     }
 
-    public function forgotPassword(ForgotPasswordRequest $request, OtpService $otpService): JsonResponse
+    public function forgotPassword(Request $request, PasswordRecoveryService $recovery): JsonResponse
     {
-        $data = $request->validated();
-        $result = $otpService->send($data['destination'], $data['channel'], 'password_reset');
+        $data = $request->validate(['identifier' => ['required', 'string', 'max:254']]);
 
-        return ApiResponse::success([
-            'destination' => $result['destination'],
-            'expires_in' => $result['expires_in'],
-            'code' => $result['code'],
-        ], 'Password reset code sent.');
+        return ApiResponse::success(['challenge' => $recovery->begin($data['identifier'])]);
     }
 
-    public function resetPassword(ResetPasswordRequest $request, OtpService $otpService): JsonResponse
+    public function verifyPasswordCodes(Request $request, PasswordRecoveryService $recovery): JsonResponse
     {
-        $data = $request->validated();
-        $user = $otpService->verify($data['destination'], $data['code'], 'password_reset');
+        $data = $request->validate([
+            'challenge' => ['required', 'uuid'],
+            'email_code' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'sms_code' => ['required', 'string', 'regex:/^\d{6}$/'],
+        ]);
 
-        DB::transaction(function () use ($user, $data): void {
-            $user->update(['password' => $data['password']]);
-            $user->tokens()->delete();
-        });
+        return ApiResponse::success(['reset_token' => $recovery->verify($data['challenge'], $data['email_code'], $data['sms_code'])]);
+    }
+
+    public function resetPassword(Request $request, PasswordRecoveryService $recovery): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge' => ['required', 'uuid'],
+            'reset_token' => ['required', 'string', 'size:64'],
+            'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
+        ]);
+        $recovery->reset($data['challenge'], $data['reset_token'], $data['password']);
 
         return ApiResponse::success(null, 'Password reset successfully.');
     }

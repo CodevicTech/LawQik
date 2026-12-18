@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'customer_app_url' => env('LAWQIK_CUSTOMER_APP_URL'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

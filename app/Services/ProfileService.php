@@ -170,6 +170,22 @@ class ProfileService
                     ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))))
                 : $query)
             ->when(data_get($filters, 'search'), fn ($query, $search) => $query->where('display_name', 'ilike', "%{$search}%"))
+            ->when(data_get($filters, 'directory_term'), function ($query, string $term): void {
+                $pattern = '%'.addcslashes($term, '\\%_').'%';
+
+                $query->where(function ($query) use ($pattern): void {
+                    $query->where('display_name', 'ilike', $pattern)
+                        ->orWhereHas('practiceCity', fn ($city) => $city->where('name', 'ilike', $pattern))
+                        ->orWhereHas('practiceState', fn ($state) => $state->where('name', 'ilike', $pattern))
+                        ->orWhereHas('expertise', fn ($expertise) => $expertise
+                            ->where('is_active', true)
+                            ->whereHas('subcategory', fn ($subcategory) => $subcategory
+                                ->where('name', 'ilike', $pattern)
+                                ->orWhereHas('category', fn ($category) => $category->where('name', 'ilike', $pattern))));
+                });
+            })
+            ->when(data_get($filters, 'consultation_mode'), fn ($query, $mode) => $query
+                ->where(fn ($query) => $query->whereNull('consultation_modes')->orWhereJsonContains('consultation_modes', $mode)))
             ->when(
                 data_get($filters, 'sort') === 'experience',
                 fn ($query) => $query->orderByDesc('experience_years'),

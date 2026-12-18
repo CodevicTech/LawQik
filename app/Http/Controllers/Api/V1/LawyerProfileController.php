@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\UpdateLawyerProfileRequest;
 use App\Http\Resources\LawyerProfileResource;
 use App\Models\Consultation;
 use App\Models\ConsultationOffer;
 use App\Models\ConsultationReview;
+use App\Models\LawyerProfile;
+use App\Models\ServiceFee;
+use App\Services\CatalogService;
 use App\Services\ProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -24,6 +28,71 @@ class LawyerProfileController extends Controller
         return ApiResponse::success(
             new LawyerProfileResource($this->profileService->ownLawyerProfile($request->user())),
         );
+    }
+
+    public function offeredServices(Request $request): JsonResponse
+    {
+        $profile = $this->profileService->ownLawyerProfile($request->user());
+        $services = ServiceFee::query()->customCatalogue()->with('subcategory')->orderBy('sort_order')->orderBy('id')->get();
+        $expertise = $profile->expertise()->where('is_active', true)->pluck('subcategory_id')->all();
+
+        return ApiResponse::success([
+            'services' => $services->map(fn (ServiceFee $fee) => [
+                ...$fee->catalogueEntry(),
+                'eligible' => in_array($fee->subcategory_id, $expertise),
+                'offered' => in_array($fee->id, $profile->offered_service_ids ?? [], true),
+            ]),
+            'standard_services' => $this->standardServices($profile),
+        ]);
+    }
+
+    private function standardServices(LawyerProfile $profile): array
+    {
+        $options = [];
+        $modes = $profile->consultation_modes ?? ['chat', 'voice', 'video'];
+        foreach (['chat' => 'Chat consultation', 'voice' => 'Audio consultation', 'video' => 'Video consultation'] as $id => $title) {
+            $options[] = ['public_id' => $id, 'title' => $title, 'expertise' => 'Consultation mode', 'eligible' => true, 'offered' => in_array($id, $modes, true)];
+        }
+        foreach (['free_chat' => 'Free chat', 'free_questions' => 'Free community questions', 'written_advice' => 'Written advice'] as $id => $title) {
+            $options[] = ['public_id' => $id, 'title' => $title, 'expertise' => 'Client requests', 'eligible' => true, 'offered' => $profile->offers($id)];
+        }
+        $areas = $profile->expertise->where('is_active', true)->pluck('subcategory_id')->all();
+        foreach (app(CatalogService::class)->documentTypes() as $type) {
+            $id = CatalogService::documentPreference($type['name'], (int) $type['subcategory_id']);
+            $options[] = ['public_id' => $id, 'title' => $type['name'], 'expertise' => 'Document review',
+                'eligible' => in_array((int) $type['subcategory_id'], $areas), 'offered' => $profile->offers($id)];
+        }
+
+        return $options;
+    }
+
+    public function saveOfferedServices(Request $request): JsonResponse
+    {
+        $profile = $this->profileService->ownLawyerProfile($request->user());
+        $data = $request->validate([
+            'services' => ['present', 'array'], 'services.*' => ['required', 'ulid', 'distinct'],
+            'standard_services' => ['sometimes', 'array'], 'standard_services.*' => ['required', 'string', 'distinct'],
+        ]);
+        $ids = ServiceFee::query()->customCatalogue()->whereIn('public_id', $data['services'])
+            ->whereIn('subcategory_id', $profile->expertise()->where('is_active', true)->select('subcategory_id'))
+            ->pluck('id')->all();
+        if (count($ids) !== count($data['services'])) {
+            throw ApiException::validation('Choose active services that match your profile expertise.');
+        }
+        $preferences = array_values(array_filter($profile->offered_service_ids ?? [], 'is_string'));
+        $attributes = [];
+        if (isset($data['standard_services'])) {
+            $options = array_column(array_filter($this->standardServices($profile), fn ($option) => $option['eligible']), 'public_id');
+            if (array_diff($data['standard_services'], $options) !== []) {
+                throw ApiException::validation('One of the selected services is no longer available.');
+            }
+            $modes = ['chat', 'voice', 'video'];
+            $attributes['consultation_modes'] = array_values(array_intersect($modes, $data['standard_services']));
+            $preferences = array_map(fn ($id) => 'disabled:'.$id, array_diff($options, $modes, $data['standard_services']));
+        }
+        $profile->update([...$attributes, 'offered_service_ids' => [...$ids, ...$preferences]]);
+
+        return ApiResponse::success([]);
     }
 
     public function update(UpdateLawyerProfileRequest $request): JsonResponse

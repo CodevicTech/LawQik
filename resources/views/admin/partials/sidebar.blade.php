@@ -129,8 +129,14 @@
         </a>
         <a class="nav-link" href="{{ route('admin.publications.index') }}"><i class="bi bi-newspaper"></i><span>Legal publications</span></a>
         @endif
-        <a class="nav-link {{ request()->is('admin/banners*') ? 'active' : '' }}" href="{{ url('/admin/banners') }}">
+        <a class="nav-link {{ request()->is('admin/banners*') && ! in_array(request('placement'), ['website_hero', 'website_banner'], true) ? 'active' : '' }}" href="{{ url('/admin/banners') }}">
             <i class="bi bi-image"></i><span>Homepage banners</span>
+        </a>
+        <a class="nav-link {{ request('placement') === 'website_hero' ? 'active' : '' }}" href="{{ route('admin.banners.index', ['placement' => 'website_hero']) }}">
+            <i class="bi bi-window"></i><span>Website hero images</span>
+        </a>
+        <a class="nav-link {{ request('placement') === 'website_banner' ? 'active' : '' }}" href="{{ route('admin.banners.index', ['placement' => 'website_banner']) }}">
+            <i class="bi bi-images"></i><span>Website banners</span>
         </a>
         <a class="nav-link {{ request()->is('admin/faqs*') ? 'active' : '' }}" href="{{ url('/admin/faqs') }}">
             <i class="bi bi-question-circle"></i><span>FAQs &amp; pages</span>

@@ -35,6 +35,7 @@ use App\Models\LawyerProfile;
 use App\Models\Payment;
 use App\Models\PriceQuote;
 use App\Models\Refund;
+use App\Models\ServiceFee;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Broadcasting\Channel;
@@ -300,12 +301,17 @@ class ConsultationService
 
         $this->assertAppointmentSlotIsFree($lawyer->id, (string) $data['scheduled_at'], $durationMinutes);
 
+        $documentReview = $this->documentReview($data);
+        if ($documentReview !== null && ! $lawyer->offers(CatalogService::documentPreference($documentReview['type'], $subcategory->id))) {
+            throw ApiException::conflict('This lawyer does not offer that document review.', 'LAWYER_SERVICE_UNAVAILABLE');
+        }
         $quote = $this->pricingService->quote(
             $customer,
             $type->code,
             $subcategory->id,
             $durationMinutes,
             $lawyer->id,
+            documentReview: $documentReview,
         );
 
         return DB::transaction(function () use ($customer, $type, $subcategory, $lawyer, $quote, $data): Consultation {
@@ -314,7 +320,7 @@ class ConsultationService
                 'status' => 'pending_payment',
                 'lawyer_profile_id' => $lawyer->id,
                 'scheduled_at' => $data['scheduled_at'],
-                'metadata' => ['notes' => $data['notes'] ?? null],
+                'metadata' => ['notes' => $data['notes'] ?? null, 'document_pages' => $data['document_pages'] ?? null],
             ]);
 
             $this->recordEvent($consultation, 'customer', $customer->id, 'created', null, 'pending_payment');
@@ -328,6 +334,34 @@ class ConsultationService
      */
     public function createInstant(User $customer, array $data): Consultation
     {
+        $freeChat = (bool) ($data['free_chat'] ?? false);
+        if ($freeChat) {
+            $data['consultation_type_code'] = 'chat';
+            $data['duration_minutes'] = 15;
+        }
+        $customService = null;
+        if (isset($data['custom_service'])) {
+            $customService = ServiceFee::query()->customCatalogue()->where('public_id', $data['custom_service'])->firstOrFail();
+            if (($data['service_form_revision'] ?? null) !== $customService->catalogueEntry()['form_revision']) {
+                throw ApiException::conflict('The service form has changed. Reopen the service to see the latest fields.', 'SERVICE_FORM_CHANGED');
+            }
+            $fields = data_get($customService->metadata, 'fields', []);
+            $submitted = $data['service_answers'] ?? [];
+            $notes = [$customService->title];
+            foreach ($fields as $index => $field) {
+                $answer = trim($submitted[$index] ?? '');
+                if ($answer === '' && ! empty($field['required'])) {
+                    throw ApiException::validation('Fill in '.$field['label'].'.');
+                }
+                if ($answer !== '') {
+                    $notes[] = $field['label'].":\n".$answer;
+                }
+            }
+            $data['notes'] = implode("\n\n", $notes);
+            $data['consultation_type_code'] = 'chat';
+            $data['duration_minutes'] = 30;
+            $data['subcategory_id'] = $customService->subcategory_id;
+        }
         $type = ConsultationType::query()->where('code', $data['consultation_type_code'])->firstOrFail();
         $subcategory = ExpertiseSubcategory::query()->findOrFail($data['subcategory_id']);
 
@@ -345,9 +379,21 @@ class ConsultationService
             $type->code,
             $subcategory->id,
             $durationMinutes,
+            instant: ! isset($data['preferred_lawyer_profile_id']),
+            documentReview: $this->documentReview($data),
+            customService: $customService,
+            freeChat: $freeChat,
         );
 
-        return DB::transaction(function () use ($customer, $type, $subcategory, $quote, $data): Consultation {
+        $consultation = DB::transaction(function () use ($customer, $type, $subcategory, $quote, $data, $customService, $freeChat): Consultation {
+            if ($freeChat) {
+                User::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
+                $openFreeChat = Consultation::query()->where('customer_id', $customer->id)
+                    ->whereJsonContains('metadata->free_chat', true)->whereNotIn('status', self::TERMINAL_CONSULTATION_STATUSES)->exists();
+                if ($openFreeChat) {
+                    throw ApiException::conflict('Finish your open free chat before starting another.', 'FREE_CHAT_ALREADY_OPEN');
+                }
+            }
             $consultation = $this->createConsultation($customer, $type, $subcategory, $quote, [
                 'mode' => 'instant',
                 'status' => 'pending_payment',
@@ -355,14 +401,41 @@ class ConsultationService
                     'state_id' => $data['state_id'] ?? null,
                     'city_id' => $data['city_id'] ?? null,
                     'notes' => $data['notes'] ?? null,
+                    'document_pages' => $data['document_pages'] ?? null,
                     'preferred_lawyer_profile_id' => $data['preferred_lawyer_profile_id'] ?? null,
+                    'custom_service_id' => $customService?->id,
+                    'free_chat' => $freeChat,
                 ],
             ]);
 
             $this->recordEvent($consultation, 'customer', $customer->id, 'created', null, 'pending_payment');
+            if ($freeChat) {
+                $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
+                $this->dispatchAssignment($consultation, false);
+            }
 
             return $consultation->load(['consultationType', 'subcategory']);
         });
+
+        return $consultation->refresh();
+    }
+
+    private function documentReview(array $data): ?array
+    {
+        if (! isset($data['document_pages'])) {
+            return null;
+        }
+        $catalog = app(CatalogService::class);
+        foreach ($catalog->documentTypes() as $type) {
+            if ($type['name'] === ($data['document_type'] ?? null) && (int) $type['subcategory_id'] === (int) $data['subcategory_id']) {
+                $pages = (int) $data['document_pages'];
+                $band = $pages < 10 ? 0 : ($pages <= 20 ? 1 : 2);
+
+                return [...$catalog->documentReviewPricing()[$band], 'pages' => $pages, 'type' => $type['name']];
+            }
+        }
+
+        throw ApiException::validation('Choose an available document type.');
     }
 
     /**
@@ -481,6 +554,7 @@ class ConsultationService
             $windowEnd = $windowStart->addMinutes(max(1, (int) $locked->expected_duration_minutes));
 
             $previous = LawyerProfile::query()->with('languages')->find(data_get($locked->metadata, 'callback_previous_lawyer'));
+            $documentType = data_get($locked->price_snapshot, 'rules.document_review.type');
             $candidates = LawyerProfile::query()
                 ->with(['presence', 'user', 'languages', 'practiceState'])
                 ->where('verification_status', 'approved')
@@ -490,6 +564,12 @@ class ConsultationService
                 ->where(fn (Builder $query): Builder => $query->whereNull('consultation_modes')
                     ->orWhereJsonContains('consultation_modes', $locked->consultationType->code))
                 ->whereNotIn('id', $excluded)
+                ->when(data_get($locked->metadata, 'custom_service_id'), fn (Builder $query, int $serviceId) => $query->whereJsonContains('offered_service_ids', $serviceId))
+                ->when(data_get($locked->metadata, 'free_chat'), fn (Builder $query) => $query->where(fn (Builder $offers) => $offers
+                    ->whereNull('offered_service_ids')->orWhereJsonDoesntContain('offered_service_ids', 'disabled:free_chat')))
+                ->when(is_string($documentType), fn (Builder $query) => $query->where(fn (Builder $offers) => $offers
+                    ->whereNull('offered_service_ids')
+                    ->orWhereJsonDoesntContain('offered_service_ids', 'disabled:'.CatalogService::documentPreference($documentType, $locked->subcategory_id))))
                 ->whereHas('expertise', fn (Builder $query): Builder => $query
                     ->where('subcategory_id', $locked->subcategory_id)
                     ->where('is_active', true))
@@ -923,10 +1003,6 @@ class ConsultationService
 
     public function end(Consultation $consultation, User $actor, bool $adminClose = false): Consultation
     {
-        if ($consultation->status !== 'active') {
-            throw ApiException::conflict('Only an active consultation can be ended.', 'CONSULTATION_NOT_ACTIVE');
-        }
-
         $adminClose = $adminClose && $actor->hasRole('admin');
         if (! $adminClose && ! $this->isParticipant($consultation, $actor)) {
             throw ApiException::forbidden();
@@ -934,14 +1010,22 @@ class ConsultationService
 
         return DB::transaction(function () use ($consultation, $actor, $adminClose): Consultation {
             $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
-            if ($consultation->status !== 'active' || (! $adminClose && ! $this->isParticipant($consultation, $actor))) {
+            $documentDiscussion = $this->isDocumentSupport($consultation);
+            $lawyerClose = ($documentDiscussion || data_get($consultation->metadata, 'free_chat') === true)
+                && $consultation->lawyerProfile?->user_id === $actor->id;
+            if (($consultation->status !== 'active' && ! ($lawyerClose && $consultation->status === 'accepted'))
+                || (! $adminClose && ! $this->isParticipant($consultation, $actor))) {
                 throw ApiException::conflict('This consultation is no longer active.', 'CONSULTATION_NOT_ACTIVE');
             }
-            if (! $adminClose && $this->isDocumentSupport($consultation) && $consultation->accepted_at?->gt(now()->subDay())) {
+            if (! $adminClose && ! $lawyerClose && $documentDiscussion && $consultation->accepted_at?->gt(now()->subDay())) {
                 throw ApiException::conflict('Document discussions stay open for 24 hours.', 'DOCUMENT_DISCUSSION_OPEN');
             }
-            if ($adminClose && $this->currentCallSession($consultation) !== null) {
+            if (($adminClose || $lawyerClose) && $this->currentCallSession($consultation) !== null) {
                 $this->endCall($consultation);
+            }
+            if ($consultation->status === 'accepted') {
+                $consultation->update(['started_at' => $consultation->accepted_at ?? now()]);
+                $this->transition($consultation, 'active', 'lawyer', $actor->id, 'accepted');
             }
             $seconds = (int) max(0, now()->getTimestamp() - ($consultation->started_at ?? now())->getTimestamp());
             $minutes = max(1, (int) ceil($seconds / 60));
@@ -1164,9 +1248,50 @@ class ConsultationService
         return $expired;
     }
 
+    public function updateServiceOrder(User $lawyer, Consultation $consultation, array $data): Consultation
+    {
+        return DB::transaction(function () use ($lawyer, $consultation, $data): Consultation {
+            $order = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if ($order->lawyerProfile?->user_id !== $lawyer->id || ! $this->isDocumentSupport($order)) {
+                throw ApiException::forbidden();
+            }
+            if (! in_array($order->status, ['accepted', 'active'], true)) {
+                throw ApiException::conflict('This order is closed.', 'ORDER_CLOSED');
+            }
+
+            $deliver = $data['action'] === 'deliver';
+            $message = trim($data['message']);
+            if ($message === '') {
+                throw ApiException::validation('Enter a message for the client.');
+            }
+            if (isset($data['attachment_id']) && ! Attachment::query()->whereKey($data['attachment_id'])->where('purpose', 'service_deliverable')->exists()) {
+                throw ApiException::validation('Attach a review deliverable for this order.');
+            }
+            $this->sendMessage($lawyer, $order, ['body' => $message, 'attachment_id' => $data['attachment_id'] ?? null]);
+            $order->update(['metadata' => [
+                ...($order->metadata ?? []),
+                'requested_documents' => $deliver ? null : $message,
+                ...($deliver ? ['written_summary' => $message, 'delivered_at' => now()->toIso8601String()] : []),
+            ]]);
+            if ($deliver) {
+                $order = $this->end($order, $lawyer);
+            }
+            $title = $deliver ? 'Your review is ready' : 'Your lawyer requested documents';
+            $event = $deliver ? 'consultation.review_delivered' : 'consultation.documents_requested';
+            $this->notificationService->notify($order->customer, $event, $title, 'Open your order for details.', [
+                'consultation' => $order->public_id,
+            ]);
+
+            return $order;
+        });
+    }
+
     private function isDocumentSupport(Consultation $consultation): bool
     {
-        return str_starts_with((string) data_get($consultation->metadata, 'notes'), 'Legal Document Support · ');
+        return data_get($consultation->price_snapshot, 'rules.document_review') !== null
+            || data_get($consultation->metadata, 'custom_service_id') !== null
+            || str_starts_with((string) data_get($consultation->metadata, 'notes'), 'Legal Document Support · ')
+            || str_starts_with((string) data_get($consultation->metadata, 'notes'), 'Document review for ');
     }
 
     private function completeDiscussion(Consultation $consultation): void
@@ -1481,13 +1606,27 @@ class ConsultationService
     /**
      * @return LengthAwarePaginator<Consultation>
      */
-    public function listForUser(User $user)
+    public function listForUser(User $user, ?string $view = null, ?string $orderStage = null)
     {
         return Consultation::query()
             ->with(['customer', 'consultationType', 'subcategory', 'lawyerProfile.user'])
             ->when(! $user->hasAnyRole(['admin', 'staff', 'finance']), function (Builder $query) use ($user): void {
-                $query->where('customer_id', $user->id)
-                    ->orWhereHas('lawyerProfile', fn (Builder $q) => $q->where('user_id', $user->id));
+                $query->where(fn (Builder $participants) => $participants->where('customer_id', $user->id)
+                    ->orWhereHas('lawyerProfile', fn (Builder $q) => $q->where('user_id', $user->id)));
+            })
+            ->when($view === 'history', fn (Builder $query) => $query->whereIn('status', self::TERMINAL_CONSULTATION_STATUSES))
+            ->when($view === 'ongoing', fn (Builder $query) => $query->whereIn('status', ['accepted', 'active']))
+            ->when($view === 'orders', fn (Builder $query) => $query->where(fn (Builder $orders) => $orders
+                ->whereNotNull('metadata->custom_service_id')
+                ->orWhereNotNull('price_snapshot->rules->document_review')
+                ->orWhere('metadata->notes', 'like', 'Legal Document Support · %')
+                ->orWhere('metadata->notes', 'like', 'Document review for %')))
+            ->when($view === 'orders' && $orderStage !== null, fn (Builder $query) => match ($orderStage) {
+                'in_review' => $query->whereIn('status', ['accepted', 'active'])->whereNull('metadata->requested_documents'),
+                'waiting' => $query->whereIn('status', ['accepted', 'active'])->whereNotNull('metadata->requested_documents'),
+                'delivered' => $query->whereNotNull('metadata->delivered_at'),
+                'closed' => $query->whereIn('status', self::TERMINAL_CONSULTATION_STATUSES),
+                default => $query,
             })
             ->latest('id')
             ->paginate((int) config('api.pagination.default_per_page', 20));
@@ -1595,7 +1734,7 @@ class ConsultationService
                     throw ApiException::conflict('This chat is available after the advocate accepts.', 'CHAT_NOT_OPEN');
                 }
 
-                if (! empty($data['body']) && $actor->id === $consultation->customer_id
+                if (! $this->isDocumentSupport($consultation) && ! empty($data['body']) && $actor->id === $consultation->customer_id
                     && ConsultationMessage::query()->where('consultation_id', $consultation->id)
                         ->where('sender_user_id', $actor->id)->whereNotNull('body')->count() >= 3) {
                     throw ApiException::conflict('You have used both follow-up questions.', 'CHAT_FOLLOW_UP_LIMIT');
@@ -1611,6 +1750,11 @@ class ConsultationService
                 'is_read' => false,
                 'sent_at' => now(),
             ]);
+
+            if ($attachmentId !== null && $actor->id === $consultation->customer_id
+                && data_get($consultation->metadata, 'requested_documents') !== null) {
+                $consultation->update(['metadata' => [...$consultation->metadata, 'requested_documents' => null]]);
+            }
 
             event(new MessageSent($consultation->id, [
                 'message_id' => $message->id,
@@ -1654,8 +1798,10 @@ class ConsultationService
     public function messages(Consultation $consultation)
     {
         return ConsultationMessage::query()
+            ->with('attachment')
             ->where('consultation_id', $consultation->id)
             ->latest('sent_at')
+            ->latest('id')
             ->paginate((int) config('api.pagination.default_per_page', 20));
     }
 

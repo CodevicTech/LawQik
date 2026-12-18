@@ -102,10 +102,12 @@ class ContentController extends Controller
         $modelClass = $config['model'];
 
         $placement = $resource === 'banners' ? $request->query('placement') : null;
-        if (in_array($placement, ['home', 'lawyer_home', 'news'], true)) {
+        if (in_array($placement, ['home', 'lawyer_home', 'news', 'website_banner', 'website_hero'], true)) {
             $config['title'] = match ($placement) {
                 'home' => 'Client home carousel',
                 'news' => 'Client updates carousel',
+                'website_banner' => 'Website banners',
+                'website_hero' => 'Website hero images',
                 default => 'Lawyer home carousel',
             };
         } else {

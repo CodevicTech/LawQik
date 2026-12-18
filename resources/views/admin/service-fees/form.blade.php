@@ -19,7 +19,7 @@
                 <div class="col-md-6">
                     <label class="form-label" for="service_type">Service type</label>
                     <select class="form-select" id="service_type" name="service_type" required>
-                        @foreach (['written_advice'] as $option)
+                        @foreach (['written_advice', 'custom_service'] as $option)
                             <option value="{{ $option }}" @selected(old('service_type', $fee?->service_type) === $option)>{{ str_replace('_', ' ', ucfirst($option)) }}</option>
                         @endforeach
                     </select>
@@ -112,6 +112,53 @@
                 </div>
             </div>
 
+            <fieldset class="mt-4" id="custom-service-fields" hidden disabled>
+                <legend class="h5">Client request form</legend>
+                <p>Choose a subcategory to route requests to lawyers with that expertise. Clients book this service as a chat consultation.</p>
+                <label class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="allow_upload" value="1" @checked(old('allow_upload', $errors->any() ? false : data_get($fee?->metadata, 'allow_upload')))>
+                    Allow document uploads
+                </label>
+                <div id="service-fields">
+                    @foreach (array_values(old('fields', $errors->any() ? [] : data_get($fee?->metadata, 'fields', []))) as $index => $field)
+                        @include('admin.service-fees.field')
+                    @endforeach
+                </div>
+                <template id="service-field-template">
+                    @include('admin.service-fees.field', ['index' => 'NEW', 'field' => []])
+                </template>
+                <button class="btn btn-outline-navy" id="add-service-field" type="button">Add field</button>
+            </fieldset>
+            <script>
+                (() => {
+                    const type = document.getElementById('service_type');
+                    const section = document.getElementById('custom-service-fields');
+                    const fields = document.getElementById('service-fields');
+                    let next = fields.childElementCount;
+                    function update() {
+                        const custom = type.value === 'custom_service';
+                        section.disabled = section.hidden = !custom;
+                        for (const name of ['lawyer_payout_minor', 'followup_limit', 'response_deadline_hours', 'delivery_deadline_hours']) {
+                            const input = document.getElementById(name);
+                            input.disabled = input.parentElement.hidden = custom;
+                        }
+                    }
+                    update();
+                    type.addEventListener('change', update);
+                    document.getElementById('add-service-field').addEventListener('click', () => {
+                        const row = document.getElementById('service-field-template').content.cloneNode(true);
+                        row.querySelectorAll('[name]').forEach(input => {
+                            input.name = input.name.replace('[NEW]', '[' + next + ']');
+                        });
+                        next++;
+                        fields.append(row);
+                        fields.lastElementChild.querySelector('input').focus();
+                    });
+                    fields.addEventListener('click', event => {
+                        if (event.target.matches('[data-remove-field]')) event.target.closest('.row').remove();
+                    });
+                })();
+            </script>
             <div class="d-flex gap-2 mt-4">
                 <button class="btn btn-gold" type="submit">{{ $fee ? 'Save changes' : 'Create fee' }}</button>
                 <a href="{{ route('admin.service-fees.index') }}" class="btn btn-outline-navy">Cancel</a>

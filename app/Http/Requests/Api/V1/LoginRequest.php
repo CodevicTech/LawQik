@@ -14,8 +14,9 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required_without:phone_e164', 'email'],
-            'phone_e164' => ['required_without:email', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
+            'identifier' => ['required_without_all:email,phone_e164', 'string', 'max:254'],
+            'email' => ['sometimes', 'email'],
+            'phone_e164' => ['sometimes', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
             'password' => ['required', 'string'],
             'expected_account_type' => ['sometimes', 'in:customer,lawyer,staff'],
         ];

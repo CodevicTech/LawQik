@@ -41,7 +41,7 @@
                         <div class="col-md-6">
                             <label class="form-label" for="placement">Display on</label>
                             <select class="form-select" name="placement" id="placement">
-                                @foreach (['home'=>'Client home', 'lawyer_home'=>'Lawyer home', 'news'=>'Client updates', 'app_home'=>'App home (legacy)', 'checkout'=>'Checkout', 'category'=>'Category'] as $key => $label)
+                                @foreach (['home'=>'Client home', 'lawyer_home'=>'Lawyer home', 'news'=>'Client updates', 'website_hero'=>'Website hero image', 'website_banner'=>'Website homepage banner', 'app_home'=>'App home (legacy)', 'checkout'=>'Checkout', 'category'=>'Category'] as $key => $label)
                                     <option value="{{ $key }}" @selected(($value ?? request('placement', 'home')) === $key)>{{ $label }}</option>
                                 @endforeach
                             </select>

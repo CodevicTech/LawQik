@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Traits\HasUlid;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,30 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ServiceFee extends Model
 {
+    public const CUSTOM = 'custom_service';
+
+    public function scopeCustomCatalogue(Builder $query): Builder
+    {
+        return $query->where('service_type', self::CUSTOM)->where('is_active', true)
+            ->where(fn (Builder $q) => $q->whereNull('effective_from')->orWhere('effective_from', '<=', now()))
+            ->where(fn (Builder $q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', now()))
+            ->whereHas('subcategory', fn (Builder $q) => $q->where('is_active', true)
+                ->whereHas('category', fn (Builder $category) => $category->where('is_active', true)));
+    }
+
+    public function catalogueEntry(): array
+    {
+        $fields = data_get($this->metadata, 'fields', []);
+
+        return [
+            ...$this->only(['public_id', 'title', 'description', 'subcategory_id', 'total_minor']),
+            'expertise' => $this->subcategory?->name,
+            'allow_upload' => (bool) data_get($this->metadata, 'allow_upload', false),
+            'fields' => $fields,
+            'form_revision' => hash('sha256', json_encode($fields, JSON_THROW_ON_ERROR)),
+        ];
+    }
+
     use HasFactory;
     use HasUlid;
 

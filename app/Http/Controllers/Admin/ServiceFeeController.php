@@ -10,6 +10,8 @@ use App\Models\ExpertiseSubcategory;
 use App\Models\ServiceFee;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ServiceFeeController extends Controller
@@ -89,23 +91,29 @@ class ServiceFeeController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'service_type' => ['required', 'string', 'max:40'],
+            'service_type' => ['required', Rule::in(['written_advice', ServiceFee::CUSTOM])],
             'category_id' => ['sometimes', 'nullable', 'integer', 'exists:expertise_categories,id'],
-            'subcategory_id' => ['sometimes', 'nullable', 'integer', 'exists:expertise_subcategories,id'],
+            'subcategory_id' => ['required_if:service_type,'.ServiceFee::CUSTOM, 'nullable', 'integer', 'exists:expertise_subcategories,id'],
             'title' => ['required', 'string', 'max:150'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
-            'amount_minor' => ['required', 'integer', 'min:0'],
+            'amount_minor' => ['required', 'integer', 'min:0', 'max:100000000'],
             'tax_minor' => ['sometimes', 'integer', 'min:0'],
             'platform_commission_minor' => ['sometimes', 'integer', 'min:0'],
             'lawyer_payout_minor' => ['sometimes', 'integer', 'min:0'],
             'currency' => ['required', 'string', 'size:3'],
-            'followup_limit' => ['required', 'integer', 'in:2,3'],
-            'response_deadline_hours' => ['required', 'integer', 'min:1', 'max:720'],
-            'delivery_deadline_hours' => ['required', 'integer', 'min:1', 'max:720'],
+            'followup_limit' => ['exclude_if:service_type,'.ServiceFee::CUSTOM, 'required', 'integer', 'in:2,3'],
+            'response_deadline_hours' => ['exclude_if:service_type,'.ServiceFee::CUSTOM, 'required', 'integer', 'min:1', 'max:720'],
+            'delivery_deadline_hours' => ['exclude_if:service_type,'.ServiceFee::CUSTOM, 'required', 'integer', 'min:1', 'max:720'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
             'effective_from' => ['sometimes', 'nullable', 'date'],
             'effective_to' => ['sometimes', 'nullable', 'date', 'after:effective_from'],
+            'allow_upload' => ['sometimes', 'boolean'],
+            'fields' => ['sometimes', 'array', 'max:25'],
+            'fields.*.label' => ['required', 'string', 'max:120', 'distinct:ignore_case'],
+            'fields.*.kind' => ['required', Rule::in(['text', 'description'])],
+            'fields.*.required' => ['sometimes', 'boolean'],
+            'fields.*.default' => ['nullable', 'string', 'max:500'],
         ]);
     }
 
@@ -127,6 +135,22 @@ class ServiceFeeController extends Controller
         $data['platform_commission_minor'] = (int) ($data['platform_commission_minor'] ?? 0);
         $data['lawyer_payout_minor'] = (int) ($data['lawyer_payout_minor'] ?? 0);
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
+
+        if ($data['service_type'] === ServiceFee::CUSTOM) {
+            if ($data['total_minor'] < 1 || $data['platform_commission_minor'] > $data['amount_minor'] || strtoupper($data['currency']) !== 'INR') {
+                throw ValidationException::withMessages(['amount_minor' => 'Set a positive INR total and keep commission within the pre-tax price.']);
+            }
+            $data['currency'] = 'INR';
+            $data['category_id'] = ExpertiseSubcategory::query()->findOrFail($data['subcategory_id'])->category_id;
+            $data['lawyer_payout_minor'] = $data['amount_minor'] - $data['platform_commission_minor'];
+            $data['metadata'] = [
+                'allow_upload' => (bool) ($data['allow_upload'] ?? false),
+                'fields' => array_values(array_map(fn (array $field) => [
+                    ...$field, 'required' => (bool) ($field['required'] ?? false),
+                ], $data['fields'] ?? [])),
+            ];
+        }
+        unset($data['fields'], $data['allow_upload']);
 
         return $data;
     }

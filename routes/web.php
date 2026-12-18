@@ -25,9 +25,35 @@ use App\Http\Controllers\Admin\ServiceFeeController;
 use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Admin\WrittenAdviceController;
+use App\Http\Controllers\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('admin.dashboard'));
+Route::get('/', [WebsiteController::class, 'home'])->name('website.root');
+Route::get('/en', [WebsiteController::class, 'home'])->name('website.home');
+Route::view('/legal-services', 'website-services')->name('website.services');
+Route::name('website.')->controller(WebsiteController::class)->group(function (): void {
+    Route::get('/lawyers', 'lawyers')->name('lawyers');
+    Route::view('/register-lawyer', 'website-register-lawyer')->name('lawyer.register');
+    Route::post('/register-lawyer', 'registerLawyer')->middleware('throttle:auth')->name('lawyer.register.store');
+    Route::view('/sign-in', 'website-auth', ['screen' => 'login'])->name('customer.login');
+    Route::view('/sign-up', 'website-auth', ['screen' => 'register'])->name('customer.register');
+    Route::post('/sign-up', 'registerCustomer')->middleware('throttle:auth')->name('customer.register.store');
+    Route::get('/password-recovery', 'passwordRecovery')->name('customer.recovery');
+    Route::post('/password-recovery', 'submitPasswordRecovery')->middleware('throttle:auth')->name('customer.recovery.store');
+    Route::get('/lawyers/{lawyer}', 'lawyer')->whereNumber('lawyer')->name('lawyer');
+    Route::get('/legal-resources', 'resources')->name('resources');
+    Route::get('/legal-resources/{article}', 'article')->whereNumber('article')->name('article');
+    Route::get('/questions', 'questions')->name('questions');
+    Route::get('/questions/{question}', 'question')->whereNumber('question')->name('question');
+    Route::get('/legal-services/{service}', 'service')->name('service');
+    Route::get('/ask-a-lawyer', 'ask')->name('ask');
+    Route::post('/ask-a-lawyer', 'postQuestion')->middleware('throttle:10,1')->name('ask.store');
+    Route::post('/customer/sign-in', 'signIn')->middleware('throttle:auth')->name('sign-in');
+    Route::post('/customer/sign-out', 'signOut')->name('sign-out');
+    Route::get('/app', 'app')->name('app');
+});
+
+require __DIR__.'/website-services.php';
 
 Route::get('/admin/login', [AuthController::class, 'showLoginForm'])
     ->name('admin.login')
@@ -265,6 +291,8 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
                 ->name('settings.assignment.update');
 
             Route::put('/apps/client/service-cards', [AdministrationController::class, 'saveServiceCards'])->name('apps.service-cards');
+            Route::put('/apps/client/document-types', [AdministrationController::class, 'saveDocumentTypes'])->name('apps.document-types');
+            Route::put('/apps/client/document-pricing', [AdministrationController::class, 'saveDocumentPricing'])->name('apps.document-pricing');
             Route::get('/apps/{app}/customisation', [AdministrationController::class, 'appCustomisation'])
                 ->whereIn('app', ['client', 'lawyer'])->name('apps.customisation');
             Route::put('/apps/{app}/customisation', [AdministrationController::class, 'saveAppCustomisation'])

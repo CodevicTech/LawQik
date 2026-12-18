@@ -47,14 +47,18 @@ class CommunityController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate(['section' => ['required', Rule::in([...self::SECTIONS, 'advice'])], 'q' => ['nullable', 'string', 'max:200'], 'status' => ['nullable', Rule::in(['Answered', 'Unanswered'])], 'category' => ['nullable', Rule::in(array_keys(self::NEWS_CATEGORIES))]]);
+        $mine = $data['section'] === 'advice' && $request->boolean('mine');
+        $userId = $request->user()->id;
         $answers = DB::table('community_responses as answer')
             ->join('users as advocate', 'advocate.id', '=', 'answer.user_id')
             ->whereColumn('answer.post_id', 'p.id')
             ->when($data['section'] === 'advice', fn ($query) => $query->where('advocate.account_type', 'lawyer'));
-        $saved = DB::table('news_bookmarks as b')->whereColumn('b.post_id', 'p.id')->where('b.user_id', $request->user()->id);
+        $saved = DB::table('news_bookmarks as b')->whereColumn('b.post_id', 'p.id')->where('b.user_id', $userId);
         $posts = DB::table('community_posts as p')->join('users as u', 'u.id', '=', 'p.user_id')
             ->when($request->boolean('saved'), fn ($query) => $query->whereExists(clone $saved))
-            ->where('p.section', $data['section'])->whereNull('p.hidden_at')->when(! empty($data['q']), fn ($query) => $query->whereAny(['p.title', 'p.body'], 'ilike', '%'.$data['q'].'%'))
+            ->where('p.section', $data['section'])
+            ->when($mine, fn ($query) => $query->where('p.user_id', $userId), fn ($query) => $query->whereNull('p.hidden_at'))
+            ->when(! empty($data['q']), fn ($query) => $query->whereAny(['p.title', 'p.body'], 'ilike', '%'.$data['q'].'%'))
             ->when($data['section'] === 'news' && isset($data['category']), fn ($query) => $query->where('p.category', $data['category']))
             ->when(! empty($data['status']), function ($query) use ($data, $answers): void {
                 $query->whereExists((clone $answers)->select('answer.id'), 'and', $data['status'] === 'Unanswered');
@@ -62,6 +66,7 @@ class CommunityController extends Controller
             ->select('p.id', 'p.title', 'p.body', 'p.created_at', 'u.name as author', 'p.demo_key', 'p.category', 'p.cover_url')
             ->selectSub((clone $answers)->selectRaw('count(*)'), 'response_count')
             ->addSelect('p.views', 'p.news_content')
+            ->when($mine, fn ($query) => $query->addSelect('p.hidden_at'))
             ->selectSub((clone $saved)->selectRaw('count(*)'), 'saved')
             ->selectSub((clone $answers)->leftJoin('attachments as avatar', 'avatar.id', '=', 'advocate.avatar_attachment_id')
                 ->selectRaw('case when avatar.is_private = false then avatar.disk_path end')->latest('answer.id')->limit(1), 'answer_avatar')
@@ -98,9 +103,12 @@ class CommunityController extends Controller
         return ApiResponse::success(['id' => $id], status: 201);
     }
 
-    public function responses(int $post): JsonResponse
+    public function responses(Request $request, int $post): JsonResponse
     {
-        abort_unless(DB::table('community_posts')->where('id', $post)->whereNull('hidden_at')->exists(), 404);
+        $entry = DB::table('community_posts')->where('id', $post)->first(['hidden_at', 'section', 'user_id']);
+        abort_unless($entry && ($entry->hidden_at === null || (
+            $entry->section === 'advice' && (int) $entry->user_id === (int) $request->user()->id
+        )), 404);
         $items = DB::table('community_responses as r')->join('users as u', 'u.id', '=', 'r.user_id')
             ->leftJoin('lawyer_profiles as lawyer', 'lawyer.user_id', '=', 'u.id')
             ->leftJoin('attachments as avatar', function ($join): void {
@@ -121,6 +129,7 @@ class CommunityController extends Controller
         abort_unless($entry, 404);
         $advice = $entry->section === 'advice';
         abort_unless($advice ? $request->user()->hasRole('lawyer') : $entry->section === 'news', 403);
+        abort_if($advice && $request->user()->lawyerProfile?->offers('free_questions') === false, 403, 'Free community questions are disabled in your service settings.');
         $data = $request->validate([
             'body' => ['required', 'string', 'max:5000'],
             'parent_id' => [$advice ? 'prohibited' : 'nullable', 'integer', Rule::exists('community_responses', 'id')->where('post_id', $post)],

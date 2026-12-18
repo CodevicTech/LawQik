@@ -58,7 +58,9 @@ class ConsultationController extends Controller
 
         return ApiResponse::success(
             new ConsultationResource($consultation),
-            'Instant consultation request created. Complete payment to start matching.',
+            data_get($consultation->metadata, 'free_chat')
+                ? 'Free chat requested.'
+                : 'Instant consultation request created. Complete payment to start matching.',
             [],
             201,
         );
@@ -66,7 +68,11 @@ class ConsultationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $consultations = $this->consultationService->listForUser($request->user());
+        $filters = $request->validate([
+            'view' => ['sometimes', 'in:orders,ongoing,history'],
+            'order_stage' => ['sometimes', 'in:in_review,waiting,delivered,closed'],
+        ]);
+        $consultations = $this->consultationService->listForUser($request->user(), $filters['view'] ?? null, $filters['order_stage'] ?? null);
 
         return ApiResponse::success(ConsultationResource::collection($consultations)->response()->getData(true));
     }
@@ -249,7 +255,7 @@ class ConsultationController extends Controller
 
         $message = $this->consultationService->sendMessage($request->user(), $consultation, $data);
 
-        return ApiResponse::success(new ConsultationMessageResource($message), 'Message sent.', [], 201);
+        return ApiResponse::success(new ConsultationMessageResource($message->load('attachment')), 'Message sent.', [], 201);
     }
 
     public function markMessageRead(
@@ -272,6 +278,15 @@ class ConsultationController extends Controller
         Gate::authorize('message', $consultation);
 
         $data = $formRequest->validated();
+        if (in_array($consultation->status, ['completed', 'cancelled', 'expired', 'refunded', 'assignment_failed'], true)) {
+            throw ApiException::conflict('This discussion is closed.', 'CHAT_CLOSED');
+        }
+        if (data_get($consultation->metadata, 'custom_service_id') !== null
+            && $consultation->status === 'pending_payment'
+            && (! data_get($consultation->price_snapshot, 'rules.custom_service.allow_upload')
+                || ($data['purpose'] ?? null) !== 'document_support')) {
+            throw ApiException::validation('This service does not accept that document upload.');
+        }
         $attachment = $this->documentService->upload(
             $request->user(),
             $formRequest->file('file'),
@@ -284,6 +299,43 @@ class ConsultationController extends Controller
         $attachment->setAttribute('signedUrl', $this->documentService->signedUrl($attachment));
 
         return ApiResponse::success(new DocumentResource($attachment), 'Attachment uploaded.', [], 201);
+    }
+
+    public function showAttachment(Consultation $consultation, int $attachment): JsonResponse
+    {
+        Gate::authorize('view', $consultation);
+        $file = Attachment::query()->where('attachable_type', Consultation::class)
+            ->where('attachable_id', $consultation->id)->whereKey($attachment)->firstOrFail();
+        abort_unless(
+            $file->uploaded_by === auth()->id() || $consultation->messages()->where('attachment_id', $file->id)->exists(),
+            404,
+        );
+
+        return ApiResponse::success(['url' => $this->documentService->signedUrl($file)]);
+    }
+
+    public function orderFiles(Consultation $consultation): JsonResponse
+    {
+        Gate::authorize('view', $consultation);
+        $visible = $consultation->messages()->whereNotNull('attachment_id')->select('attachment_id');
+        $files = Attachment::query()->where('attachable_type', Consultation::class)
+            ->where('attachable_id', $consultation->id)
+            ->where(fn ($query) => $query->where('uploaded_by', auth()->id())->orWhereIn('id', $visible))
+            ->latest('id')->get()->map->only(['id', 'purpose', 'original_file_name', 'created_at']);
+
+        return ApiResponse::success($files);
+    }
+
+    public function orderAction(Request $request, Consultation $consultation): JsonResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:request_documents,deliver'],
+            'message' => ['required', 'string', 'max:5000'],
+            'attachment_id' => ['sometimes', 'integer', 'prohibited_if:action,request_documents'],
+        ]);
+        $order = $this->consultationService->updateServiceOrder($request->user(), $consultation, $data);
+
+        return ApiResponse::success(new ConsultationResource($order));
     }
 
     public function notes(Request $request, Consultation $consultation): JsonResponse

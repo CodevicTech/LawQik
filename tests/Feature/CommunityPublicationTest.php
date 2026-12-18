@@ -50,6 +50,49 @@ class CommunityPublicationTest extends AdminTestCase
             ->assertJsonPath('data.data.0.response_count', 1);
     }
 
+    public function test_my_questions_only_lists_the_signed_in_clients_posts(): void
+    {
+        $client = $this->userWithRoles();
+        $otherClient = $this->userWithRoles();
+        $question = ['section' => 'advice', 'body' => 'What records should I keep?'];
+        DB::table('community_posts')->insert([
+            [...$question, 'title' => 'Lease renewal', 'user_id' => $client->id, 'hidden_at' => null],
+            [...$question, 'title' => 'Hidden question', 'user_id' => $client->id, 'hidden_at' => now()],
+            [...$question, 'title' => 'Another client’s question', 'user_id' => $otherClient->id, 'hidden_at' => null],
+        ]);
+
+        Sanctum::actingAs($client);
+        $this->getJson('/api/v1/community/posts?section=advice&mine=1&user_id='.$otherClient->id)
+            ->assertOk()
+            ->assertJsonCount(2, 'data.data')
+            ->assertJsonPath('data.data.0.title', 'Hidden question')
+            ->assertJsonPath('data.data.1.title', 'Lease renewal');
+    }
+
+    public function test_only_the_author_can_read_answers_to_a_hidden_question(): void
+    {
+        $client = $this->userWithRoles();
+        $lawyer = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $post = DB::table('community_posts')->insertGetId([
+            'section' => 'advice',
+            'user_id' => $client->id,
+            'title' => 'Hidden question',
+            'body' => 'What records should I keep?',
+            'hidden_at' => now(),
+        ]);
+        DB::table('community_responses')->insert([
+            'post_id' => $post,
+            'user_id' => $lawyer->id,
+            'body' => 'Keep the agreement.',
+        ]);
+
+        $path = "/api/v1/community/posts/{$post}/responses";
+        Sanctum::actingAs($client);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.data.0.body', 'Keep the agreement.');
+        Sanctum::actingAs($lawyer);
+        $this->getJson($path)->assertNotFound();
+    }
+
     public function test_admin_publishes_news_and_readers_can_reply_only_within_its_discussion(): void
     {
         $this->actingAs($this->adminUser())->post(route('admin.publications.store'), [
@@ -74,7 +117,7 @@ class CommunityPublicationTest extends AdminTestCase
         $comment = $this->postJson($path, ['body' => 'Thank you'])->assertCreated()->json('data.id');
         Sanctum::actingAs($this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']));
         $this->postJson($path, ['body' => 'Following up', 'parent_id' => $comment])->assertCreated();
-        $this->getJson($path)->assertOk()->assertJsonPath('data.data.1.reply_to', $client->name);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.data.0.reply_to', $client->name);
         $this->postJson($path, ['body' => 'Invalid reply', 'parent_id' => 999999])->assertUnprocessable();
     }
 }

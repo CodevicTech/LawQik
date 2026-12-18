@@ -184,9 +184,9 @@ class WrittenAdviceService
             $profileId = $user->lawyerProfile?->id;
             $query->where(fn ($builder) => $builder
                 ->where('lawyer_profile_id', $profileId)
-                ->orWhere(fn ($inner) => $inner
+                ->when($user->lawyerProfile?->offers('written_advice') ?? true, fn ($eligible) => $eligible->orWhere(fn ($inner) => $inner
                     ->whereNull('lawyer_profile_id')
-                    ->where('status', WrittenAdviceOrder::STATUS_AWAITING_LAWYER)));
+                    ->where('status', WrittenAdviceOrder::STATUS_AWAITING_LAWYER))));
         } else {
             $query->where('customer_id', $user->id);
         }
@@ -197,6 +197,9 @@ class WrittenAdviceService
     public function accept(User $lawyer, WrittenAdviceOrder $order, ?string $note = null): WrittenAdviceOrder
     {
         $profile = $this->lawyerProfileFor($lawyer);
+        if (! $profile->offers('written_advice')) {
+            throw ApiException::forbidden('Enable written advice in your service settings to accept this request.');
+        }
 
         return DB::transaction(function () use ($order, $profile, $note, $lawyer): WrittenAdviceOrder {
             $locked = WrittenAdviceOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();

@@ -19,6 +19,8 @@ class CreateAppointmentRequest extends FormRequest
             'subcategory_id' => ['required', 'exists:expertise_subcategories,id'],
             'scheduled_at' => ['required', 'date', 'after:now'],
             'duration_minutes' => ['sometimes', 'integer', 'in:15,30,45'],
+            'document_pages' => ['required_with:document_type', 'integer', 'min:1', 'max:100000'],
+            'document_type' => ['required_with:document_pages', 'string', 'max:120'],
             'notes' => ['sometimes', 'nullable', 'string'],
         ];
     }

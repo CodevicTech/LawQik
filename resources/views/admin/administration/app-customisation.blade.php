@@ -21,7 +21,14 @@
                     <input id="social-{{ $key }}" class="form-control mb-2" type="url" name="{{ $key }}" value="{{ old($key, $contacts[$key] ?? '') }}" placeholder="https://…">
                     @error($key)<p class="text-danger">{{ $message }}</p>@enderror
                 @endforeach
-                <button class="btn btn-gold mt-2">Save contacts and social links</button>
+                @if ($app === 'client')
+                    <label class="form-label" for="client-download-url">Customer app download URL</label>
+                    <input id="client-download-url" class="form-control mb-2" type="url" name="download_url"
+                        value="{{ old('download_url', $contacts['download_url'] ?? '') }}" placeholder="https://…">
+                    <div class="form-text">Used by the website when customers choose an audio or video consultation.</div>
+                    @error('download_url')<p class="text-danger">{{ $message }}</p>@enderror
+                @endif
+                <button class="btn btn-gold mt-2">Save links and contacts</button>
             </form>
         </div>
         <div class="col-12 col-xl-5">
@@ -31,11 +38,80 @@
                 <a class="btn btn-outline-navy" href="{{ route('admin.banners.index', ['placement' => $app === 'client' ? 'home' : 'lawyer_home']) }}">Manage carousel</a>
                 @if ($app === 'client')
                     <a class="btn btn-outline-navy" href="{{ route('admin.banners.index', ['placement' => 'news']) }}">Manage Updates carousel</a>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a class="btn btn-outline-navy" href="{{ route('admin.banners.index', ['placement' => 'website_hero']) }}">Website hero images</a>
+                        <a class="btn btn-outline-navy" href="{{ route('admin.banners.index', ['placement' => 'website_banner']) }}">Website banners</a>
+                    </div>
                 @endif
             </section>
         </div>
     </div>
     @if ($app === 'client')
+        <form class="admin-card p-4 mt-3" method="POST" action="{{ route('admin.apps.document-pricing') }}">
+            @csrf
+            @method('PUT')
+            <h2 class="h5">Document review pricing</h2>
+            <p>Set the customer total in rupees, including tax. The platform margin is a percentage of the pre-tax amount.</p>
+            @foreach (['1–9 pages', '10–20 pages', '21+ pages'] as $index => $label)
+                <fieldset class="row g-2 mb-3">
+                    <legend class="h6">{{ $label }}</legend>
+                    <label class="col-md-6">Customer total (₹)
+                        <input class="form-control" name="bands[{{ $index }}][price]" type="number" step="0.01" min="0.01" max="1000000" required value="{{ old("bands.$index.price", $documentPricing[$index]['price_minor'] / 100) }}">
+                        @error("bands.$index.price")<span class="text-danger">{{ $message }}</span>@enderror
+                    </label>
+                    <label class="col-md-6">Platform margin (%)
+                        <input class="form-control" name="bands[{{ $index }}][margin]" type="number" step="0.01" min="0" max="100" required value="{{ old("bands.$index.margin", $documentPricing[$index]['margin_bps'] === null ? '' : $documentPricing[$index]['margin_bps'] / 100) }}">
+                        @error("bands.$index.margin")<span class="text-danger">{{ $message }}</span>@enderror
+                    </label>
+                </fieldset>
+            @endforeach
+            <button class="btn btn-gold">Save review prices</button>
+        </form>
+        <form class="admin-card p-4 mt-3" id="document-types" method="POST" action="{{ route('admin.apps.document-types') }}">
+            @csrf
+            @method('PUT')
+            <h2 class="h5">Document types</h2>
+            <p>Choose the types clients can request and the expertise used for instant review. Removing all types pauses new document requests.</p>
+            @php($rows = array_values(old('types', $documentTypes)))
+            <input type="hidden" name="type_count" value="{{ count($rows) }}">
+            @foreach ($errors->get('types*') as $messages)
+                <p class="text-danger">{{ implode(' ', $messages) }}</p>
+            @endforeach
+            <div id="document-rows">
+                @foreach ($rows as $index => $row)
+                    @include('admin.administration.document-type-row')
+                @endforeach
+            </div>
+            <template id="document-template">
+                @include('admin.administration.document-type-row', ['index' => 'NEW', 'row' => []])
+            </template>
+            <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-outline-navy" id="add-document">Add document type</button>
+                <button class="btn btn-gold">Save document types</button>
+            </div>
+        </form>
+        <script>
+            (() => {
+                const form = document.getElementById('document-types');
+                const rows = document.getElementById('document-rows');
+                let next = rows.childElementCount;
+                document.getElementById('add-document').addEventListener('click', () => {
+                    const row = document.getElementById('document-template').content.cloneNode(true);
+                    for (const field of row.querySelectorAll('[name]')) {
+                        field.name = field.name.replace('[NEW]', '[' + next + ']');
+                    }
+                    next++;
+                    rows.append(row);
+                    rows.lastElementChild.querySelector('input').focus();
+                });
+                rows.addEventListener('click', event => {
+                    if (event.target.matches('[data-remove-type]')) event.target.closest('.row').remove();
+                });
+                form.addEventListener('submit', () => {
+                    form.elements.type_count.value = rows.childElementCount;
+                });
+            })();
+        </script>
         <form class="admin-card p-4 mt-3" method="POST" action="{{ route('admin.apps.service-cards') }}">
             @csrf
             @method('PUT')

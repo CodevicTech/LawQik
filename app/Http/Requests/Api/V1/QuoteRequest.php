@@ -18,6 +18,7 @@ class QuoteRequest extends FormRequest
             'subcategory_id' => ['required', 'exists:expertise_subcategories,id'],
             'lawyer_profile_id' => ['sometimes', 'integer', 'exists:lawyer_profiles,id'],
             'duration_minutes' => ['sometimes', 'integer', 'in:15,30,45'],
+            'instant' => ['sometimes', 'boolean'],
         ];
     }
 }

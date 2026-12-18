@@ -19,30 +19,31 @@ class AuthService
      * @param  array<string, mixed>  $data
      * @return array{user: User, token: string}
      */
-    public function registerCustomer(array $data): array
+    public function registerCustomer(array $data, bool $issueToken = true): array
     {
-        return $this->register($data, 'customer');
+        return $this->register($data, 'customer', $issueToken);
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{user: User, token: string}
      */
-    public function registerLawyer(array $data): array
+    public function registerLawyer(array $data, bool $issueToken = true): array
     {
-        return $this->register($data, 'lawyer');
+        return $this->register($data, 'lawyer', $issueToken);
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @return array{user: User, token: string}
      */
-    private function register(array $data, string $roleName): array
+    private function register(array $data, string $roleName, bool $issueToken = true): array
     {
-        return DB::transaction(function () use ($data, $roleName): array {
+        return DB::transaction(function () use ($data, $roleName, $issueToken): array {
             $user = User::query()->create([
                 'account_type' => $roleName,
                 'name' => $data['name'],
+                'username' => $data['username'] ?? null,
                 'email' => $data['email'] ?? null,
                 'phone_e164' => $data['phone_e164'] ?? null,
                 'password' => $data['password'],
@@ -76,7 +77,7 @@ class AuthService
                 ]);
             }
 
-            $token = $user->createToken('api', [$roleName])->plainTextToken;
+            $token = $issueToken ? $user->createToken('api', [$roleName])->plainTextToken : '';
 
             return ['user' => $user->fresh(), 'token' => $token];
         });
@@ -88,14 +89,25 @@ class AuthService
      */
     public function login(array $data): array
     {
-        $identity = $data['email'] ?? $data['phone_e164'] ?? null;
+        $user = $this->authenticate($data);
+        if (isset($data['expected_account_type']) && $user->account_type !== $data['expected_account_type']) {
+            throw ApiException::forbidden('This account cannot sign in through this portal.');
+        }
+        $abilities = $user->roles()->pluck('name')->all();
+        $token = $user->createToken('api', $abilities)->plainTextToken;
 
-        $user = User::query()
-            ->when(isset($data['email']), fn ($query) => $query->where('email', $data['email']))
-            ->when(isset($data['phone_e164']), fn ($query) => $query->where('phone_e164', $data['phone_e164']))
-            ->first();
+        return ['user' => $user->fresh(), 'token' => $token];
+    }
 
-        if ($user === null || $identity === null) {
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function authenticate(array $data, ?string $accountType = null): User
+    {
+        $identity = $data['identifier'] ?? $data['email'] ?? $data['phone_e164'] ?? '';
+        $user = $this->findByIdentifier($identity, $accountType);
+
+        if ($user === null) {
             throw ApiException::unauthorized('Invalid credentials.');
         }
 
@@ -123,10 +135,34 @@ class AuthService
             'last_login_at' => now(),
         ]);
 
-        $abilities = $user->roles()->pluck('name')->all();
-        $token = $user->createToken('api', $abilities)->plainTextToken;
+        return $user;
+    }
 
-        return ['user' => $user->fresh(), 'token' => $token];
+    public function findByIdentifier(string $identifier, ?string $accountType = null): ?User
+    {
+        $rawIdentity = trim($identifier);
+        $identity = strtolower($rawIdentity);
+        $query = User::query()->when($accountType, fn ($query) => $query->where('account_type', $accountType));
+        if (str_contains($identity, '@')) {
+            $exact = (clone $query)->where('email', $rawIdentity)->first();
+            if ($exact !== null) {
+                return $exact;
+            }
+            $matches = $query->whereRaw('lower(email) = ?', [$identity])->limit(2)->get();
+
+            return $matches->count() === 1 ? $matches->first() : null;
+        }
+        $phone = preg_replace('/[\s()-]/', '', $identity);
+        if (preg_match('/^\d{10}$/', $phone)) {
+            $phone = '+91'.$phone;
+        }
+        if (preg_match('/^\+[1-9]\d{7,14}$/', $phone)) {
+            return $query->where('phone_e164', $phone)->first();
+        }
+
+        return preg_match('/^[a-z][a-z0-9._]{2,29}$/', $identity)
+            ? $query->where('username', $identity)->first()
+            : null;
     }
 
     public function logout(User $user): void

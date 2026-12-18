@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Attachment;
 use App\Models\Consultation;
 use App\Models\Dispute;
 use App\Models\Invoice;
@@ -46,6 +47,13 @@ class PaymentService
 
         if ($consultation->status !== 'pending_payment') {
             throw ApiException::conflict('This consultation does not require payment.', 'PAYMENT_NOT_REQUIRED');
+        }
+
+        if (data_get($consultation->price_snapshot, 'rules.document_review') !== null
+            && ! Attachment::query()->where('attachable_type', Consultation::class)
+                ->where('attachable_id', $consultation->id)->where('purpose', 'document_support')
+                ->where('uploaded_by', $customer->id)->exists()) {
+            throw ApiException::conflict('Attach the document before paying for its review.', 'DOCUMENT_REQUIRED');
         }
 
         $existing = Payment::query()

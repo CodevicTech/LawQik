@@ -12,6 +12,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LawyerProfile extends Model
 {
+    public function offers(string $service): bool
+    {
+        return ! in_array('disabled:'.$service, $this->offered_service_ids ?? [], true);
+    }
+
     use SoftDeletes;
 
     protected $table = 'lawyer_profiles';
@@ -31,12 +36,14 @@ class LawyerProfile extends Model
         'is_active',
         'accepts_instant',
         'consultation_modes',
+        'offered_service_ids',
         'approved_at',
     ];
 
     protected $casts = [
         'enrollment_year' => 'integer',
         'consultation_modes' => 'array',
+        'offered_service_ids' => 'array',
         'experience_years' => 'integer',
         'average_rating' => 'decimal:2',
         'acceptance_rate' => 'decimal:2',

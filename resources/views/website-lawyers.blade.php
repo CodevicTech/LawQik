@@ -1,0 +1,55 @@
+@extends('layouts.website')
+
+@section('title', 'Find a lawyer | LawQik')
+
+@section('content')
+<section class="page-top"><div class="shell">
+    <p class="eyebrow"><span></span> LAWYER DIRECTORY</p>
+    <h1>Find a lawyer</h1>
+    <p>Search approved advocate profiles by name, city, or area of practice.</p>
+</div></section>
+<div class="shell page-content">
+    <form class="filter-form" action="{{ route('website.lawyers') }}" method="get">
+        <label class="field">Name, city, or practice area<input name="q" type="search" maxlength="120" value="{{ old('q', $filters['q'] ?? '') }}" placeholder="e.g. Property, Delhi"></label>
+        <label class="field">Consultation mode
+            <select name="mode">
+                <option value="">Any mode</option>
+                @foreach (['chat' => 'Chat', 'voice' => 'Voice call', 'video' => 'Video call'] as $mode => $label)
+                    <option value="{{ $mode }}" @selected(old('mode', $filters['mode'] ?? '') === $mode)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <button class="button button-primary">Search lawyers <span aria-hidden="true">→</span></button>
+    </form>
+    @if ($errors->any())
+        <p class="notice notice-error result-summary" role="alert">{{ $errors->first() }}</p>
+    @endif
+    @if ($lawyers === null)
+        <p class="notice result-summary">The directory is temporarily unavailable. Please try again shortly.</p>
+    @elseif ($lawyers->isEmpty())
+        <p class="notice result-summary">No lawyers match these filters. Try a different search or <a class="text-link" href="{{ route('website.lawyers') }}">clear your filters</a>.</p>
+    @else
+        <p class="result-summary">{{ $lawyers->total() }} {{ \Illuminate\Support\Str::plural('lawyer', $lawyers->total()) }} found</p>
+        <div class="directory-grid">
+            @foreach ($lawyers as $lawyer)
+                <a class="listing-card" href="{{ route('website.lawyer', ['lawyer' => $lawyer->id, 'mode' => $filters['mode'] ?? null]) }}">
+                    <span class="tag">Verified advocate</span>
+                    <h3>{{ $lawyer->display_name }}</h3>
+                    <p>{{ collect([$lawyer->practiceCity?->name, $lawyer->practiceState?->name, $lawyer->experience_years.' years of experience'])->filter()->unique()->implode(' · ') }}</p>
+                    @php($practice = $lawyer->expertise->where('is_active', true)->pluck('subcategory.name')->filter()->unique()->take(3))
+                    @if ($practice->isNotEmpty())<p>{{ $practice->implode(' · ') }}</p>@endif
+                    @if ($lawyer->reviews_count > 0)<p>★ {{ number_format((float) $lawyer->average_rating, 1) }} ({{ $lawyer->reviews_count }})</p>@endif
+                    <span class="text-link">View profile <span aria-hidden="true">↗</span></span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+    @if ($lawyers?->hasPages())
+        <nav class="pagination-simple" aria-label="Lawyer results pages">
+            @if ($lawyers->previousPageUrl())<a class="button button-light" href="{{ $lawyers->previousPageUrl() }}">← Previous</a>@endif
+            @if ($lawyers->nextPageUrl())<a class="button button-light" href="{{ $lawyers->nextPageUrl() }}">Next →</a>@endif
+        </nav>
+    @endif
+</div>
+@endsection
+ 
