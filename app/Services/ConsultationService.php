@@ -354,6 +354,18 @@ class ConsultationService
                 if ($answer === '' && ! empty($field['required'])) {
                     throw ApiException::validation('Fill in '.$field['label'].'.');
                 }
+                $valid = match ($field['input'] ?? null) {
+                    'state' => in_array($answer, $field['options'], true),
+                    'tel' => preg_match('/^\+?[0-9][0-9 ()-]{8,19}$/D', $answer) === 1
+                        && in_array(strlen(preg_replace('/\D/', '', $answer)), range(10, 15), true),
+                    'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $answer) === 1
+                        && checkdate((int) substr($answer, 5, 2), (int) substr($answer, 8, 2), (int) substr($answer, 0, 4)),
+                    'time' => preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $answer) === 1,
+                    default => true,
+                };
+                if ($answer !== '' && ! $valid) {
+                    throw ApiException::validation('Enter a valid value for '.$field['label'].'.');
+                }
                 if ($answer !== '') {
                     $notes[] = $field['label'].":\n".$answer;
                 }
@@ -361,15 +373,6 @@ class ConsultationService
             $data['notes'] = implode("\n\n", $notes);
             $data['consultation_type_code'] = 'chat';
             $data['duration_minutes'] = 30;
-            if ($serviceForm['document_drafting']) {
-                $session = trim($submitted[0] ?? '');
-                $pages = filter_var(trim($submitted[1] ?? ''), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000]]);
-                if (! in_array($session, ['15', '30', '45'], true) || $pages === false) {
-                    throw ApiException::validation('Choose a 15, 30, or 45-minute session and enter a valid page count.');
-                }
-                $data['duration_minutes'] = (int) $session;
-                $data['draft_pages'] = $pages;
-            }
             $data['subcategory_id'] = $customService->subcategory_id;
         }
         $type = ConsultationType::query()->where('code', $data['consultation_type_code'])->firstOrFail();
@@ -433,7 +436,6 @@ class ConsultationService
                     'city_id' => $data['city_id'] ?? null,
                     'notes' => $data['notes'] ?? null,
                     'document_pages' => $data['document_pages'] ?? null,
-                    'draft_pages' => $data['draft_pages'] ?? null,
                     'preferred_lawyer_profile_id' => $data['preferred_lawyer_profile_id'] ?? null,
                     'private_chat' => isset($data['private_chat_total_minor']),
                     'custom_service_id' => $customService?->id,

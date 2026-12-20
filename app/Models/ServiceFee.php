@@ -17,13 +17,6 @@ class ServiceFee extends Model
 
     public const BUSINESS_CALLBACK_NOTE = 'After payment, LawQik will call you within 12 hours to explain which documents are required and learn more about your business.';
 
-    private const BUSINESS_FIELDS = [
-        'Contact person’s full name' => 'text',
-        'State or union territory' => 'text',
-        'Type of business' => 'text',
-        'Describe your business' => 'description',
-    ];
-
     public function scopeCustomCatalogue(Builder $query): Builder
     {
         return $query->where('service_type', self::CUSTOM)->where('is_active', true)
@@ -40,18 +33,22 @@ class ServiceFee extends Model
         $drafting = (bool) data_get($this->metadata, 'document_drafting', false);
         if ($drafting) {
             $fields = [
-                ['label' => 'Consultation session', 'kind' => 'text', 'options' => ['15', '30', '45'], 'unit' => 'minutes', 'required' => true],
-                ['label' => 'Expected number of pages', 'kind' => 'text', 'input' => 'pages', 'required' => true],
                 ['label' => 'What should the draft cover?', 'kind' => 'description', 'required' => true],
                 ...$fields,
             ];
         }
         if ($business) {
-            $standard = [];
-            foreach (self::BUSINESS_FIELDS as $label => $kind) {
-                $standard[] = ['label' => $label, 'kind' => $kind, 'required' => true];
-            }
-            $extra = array_filter($fields, fn (array $field) => ! array_key_exists($field['label'], self::BUSINESS_FIELDS));
+            $standard = [
+                ['label' => 'Contact person’s full name', 'kind' => 'text', 'input' => 'contact_name', 'required' => true],
+                ['label' => 'WhatsApp number', 'kind' => 'text', 'input' => 'tel', 'required' => true],
+                ['label' => 'Preferred contact date', 'kind' => 'text', 'input' => 'date', 'required' => true],
+                ['label' => 'Preferred contact time (IST)', 'kind' => 'text', 'input' => 'time', 'required' => true],
+                ['label' => 'Company or proposed business name', 'kind' => 'text', 'required' => true],
+                ['label' => 'State or union territory', 'kind' => 'text', 'input' => 'state', 'options' => self::businessStates(), 'required' => true],
+                ['label' => 'Type of business', 'kind' => 'text', 'required' => true],
+                ['label' => 'Describe your business', 'kind' => 'description', 'required' => true],
+            ];
+            $extra = array_filter($fields, fn (array $field) => ! in_array($field['label'], array_column($standard, 'label'), true));
             $fields = [...$standard, ...array_values($extra)];
         }
 
@@ -65,6 +62,13 @@ class ServiceFee extends Model
             'fields' => $fields,
             'form_revision' => hash('sha256', json_encode($fields, JSON_THROW_ON_ERROR)),
         ];
+    }
+
+    private static function businessStates(): array
+    {
+        return once(fn () => State::query()->where('is_active', true)
+            ->whereHas('country', fn (Builder $query) => $query->where('iso_code', 'IN'))
+            ->orderBy('name')->pluck('name')->all());
     }
 
     use HasFactory;

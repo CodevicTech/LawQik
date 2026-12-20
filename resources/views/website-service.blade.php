@@ -77,6 +77,7 @@
                                 <label class="field">{{ $field['label'] }}
                                     @if (isset($field['options']))
                                         <select name="service_answers" required>
+                                            <option value="">Select {{ strtolower($field['label']) }}</option>
                                             @foreach ($field['options'] as $option)
                                                 <option value="{{ $option }}">{{ $option }} {{ $field['unit'] ?? '' }}</option>
                                             @endforeach
@@ -86,7 +87,7 @@
                                     @elseif ($field['kind'] === 'description')
                                         <textarea name="service_answers" maxlength="2000" rows="4" @required($field['required'] ?? false)>{{ $field['default'] ?? '' }}</textarea>
                                     @else
-                                        <input name="service_answers" maxlength="500" value="{{ $field['default'] ?? '' }}" @required($field['required'] ?? false)>
+                                        <input type="{{ in_array($field['input'] ?? null, ['tel', 'date', 'time'], true) ? $field['input'] : 'text' }}" name="service_answers" maxlength="500" value="{{ ($field['input'] ?? null) === 'contact_name' ? auth('customer-web')->user()?->name : ($field['default'] ?? '') }}" @required($field['required'] ?? false)>
                                     @endif
                                 </label>
                             @endforeach

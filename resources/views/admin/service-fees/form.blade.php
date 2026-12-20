@@ -121,7 +121,7 @@
                     <option value="0">Legal services · Explore Our Services</option>
                     <option value="1" @selected(old('featured_business', data_get($fee?->metadata, 'featured_business', false)))>Business services · Carousel</option>
                 </select>
-                <p class="form-text">Business services automatically ask for the contact person’s name, state or union territory, business type and business description. Use the fields below for additional questions.</p>
+                <p class="form-text">Business services automatically ask for the contact person’s name, WhatsApp number, preferred callback date and time, company name, state, business type and business description. Use the fields below for additional questions.</p>
                 <input type="hidden" name="document_drafting" value="0">
                 <label class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" name="document_drafting" value="1" @checked(old('document_drafting', data_get($fee?->metadata, 'document_drafting', $newDraft)))>
@@ -129,7 +129,7 @@
                 </label>
                 <label class="form-label" for="lawyer_percentage">Drafting lawyer share (%)</label>
                 <input class="form-control mb-3" type="number" min="0" max="100" step=".01" id="lawyer_percentage" name="lawyer_percentage" value="{{ old('lawyer_percentage', data_get($fee?->metadata, 'lawyer_percentage', 80)) }}">
-                <p class="form-text">Drafting uses the fixed base price above. The lawyer share applies before tax. The client picks a chat session and enters the expected page count.</p>
+                <p class="form-text">Drafting uses the fixed base price above. The lawyer share applies before tax. Clients provide their drafting instructions.</p>
                 <label class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" name="allow_upload" value="1" @checked(old('allow_upload', $errors->any() ? false : data_get($fee?->metadata, 'allow_upload', $newDraft)))>
                     Allow document uploads
