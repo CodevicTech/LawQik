@@ -86,13 +86,20 @@ class ConsultationController extends Controller
     {
         Gate::authorize('view', $consultation);
 
-        return ApiResponse::success(new ConsultationResource($consultation->load([
+        $resource = new ConsultationResource($consultation->load([
             'customer',
             'lawyerProfile.user',
             'consultationType',
             'subcategory',
             'offers.lawyerProfile',
-        ])));
+        ]));
+        $details = $resource->resolve($request);
+        if ($request->user()->id === $consultation->customer_id
+            || $request->user()->id === $consultation->lawyerProfile?->user_id) {
+            $details['order_answers'] = data_get($consultation->metadata, 'order_answers', []);
+        }
+
+        return ApiResponse::success($details);
     }
 
     public function events(Request $request, Consultation $consultation): JsonResponse

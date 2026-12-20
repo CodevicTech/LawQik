@@ -419,6 +419,7 @@ async function refreshThread() {
             for (const value of [
                 'Order total · ' + money(chat.total_minor),
                 chat.requested_documents && 'Documents requested · ' + chat.requested_documents,
+                ...list(chat.order_answers).map(answer => answer.label + ' · ' + answer.value),
                 chat.written_summary,
                 chat.review_due_at && allowedChatState(state) && 'Review due · ' + new Date(chat.review_due_at).toLocaleString(),
             ].filter(Boolean)) {

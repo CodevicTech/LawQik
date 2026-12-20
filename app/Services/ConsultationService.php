@@ -368,6 +368,7 @@ class ConsultationService
                 }
                 if ($answer !== '') {
                     $notes[] = $field['label'].":\n".$answer;
+                    $data['order_answers'][] = ['label' => $field['label'], 'value' => $answer];
                 }
             }
             $data['notes'] = implode("\n\n", $notes);
@@ -439,6 +440,7 @@ class ConsultationService
                     'preferred_lawyer_profile_id' => $data['preferred_lawyer_profile_id'] ?? null,
                     'private_chat' => isset($data['private_chat_total_minor']),
                     'custom_service_id' => $customService?->id,
+                    'order_answers' => $data['order_answers'] ?? [],
                     'free_chat' => $freeChat,
                 ],
             ]);
