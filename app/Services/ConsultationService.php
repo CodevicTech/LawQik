@@ -1606,16 +1606,18 @@ class ConsultationService
     /**
      * @return LengthAwarePaginator<Consultation>
      */
-    public function listForUser(User $user, ?string $view = null, ?string $orderStage = null)
+    public function listForUser(User $user, ?string $view = null, ?string $orderStage = null, bool $customerOnly = false)
     {
         return Consultation::query()
             ->with(['customer', 'consultationType', 'subcategory', 'lawyerProfile.user'])
-            ->when(! $user->hasAnyRole(['admin', 'staff', 'finance']), function (Builder $query) use ($user): void {
+            ->when($customerOnly, fn (Builder $query) => $query->where('customer_id', $user->id))
+            ->when(! $customerOnly && ! $user->hasAnyRole(['admin', 'staff', 'finance']), function (Builder $query) use ($user): void {
                 $query->where(fn (Builder $participants) => $participants->where('customer_id', $user->id)
                     ->orWhereHas('lawyerProfile', fn (Builder $q) => $q->where('user_id', $user->id)));
             })
             ->when($view === 'history', fn (Builder $query) => $query->whereIn('status', self::TERMINAL_CONSULTATION_STATUSES))
             ->when($view === 'ongoing', fn (Builder $query) => $query->whereIn('status', ['accepted', 'active']))
+            ->when($view === 'pending', fn (Builder $query) => $query->whereIn('status', ['pending_payment', ...self::ACTIVE_ASSIGNMENT_STATUSES]))
             ->when($view === 'orders', fn (Builder $query) => $query->where(fn (Builder $orders) => $orders
                 ->whereNotNull('metadata->custom_service_id')
                 ->orWhereNotNull('price_snapshot->rules->document_review')

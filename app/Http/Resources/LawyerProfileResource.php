@@ -14,13 +14,14 @@ class LawyerProfileResource extends JsonResource
     public function toArray(Request $request): array
     {
         $own = $request->user()?->id === $this->user_id;
-        $presence = $this->relationLoaded('presence') ? $this->presence : null;
         $avatar = $this->relationLoaded('user') && $this->user?->relationLoaded('avatar') ? $this->user->avatar : null;
 
         return [
             'id' => $this->id,
             'slug' => $this->slug,
             'display_name' => $this->display_name,
+            'public_phone' => $this->when($own || ($this->is_active && $this->verification_status === 'approved'), $this->public_phone),
+            'practice_courts' => $this->practice_courts ?? [],
             'bio' => $this->bio,
             'bar_council' => $this->bar_council,
             'bar_registration_number' => $this->when($own, $this->bar_registration_number),
@@ -35,7 +36,7 @@ class LawyerProfileResource extends JsonResource
             'accepts_instant' => $this->accepts_instant,
             'consultation_modes' => $this->consultation_modes,
             'median_accept_seconds' => $this->median_accept_seconds,
-            'is_online' => $presence?->status === 'online' && $presence->last_seen_at?->gte(now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))),
+            'is_online' => $this->resource->isOnline(),
             'is_saved' => (bool) ($this->is_saved ?? false),
             'profile_photo_url' => $avatar && ! $avatar->is_private ? url('/'.$avatar->disk_path) : null,
             'user' => $this->whenLoaded('user', fn () => $own ? new UserResource($this->user) : $this->user->only('name')),

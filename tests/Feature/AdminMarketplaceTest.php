@@ -16,11 +16,39 @@ use App\Models\WrittenAdviceOrder;
 use App\Services\CatalogService;
 use App\Services\ConsultationService;
 use App\Services\PricingService;
+use Database\Seeders\BusinessServiceSeeder;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 class AdminMarketplaceTest extends AdminTestCase
 {
+    public function test_featured_business_services_use_admin_prices_without_resetting_on_seed(): void
+    {
+        $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
+        $featured = collect($catalogue)->where('featured_business', true);
+        $this->assertSame([
+            'Company Registration', 'GST Registration', 'GST Filing', 'Food Licence',
+            'Trademark Registration', 'Udyam Registration Certificate',
+        ], $featured->pluck('title')->all());
+        $this->assertSame([99900], $featured->pluck('total_minor')->unique()->values()->all());
+
+        $fee = ServiceFee::query()->where('public_id', $featured->first()['public_id'])->firstOrFail();
+        $this->actingAs($this->adminUser())
+            ->put(route('admin.service-fees.update', $fee), [
+                'service_type' => ServiceFee::CUSTOM, 'subcategory_id' => $fee->subcategory_id,
+                'title' => 'Company Incorporation', 'amount_minor' => 104900, 'currency' => 'INR',
+                'is_active' => true, 'featured_business' => true,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->seed(BusinessServiceSeeder::class);
+
+        $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
+        $featured = collect($catalogue)->where('featured_business', true);
+        $this->assertCount(6, $featured);
+        $updated = $featured->firstWhere('public_id', $fee->public_id);
+        $this->assertSame('Company Incorporation', $updated['title']);
+        $this->assertSame(104900, $updated['total_minor']);
+    }
+
     public function test_free_chat_is_available_without_payment_and_rejects_a_second_open_request(): void
     {
         $customer = $this->userWithRoles();
@@ -53,9 +81,10 @@ class AdminMarketplaceTest extends AdminTestCase
         $fee = ServiceFee::query()->where('title', 'Family document review')->firstOrFail();
         $this->get(route('admin.service-fees.edit', $fee))->assertOk()
             ->assertSee('Allow document uploads')->assertSee('Case details');
-        $this->getJson('/api/v1/apps/client/contacts')->assertOk()
-            ->assertJsonPath('data.custom_services.0.fields.0.label', 'Case details')
-            ->assertJsonPath('data.custom_services.0.allow_upload', true);
+        $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
+        $entry = collect($catalogue)->firstWhere('public_id', $fee->public_id);
+        $this->assertSame('Case details', $entry['fields'][0]['label']);
+        $this->assertTrue($entry['allow_upload']);
 
         $customer = $this->userWithRoles();
         $service = app(ConsultationService::class);
@@ -73,7 +102,8 @@ class AdminMarketplaceTest extends AdminTestCase
 
         Sanctum::actingAs($lawyerUser);
         $this->putJson('/api/v1/lawyer/offered-services', ['services' => [$fee->public_id]])->assertOk();
-        $this->getJson('/api/v1/lawyer/offered-services')->assertOk()->assertJsonPath('data.services.0.offered', true);
+        $offered = $this->getJson('/api/v1/lawyer/offered-services')->assertOk()->json('data.services');
+        $this->assertTrue(collect($offered)->firstWhere('public_id', $fee->public_id)['offered']);
         $booking = $book();
         $booking->update(['status' => 'awaiting_assignment']);
         $offer = $service->assignNext($booking);

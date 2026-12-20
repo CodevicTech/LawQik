@@ -26,13 +26,15 @@ use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Admin\WrittenAdviceController;
 use App\Http\Controllers\WebsiteController;
+use App\Http\Middleware\WebsiteServiceAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WebsiteController::class, 'home'])->name('website.root');
 Route::get('/en', [WebsiteController::class, 'home'])->name('website.home');
-Route::view('/legal-services', 'website-services')->name('website.services');
+Route::get('/legal-services', [WebsiteController::class, 'services'])->name('website.services');
 Route::name('website.')->controller(WebsiteController::class)->group(function (): void {
     Route::get('/lawyers', 'lawyers')->name('lawyers');
+    Route::get('/search', 'search')->middleware('throttle:60,1')->name('search');
     Route::get('/home/advocates', 'advocateCarousel')->middleware('throttle:30,1')->name('home.advocates');
     Route::view('/register-lawyer', 'website-register-lawyer')->name('lawyer.register');
     Route::post('/register-lawyer', 'registerLawyer')->middleware('throttle:auth')->name('lawyer.register.store');
@@ -51,6 +53,9 @@ Route::name('website.')->controller(WebsiteController::class)->group(function ()
     Route::post('/ask-a-lawyer', 'postQuestion')->middleware('throttle:10,1')->name('ask.store');
     Route::post('/customer/sign-in', 'signIn')->middleware('throttle:auth')->name('sign-in');
     Route::post('/customer/sign-out', 'signOut')->name('sign-out');
+    Route::get('/account', 'account')->name('account');
+    Route::put('/account', 'updateAccount')->middleware(WebsiteServiceAccess::class)->name('account.update');
+    Route::post('/account/notifications/read-all', 'readNotifications')->middleware(WebsiteServiceAccess::class)->name('account.notifications.read');
     Route::get('/app', 'app')->name('app');
 });
 

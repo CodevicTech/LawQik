@@ -6,6 +6,7 @@
 <section class="page-top"><div class="shell">
     <p class="eyebrow"><span></span> LAWQIK SERVICES</p>
     <h1>{{ $description[0] }}</h1><p>{{ $description[1] }}</p>
+    @if ($custom)<p class="service-price"><strong>₹{{ number_format($custom['total_minor'] / 100, $custom['total_minor'] % 100 ? 2 : 0) }}</strong> service fee</p>@endif
     @if ($lawyer)<p>Selected advocate · {{ $lawyer->display_name }}</p>@endif
 </div></section>
 <div class="shell page-content">
@@ -19,7 +20,7 @@
     @else
         <div class="service-workspace" data-workspace data-flow="{{ $flow }}" data-service="{{ $service }}" data-title="{{ $description[0] }}"
             data-base="{{ url('/customer/data') }}" data-lawyer="{{ $lawyer?->id }}" data-profile-template="{{ route('website.lawyer', 0) }}"
-            data-orders="{{ route('website.service', 'orders') }}" data-customer="{{ auth('customer-web')->id() }}"
+            data-orders="{{ route('website.service', 'orders') }}" data-customer="{{ auth('customer-web')->id() }}" data-app-url="{{ route('website.app') }}"
             data-stripe-key="{{ config('payment.gateways.stripe.publishable_key') }}">
             <p data-error class="notice notice-error" role="alert" hidden></p>
             <p data-status class="notice" role="status" hidden></p>
@@ -27,7 +28,9 @@
                 <section><h2>Choose an advocate</h2><p>Open an advocate’s profile and select Schedule a chat.</p>
                     <a class="button button-primary" href="{{ route('website.lawyers', ['mode' => 'chat']) }}">Find a chat lawyer</a>
                 </section>
-            @elseif (in_array($flow, ['chat', 'session', 'advice', 'analysis', 'review', 'drafting', 'ai', 'credits']))
+            @elseif ($flow === 'review' && $documentTypes === [])
+                <p class="notice">Document review is currently unavailable.</p>
+            @elseif (in_array($flow, ['chat', 'session', 'advice', 'analysis', 'review', 'custom', 'drafting', 'ai', 'credits']))
                 <section data-request-panel>
                     <h2>{{ match ($flow) { 'chat' => 'Consultation details', 'session' => 'Choose an appointment', 'ai' => 'Ask the AI Legal Assistant', 'credits' => 'Choose a credit package', default => 'Request details' } }}</h2>
                     @if (in_array($flow, ['ai','credits']))<p data-balance role="status">Checking available questions and credits…</p>@endif
@@ -51,7 +54,38 @@
                         @elseif ($flow === 'advice')
                             <label class="field">Subject<input name="subject" maxlength="200" required></label>
                             <label class="field">Question<textarea name="question" maxlength="5000" rows="5" required></textarea></label>
-                        @elseif (in_array($flow, ['analysis', 'review']))
+                        @elseif ($flow === 'review')
+                            <label class="field">Document type
+                                <select name="document_type" required>
+                                    <option value="">Choose a document type</option>
+                                    @foreach ($documentTypes as $type)
+                                        <option value="{{ $type['name'] }}" data-subcategory="{{ $type['subcategory_id'] }}">{{ $type['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="field">Number of pages<input type="number" name="document_pages" min="1" max="100000" required></label>
+                            <ul>
+                                @foreach (['Fewer than 10 pages', '10 to 20 pages', 'More than 20 pages'] as $index => $band)
+                                    <li>{{ $band }} · ₹{{ number_format($documentPrices[$index]['price_minor'] / 100, 2) }}</li>
+                                @endforeach
+                            </ul>
+                            <label class="field">Upload your document<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></label>
+                        @elseif ($flow === 'custom')
+                            <input type="hidden" name="subcategory_id" value="{{ $custom['subcategory_id'] }}">
+                            <input type="hidden" name="service_form_revision" value="{{ $custom['form_revision'] }}">
+                            @foreach ($custom['fields'] as $field)
+                                <label class="field">{{ $field['label'] }}
+                                    @if ($field['kind'] === 'description')
+                                        <textarea name="service_answers" maxlength="2000" rows="4" @required($field['required'] ?? false)>{{ $field['default'] ?? '' }}</textarea>
+                                    @else
+                                        <input name="service_answers" maxlength="500" value="{{ $field['default'] ?? '' }}" @required($field['required'] ?? false)>
+                                    @endif
+                                </label>
+                            @endforeach
+                            @if ($custom['allow_upload'])
+                                <label class="field">Attach a document (optional)<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></label>
+                            @endif
+                        @elseif ($flow === 'analysis')
                             <label class="field">Upload a PDF or image<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></label>
                         @elseif ($flow === 'drafting')
                             <label class="field">Document type<select name="draft_type" required></select></label>
@@ -61,10 +95,10 @@
                         @elseif ($flow === 'credits')
                             <label class="field">Credit package<select name="package_code" required></select></label>
                         @endif
-                        @if (in_array($flow, ['advice', 'analysis', 'review', 'drafting', 'ai']))
+                        @if (in_array($flow, ['advice', 'analysis', 'drafting', 'ai']))
                             <label class="field">Language<select name="language"><option value="en">English</option><option value="hi">Hindi</option></select></label>
                         @endif
-                        @if (in_array($flow, ['analysis', 'review', 'drafting', 'credits', 'chat', 'session']))
+                        @if (in_array($flow, ['analysis', 'review', 'custom', 'drafting', 'credits', 'chat', 'session']))
                             <label class="field">Coupon code (optional)<input name="coupon_code" maxlength="40"></label>
                         @endif
                         <p data-fee aria-live="polite"></p>
@@ -77,6 +111,7 @@
                 <section data-orders-panel><h2>Your consultations and orders</h2><p data-orders-loading role="status">Loading your activity…</p><div data-order-list></div></section>
                 <section data-thread-panel hidden>
                     <h2 data-thread-title>Conversation</h2><p data-thread-status role="status"></p>
+                    <div class="actions" data-consultation-actions hidden></div>
                     <div data-order-overview hidden></div>
                     <div class="thread" data-thread aria-live="polite"></div>
                     <form data-message hidden>

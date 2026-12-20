@@ -202,6 +202,7 @@ async function updateFee() {
                 consultation_type_code: 'chat',
                 subcategory_id: Number(requestForm.elements.subcategory_id.value),
                 duration_minutes: Number(requestForm.elements.duration_minutes.value),
+                instant: flow === 'chat' && !lawyer,
                 ...(flow === 'session' ? { lawyer_profile_id: Number(lawyer) } : {}),
             });
         } else if (flow === 'drafting') {
@@ -209,9 +210,9 @@ async function updateFee() {
             const draftTypes = data.types || [];
             options(requestForm.elements.draft_type, draftTypes.map((type) => [type, label(type)]), 'Choose a document type');
             price = data.fee;
-        } else if (flow === 'analysis' || flow === 'review') {
+        } else if (flow === 'analysis') {
             const data = await api('/document-analysis/fees');
-            price = data[flow === 'review' ? 'with_advocate_review' : 'ai_only'];
+            price = data.ai_only;
         }
         if (version === feeVersion) fee.textContent = price?.total_minor !== undefined ? 'Current price · ' + money(price.total_minor, price.currency) : '';
     } catch (error) {
@@ -288,19 +289,34 @@ async function submitService(fields) {
     let result;
     switch (flow) {
         case 'chat':
-        case 'session': {
+        case 'session':
+        case 'review':
+        case 'custom': {
+            const selectedDocument = requestForm.elements.document_type?.selectedOptions[0];
             const payload = {
                 consultation_type_code: 'chat',
-                subcategory_id: Number(data.subcategory_id),
-                duration_minutes: Number(data.duration_minutes),
-                notes: service === 'chat' || service === 'session' ? data.notes : 'Legal Document Support · ' + title + '\n' + data.notes,
+                subcategory_id: Number(selectedDocument?.dataset.subcategory ?? data.subcategory_id),
+                ...(data.duration_minutes ? { duration_minutes: Number(data.duration_minutes) } : {}),
+                ...(data.notes !== undefined ? { notes: ['chat', 'session'].includes(service) ? data.notes : 'Legal Document Support · ' + title + '\n' + data.notes } : {}),
                 ...(flow === 'session' ? { lawyer_profile_id: Number(lawyer), scheduled_at: data.scheduled_at } : {}),
                 ...(flow === 'chat' && lawyer ? { preferred_lawyer_profile_id: Number(lawyer) } : {}),
+                ...(flow === 'review' ? { document_pages: Number(data.document_pages), document_type: data.document_type, notes: 'Document review for ' + data.document_type } : {}),
+                ...(flow === 'custom' ? { custom_service: service, service_form_revision: data.service_form_revision, service_answers: fields.getAll('service_answers') } : {}),
             };
-            const fingerprint = JSON.stringify(payload);
+            const fileKey = data.file instanceof File && data.file.size > 0
+                ? [data.file.name, data.file.size, data.file.lastModified].join('|') : '';
+            if (flow === 'review' && !fileKey) throw new Error('Choose a document to review.');
+            const fingerprint = JSON.stringify([payload, fileKey]);
             if (pendingConsultation?.fingerprint !== fingerprint) {
                 const consultation = await postOnce(flow === 'session' ? '/chat/appointment' : '/chat', payload);
                 pendingConsultation = { fingerprint, consultation };
+            }
+            if (fileKey && !pendingConsultation.uploaded) {
+                const upload = new FormData();
+                upload.append('purpose', 'document_support');
+                upload.append('file', data.file);
+                await postOnce('/chat/' + pendingConsultation.consultation.public_id + '/attachments', upload, fileKey);
+                pendingConsultation.uploaded = true;
             }
             result = await postOnce('/chat/payment', { consultation_id: pendingConsultation.consultation.id, coupon_code: coupon });
             break;
@@ -308,8 +324,7 @@ async function submitService(fields) {
         case 'advice':
             result = await postOnce('/written-advice/orders', { ...data, subcategory_id: Number(data.subcategory_id) });
             break;
-        case 'analysis':
-        case 'review': {
+        case 'analysis': {
             const file = data.file;
             const fingerprint = [file.name, file.size, file.lastModified].join('|');
             if (documentUpload?.fingerprint !== fingerprint) {
@@ -321,7 +336,7 @@ async function submitService(fields) {
             result = await postOnce('/document-analysis/orders', {
                 attachment_public_id: documentUpload.documentData.public_id,
                 language: data.language,
-                lawyer_review_requested: flow === 'review',
+                lawyer_review_requested: false,
                 coupon_code: coupon,
             });
             break;
@@ -420,7 +435,7 @@ async function refreshThread() {
         }
     }
     const items = list(data);
-    const revision = items.map((item) => item.public_id || item.id).join('|');
+    const revision = items.map((item) => [item.public_id || item.id, item.edited_at, item.deleted_at]).join('|');
     if (current.revision !== revision) {
         current.revision = revision;
         thread.replaceChildren();
@@ -438,10 +453,35 @@ async function refreshThread() {
         }
         thread.scrollTop = thread.scrollHeight;
     }
-    show(threadStatus, 'Status · ' + (chat?.delivered_at ? 'Delivered' : chat?.requested_documents && allowedChatState(state)
-        ? 'Waiting for documents' : label(state)));
-    messageForm.hidden = current.kind === 'chat' ? !allowedChatState(state) : !allowedAdviceState(state);
-    attachmentForm.hidden = current.kind !== 'chat' || !allowedChatState(state);
+    const canChat = allowedChatState(state)
+        && (!chat?.is_service_order || !chat.review_due_at || new Date(chat.review_due_at) > new Date());
+    const orderStatus = chat?.delivered_at ? 'Delivered · Closed'
+        : canChat && chat?.requested_documents ? 'Waiting for documents'
+        : chat?.is_service_order && !canChat && allowedChatState(state) ? 'Closed' : label(state);
+    show(threadStatus, 'Status · ' + orderStatus);
+    if (current.actionState !== state) {
+        current.actionState = state;
+        const actions = find('[data-consultation-actions]');
+        actions.replaceChildren();
+        if (chat?.status === 'waiting_customer_decision') {
+            for (const [decision, name] of [['wait', 'Wait for this lawyer'], ['auto_assign', 'Find another lawyer']]) {
+                actions.append(button(name, async () => {
+                    await postOnce(current.path + '/wait-decision', { decision });
+                    await refreshThread();
+                }));
+            }
+        }
+        if (chat && ['pending_payment', 'awaiting_assignment', 'offer_sent', 'waiting_customer_decision'].includes(state)) {
+            actions.append(button('Cancel request', async () => {
+                if (!window.confirm('Cancel this consultation request?')) return;
+                await postOnce(current.path + '/cancel', { reason_code: 'customer_request' });
+                await refreshThread();
+            }));
+        }
+        actions.hidden = !actions.childElementCount;
+    }
+    messageForm.hidden = current.kind === 'chat' ? !canChat : !allowedAdviceState(state);
+    attachmentForm.hidden = current.kind !== 'chat' || !canChat;
     endChat.hidden = current.kind !== 'chat' || state !== 'active';
 }
 
@@ -458,6 +498,7 @@ async function openThread(kind, item) {
     messageForm.hidden = true;
     attachmentForm.hidden = true;
     endChat.hidden = true;
+    find('[data-consultation-actions]').hidden = true;
     thread.replaceChildren();
     threadPanel.hidden = false;
     threadPanel.scrollIntoView({ block: 'start' });
@@ -518,6 +559,14 @@ function row(titleText, metaText, actions) {
     return entry;
 }
 
+function linkButton(text, href) {
+    const link = document.createElement('a');
+    link.className = 'button button-light';
+    link.href = href;
+    link.textContent = text;
+    return link;
+}
+
 async function download(path) {
     const data = await api(path);
     location.href = secureUrl(data.url);
@@ -530,12 +579,21 @@ const orderGroups = [
             button('Review payment', async () => openCheckout(await postOnce('/service-orders/' + item.public_id + '/payment', {}))),
         ] : [],
     ) },
-    { name: 'Consultations', path: '/chat', render: (item) => row(
-        item.lawyer?.display_name || item.subcategory?.name || 'Consultation', label(item.type?.name || item.type?.code) + ' · ' + label(item.status),
-        item.type?.code === 'chat' ? [
-            ...(item.status === 'pending_payment' ? [button('Review payment', async () => openCheckout(await postOnce('/chat/payment', { consultation_id: item.id })))] : []),
-            button('Open chat', () => openThread('chat', item)),
-        ] : [],
+    { name: 'Consultations and advocate reviews', path: '/chat', views: [
+        ['', 'All consultations'], ['pending', 'Pending'], ['ongoing', 'Ongoing'], ['history', 'Closed'], ['orders', 'Service orders'],
+    ], render: (item) => row(
+        item.service_title || item.lawyer?.display_name || item.subcategory?.name || 'Consultation',
+        [label(item.type?.name || item.type?.code), label(item.status), item.scheduled_at && new Date(item.scheduled_at).toLocaleString()].filter(Boolean).join(' · '),
+        [
+            ...(item.type?.code === 'chat' ? [
+                ...(item.status === 'pending_payment' ? [button('Review payment', async () => openCheckout(await postOnce('/chat/payment', { consultation_id: item.id })))] : []),
+                button(item.is_service_order ? 'Open order' : 'Open chat', () => openThread('chat', item)),
+            ] : [linkButton('Continue in app', workspace.dataset.appUrl)]),
+            ...(item.status === 'completed' && Number(item.total_minor) > 0 ? [button('Download invoice', async () => {
+                const invoice = await api('/chat/' + item.public_id + '/invoice');
+                location.href = secureUrl(invoice.download_url);
+            })] : []),
+        ],
     ) },
     { name: 'Written advice', path: '/written-advice/orders', render: (item) => row(item.subject, label(item.status), [
         button('Open conversation', () => openThread('advice', item)),
@@ -553,7 +611,8 @@ const orderGroups = [
         ['delivered', 'completed'].includes(item.status) ? [button('Download document', () => download('/drafting/orders/' + item.public_id + '/signed-deliverable'))] : [],
     ) },
     { name: 'Payments', path: '/payments', render: (item) => row('Payment · ' + money(item.total_minor, item.currency), label(item.status),
-        ['created', 'pending', 'pending_payment'].includes(item.status) && item.provider !== 'manual' ? [button('Resume payment', () => resumePayment(item))] : [],
+        item.app_only ? [linkButton('View in app', workspace.dataset.appUrl)]
+            : ['created', 'pending', 'pending_payment'].includes(item.status) && item.provider !== 'manual' ? [button('Resume payment', () => resumePayment(item))] : [],
     ) },
     { name: 'Saved lawyers', path: '/saved-lawyers', render: (item) => {
         const profile = document.createElement('a');
@@ -571,8 +630,21 @@ const orderGroups = [
     } },
 ];
 
-async function showOrderPage(group, panel, page = 1) {
-    const data = await api(group.path + '?page=' + page);
+const orderPageRequests = new WeakMap();
+
+async function showOrderPage(group, panel, page = 1, view = '') {
+    const request = {};
+    orderPageRequests.set(panel, request);
+    const query = new URLSearchParams({ page });
+    if (view) query.set('view', view);
+    let data;
+    try {
+        data = await api(group.path + '?' + query);
+    } catch (error) {
+        if (orderPageRequests.get(panel) === request) throw error;
+        return;
+    }
+    if (orderPageRequests.get(panel) !== request) return;
     const items = list(data);
     const rows = items.map(group.render);
     if (!rows.length) {
@@ -580,9 +652,9 @@ async function showOrderPage(group, panel, page = 1) {
         empty.textContent = 'No records yet.';
         rows.push(empty);
     }
-    if (page > 1) rows.push(button('Previous page', () => showOrderPage(group, panel, page - 1)));
+    if (page > 1) rows.push(button('Previous page', () => showOrderPage(group, panel, page - 1, view)));
     const next = data?.links?.next || data?.next_page_url;
-    if (next) rows.push(button('Next page', () => showOrderPage(group, panel, page + 1)));
+    if (next) rows.push(button('Next page', () => showOrderPage(group, panel, page + 1, view)));
     panel.replaceChildren(...rows);
 }
 
@@ -595,13 +667,26 @@ if (flow === 'orders') {
         const panel = document.createElement('div');
         name.textContent = group.name;
         panel.className = 'data-list';
-        disclosure.append(name, panel);
-        disclosure.addEventListener('toggle', () => {
+        disclosure.append(name);
+        const filter = group.views ? document.createElement('select') : null;
+        if (filter) {
+            const field = document.createElement('label');
+            field.className = 'field';
+            field.textContent = 'Show consultations';
+            filter.replaceChildren(...group.views.map(([value, text]) => new Option(text, value)));
+            field.append(filter);
+            disclosure.append(field);
+        }
+        disclosure.append(panel);
+        const load = () => {
             if (!disclosure.open) return;
             panel.textContent = 'Loading…';
-            showOrderPage(group, panel).catch((error) => { panel.textContent = error.message; });
-        });
+            showOrderPage(group, panel, 1, filter?.value).catch((error) => { panel.textContent = error.message; });
+        };
+        filter?.addEventListener('change', load);
+        disclosure.addEventListener('toggle', load);
         orderList.append(disclosure);
+        if (group.views) disclosure.open = true;
     });
 }
 

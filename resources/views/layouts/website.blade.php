@@ -7,6 +7,7 @@
     <meta name="description" content="@yield('description', 'Find an advocate, explore legal services and get help with your legal documents on LawQik.')">
     <title>@yield('title', 'LawQik | Legal help for real life')</title>
     <link rel="stylesheet" href="{{ asset('assets/lawqik.css') }}">
+    @stack('styles')
     <link rel="icon" href="{{ asset('assets/lawqik-app-mark.png') }}">
     <script src="{{ asset('assets/lawqik.js') }}" defer></script>
 </head>
@@ -57,6 +58,7 @@
                 <a href="{{ route('website.resources', ['section' => 'learning']) }}">Legal guides</a>
             </div></details>
             @auth('customer-web')
+                <a href="{{ route('website.account') }}">My account</a>
                 <a class="button nav-action" href="{{ route('website.service', 'orders') }}">My orders</a>
             @else
                 <a class="button nav-action" href="{{ route('website.customer.login', ['next' => 'services']) }}">Sign in</a>

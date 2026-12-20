@@ -40,6 +40,8 @@ class ProfileService
         return DB::transaction(function () use ($profile, $data): LawyerProfile {
             $profile->update(array_intersect_key($data, array_flip([
                 'display_name',
+                'public_phone',
+                'practice_courts',
                 'bar_registration_number',
                 'bar_council',
                 'enrollment_year',
@@ -152,6 +154,7 @@ class ProfileService
             ->withCount('publishedReviews as reviews_count')
             ->where('verification_status', 'approved')
             ->where('is_active', true)
+            ->when(data_get($filters, 'court'), fn ($query, $court) => $query->whereJsonContains('practice_courts', $court))
             ->when(data_get($filters, 'subcategory_id'), fn ($query, $id) => $query->whereHas('expertise', fn ($q) => $q->where('subcategory_id', $id)->where('is_active', true)))
             ->when(data_get($filters, 'category_id'), fn ($query, $id) => $query->whereHas('expertise.subcategory', fn ($q) => $q->where('category_id', $id)))
             ->when(data_get($filters, 'state_id'), fn ($query, $id) => $query->where('practice_state_id', $id))

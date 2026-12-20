@@ -16,6 +16,9 @@ class UpdateLawyerProfileRequest extends FormRequest
     {
         return [
             'display_name' => ['sometimes', 'string', 'max:150'],
+            'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
+            'practice_courts' => ['sometimes', 'array', 'max:3'],
+            'practice_courts.*' => ['required', 'distinct', 'in:supreme,high,district'],
             'bar_registration_number' => ['sometimes', 'nullable', 'string', 'max:80', Rule::unique('lawyer_profiles', 'bar_registration_number')->ignore($this->user()?->lawyerProfile?->id)],
             'bar_council' => ['sometimes', 'nullable', 'string', 'max:150'],
             'enrollment_year' => ['sometimes', 'nullable', 'integer', 'between:1950,'.date('Y')],

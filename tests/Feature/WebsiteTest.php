@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\HomepageBanner;
+use App\Models\ServiceFee;
+use App\Models\SystemSetting;
+use App\Services\CatalogService;
+use App\Services\ConsultationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -92,14 +96,19 @@ class WebsiteTest extends TestCase
         $lawyer = $this->lawyerProfile($this->userWithRoles(['lawyer']), [
             'display_name' => 'Public Directory Advocate',
             'consultation_modes' => ['chat'],
+            'public_phone' => '+919912345678',
+            'practice_courts' => ['high'],
         ]);
         $expertise = $this->expertiseFor($lawyer);
+        $this->onlinePresence($lawyer);
         $hidden = $this->lawyerProfile($this->userWithRoles(['lawyer']), [
             'display_name' => 'Hidden Directory Advocate',
             'is_active' => false,
         ]);
 
-        $this->get(route('website.lawyers', ['q' => $expertise->name, 'mode' => 'chat']))
+        $this->get(route('website.lawyers', [
+            'q' => $expertise->name, 'mode' => 'chat', 'court' => 'high', 'online_only' => 1,
+        ]))
             ->assertOk()
             ->assertSee('Public Directory Advocate')
             ->assertDontSee('Hidden Directory Advocate');
@@ -111,6 +120,9 @@ class WebsiteTest extends TestCase
         $this->get(route('website.lawyer', $lawyer->id))
             ->assertOk()
             ->assertSee('Chat online')
+            ->assertSee('Online now')
+            ->assertSee('High Court')
+            ->assertSee('+919912345678')
             ->assertDontSee(route('website.app', ['service' => 'consultation', 'lawyer' => $lawyer->display_name, 'mode' => 'video']));
 
         $this->get(route('website.lawyer', $hidden->id))->assertNotFound();
@@ -176,6 +188,97 @@ class WebsiteTest extends TestCase
         DB::table('community_posts')->where('id', $question)->update(['hidden_at' => now()]);
         $this->get(route('website.question', $question))->assertNotFound();
         $this->get('/')->assertOk()->assertDontSee('A public advocate answer');
+        $this->actingAs($this->userWithRoles(['customer']), 'customer-web')
+            ->get(route('website.question', ['question' => $question, 'mine' => 1]))->assertNotFound();
+        $this->actingAs($customer, 'customer-web')->get(route('website.questions', ['mine' => 1]))
+            ->assertOk()->assertSee('Public tenancy question');
+        $this->get(route('website.question', ['question' => $question, 'mine' => 1]))
+            ->assertOk()->assertSee('A public advocate answer')->assertSee('hidden from the public list');
+    }
+
+    public function test_website_orders_share_custom_services_and_document_review_with_the_app(): void
+    {
+        $this->seed();
+        Storage::fake('private');
+        $customer = $this->userWithRoles();
+        $other = $this->userWithRoles();
+        $documentType = app(CatalogService::class)->documentTypes()[0];
+        $customService = ServiceFee::query()->create([
+            'service_type' => ServiceFee::CUSTOM,
+            'subcategory_id' => $documentType['subcategory_id'],
+            'title' => 'Specialist review',
+            'description' => 'Get help with project documents.',
+            'amount_minor' => 50000,
+            'total_minor' => 50000,
+            'currency' => 'INR',
+            'is_active' => true,
+            'metadata' => ['allow_upload' => true, 'fields' => [
+                ['label' => 'Project description', 'kind' => 'description', 'required' => true],
+            ]],
+        ]);
+
+        $this->actingAs($customer, 'customer-web');
+        $this->get(route('website.services'))->assertOk()->assertSee('Specialist review');
+        $this->get(route('website.search', ['q' => 'Specialist review']))
+            ->assertOk()->assertSee('Specialist review')->assertViewHas('results', fn ($results) => $results->count() === 1);
+        $form = $this->get(route('website.service', $customService->public_id))
+            ->assertOk()->assertSee('Project description')->assertSee('Attach a document')->viewData('custom');
+        $custom = $this->postJson('/customer/data/chat', [
+            'consultation_type_code' => 'chat',
+            'subcategory_id' => $documentType['subcategory_id'],
+            'custom_service' => $customService->public_id,
+            'service_form_revision' => $form['form_revision'],
+            'service_answers' => ['Review my agreement.'],
+        ], $this->idempotencyHeader())->assertCreated()->assertJsonPath('data.total_minor', 50000)->json('data');
+        $this->post('/customer/data/chat/'.$custom['public_id'].'/attachments', [
+            'purpose' => 'document_support',
+            'file' => UploadedFile::fake()->create('project.pdf', 15, 'application/pdf'),
+        ], ['Accept' => 'application/json', ...$this->idempotencyHeader()])
+            ->assertCreated()->assertJsonPath('data.original_file_name', 'project.pdf');
+
+        SystemSetting::query()->updateOrCreate(['key' => 'app.client.document_review_pricing'], [
+            'value' => [
+                ['price_minor' => 43500, 'margin_bps' => 2000],
+                ['price_minor' => 69900, 'margin_bps' => 2000],
+                ['price_minor' => 99900, 'margin_bps' => 2000],
+            ],
+        ]);
+        $this->get(route('website.service', 'review'))->assertOk()->assertSee($documentType['name'])->assertSee('435.00');
+        $reviewData = [
+            'consultation_type_code' => 'chat',
+            'subcategory_id' => $documentType['subcategory_id'],
+            'document_type' => $documentType['name'],
+            'document_pages' => 9,
+        ];
+        $review = $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/consultations/instant', $reviewData, $this->idempotencyHeader())
+            ->assertCreated()->assertJsonPath('data.total_minor', 43500)->json('data');
+        $otherReview = app(ConsultationService::class)->createInstant($other, $reviewData);
+        $this->getJson('/customer/data/chat?view=orders')
+            ->assertOk()->assertJsonPath('data.meta.total', 2)
+            ->assertJsonFragment(['public_id' => $review['public_id'], 'total_minor' => 43500])
+            ->assertJsonFragment(['public_id' => $custom['public_id']])
+            ->assertJsonMissing(['public_id' => $otherReview->public_id]);
+        $this->getJson('/customer/data/chat/'.$otherReview->public_id)->assertNotFound();
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/consultations/'.$custom['public_id'])
+            ->assertOk()->assertJsonPath('data.service_title', 'Specialist review');
+        $this->getJson('/api/v1/consultations/'.$custom['public_id'].'/order-files')
+            ->assertOk()->assertJsonFragment(['original_file_name' => 'project.pdf']);
+    }
+
+    public function test_website_account_updates_the_app_customer_profile(): void
+    {
+        $this->seed();
+        $customer = $this->userWithRoles();
+        $this->get(route('website.account'))
+            ->assertRedirect(route('website.customer.login', ['next' => 'account']));
+        $this->actingAs($customer, 'customer-web');
+        $this->get(route('website.account'))->assertOk()->assertSee($customer->email);
+        $this->put(route('website.account.update'), ['address' => 'Shared customer address'])
+            ->assertRedirect(route('website.account'))->assertSessionHasNoErrors();
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/customer/profile')
+            ->assertOk()->assertJsonPath('data.address', 'Shared customer address');
     }
 
     public function test_web_customer_can_create_a_chat_order_and_cannot_start_a_call_or_confirm_a_manual_payment(): void

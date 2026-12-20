@@ -28,6 +28,7 @@ class DiscoveryController extends Controller
         $filters = $request->validate([
             'state_id' => ['sometimes', 'nullable', 'integer', 'exists:states,id'],
             'district_id' => ['sometimes', 'nullable', 'integer', 'exists:districts,id'],
+            'court' => ['sometimes', 'in:supreme,high,district'],
             'city_id' => ['sometimes', 'nullable', 'integer', 'exists:cities,id'],
             'category_id' => ['sometimes', 'nullable', 'integer', 'exists:expertise_categories,id'],
             'subcategory_id' => ['sometimes', 'nullable', 'integer', 'exists:expertise_subcategories,id'],

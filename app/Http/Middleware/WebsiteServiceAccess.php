@@ -39,7 +39,7 @@ final class WebsiteServiceAccess
         if ($consultation !== null) {
             $consultation = $consultation instanceof Consultation ? $consultation : Consultation::query()->where('public_id', $consultation)->firstOrFail();
             abort_unless($consultation->customer_id === $customer->id, 404);
-            if ($consultation->consultationType?->code !== 'chat') {
+            if ($consultation->consultationType?->code !== 'chat' && ! $request->routeIs('website.data.chat.invoice')) {
                 throw ApiException::forbidden('Continue this consultation in the LawQik app.');
             }
         }

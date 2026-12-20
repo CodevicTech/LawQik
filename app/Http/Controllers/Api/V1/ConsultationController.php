@@ -69,10 +69,15 @@ class ConsultationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
-            'view' => ['sometimes', 'in:orders,ongoing,history'],
+            'view' => ['sometimes', 'in:orders,ongoing,history,pending'],
             'order_stage' => ['sometimes', 'in:in_review,waiting,delivered,closed'],
         ]);
-        $consultations = $this->consultationService->listForUser($request->user(), $filters['view'] ?? null, $filters['order_stage'] ?? null);
+        $consultations = $this->consultationService->listForUser(
+            $request->user(),
+            $filters['view'] ?? null,
+            $filters['order_stage'] ?? null,
+            customerOnly: $request->routeIs('website.data.chat.index'),
+        );
 
         return ApiResponse::success(ConsultationResource::collection($consultations)->response()->getData(true));
     }

@@ -8,15 +8,23 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Api\V1\CommunityController;
 use App\Http\Requests\Api\V1\RegisterCustomerRequest;
 use App\Http\Requests\Api\V1\RegisterLawyerRequest;
+use App\Http\Requests\Api\V1\UpdateCustomerProfileRequest;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\ServiceOrderResource;
+use App\Models\District;
+use App\Models\ExpertiseCategory;
 use App\Models\ExpertiseSubcategory;
 use App\Models\HomepageBanner;
 use App\Models\LawyerProfile;
+use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\ServiceFee;
 use App\Models\ServiceOrder;
+use App\Models\State;
 use App\Models\SystemSetting;
 use App\Services\AuthService;
+use App\Services\CatalogService;
+use App\Services\NotificationService;
 use App\Services\PasswordRecoveryService;
 use App\Services\ProfileService;
 use App\Support\ApiResponse;
@@ -31,12 +39,13 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class WebsiteController extends Controller
 {
-    public function home(ProfileService $profiles): View
+    public function home(ProfileService $profiles, CatalogService $catalog): View
     {
         $images = HomepageBanner::query()
             ->whereIn('placement', ['website_hero', 'website_banner'])
@@ -59,6 +68,9 @@ class WebsiteController extends Controller
             'banners' => $images->where('placement', 'website_banner')->take(8),
             'advocates' => $this->homeAdvocates($profiles),
             'answered' => $answered,
+            'featuredServices' => ServiceFee::query()->customCatalogue()
+                ->where('metadata->featured_business', true)->orderBy('sort_order')->orderBy('id')->limit(6)->get(),
+            'documentPrices' => $catalog->documentTypes() === [] ? [] : $catalog->documentReviewPricing(),
             'appUrl' => $this->appDownloadUrl(),
         ]);
     }
@@ -87,14 +99,27 @@ class WebsiteController extends Controller
         return filter_var($url, FILTER_VALIDATE_URL) && in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) ? $url : null;
     }
 
-    public function service(Request $request, string $service): View|RedirectResponse
+    public function services(): View
     {
-        $description = WebsiteCatalog::all()[$service] ?? abort(404);
+        $customServices = ServiceFee::query()->customCatalogue()->orderBy('sort_order')->orderBy('id')->get();
+
+        return view('website-services', compact('customServices'));
+    }
+
+    public function service(Request $request, string $service, CatalogService $catalog): View|RedirectResponse
+    {
+        $custom = null;
+        $description = WebsiteCatalog::all()[$service] ?? null;
+        if ($description === null) {
+            abort_unless(Str::isUlid($service), 404);
+            $custom = ServiceFee::query()->customCatalogue()->with('subcategory')->where('public_id', $service)->firstOrFail()->catalogueEntry();
+            $description = [$custom['title'], $custom['description']];
+        }
         if (in_array($service, ['voice', 'video'], true)) {
             return redirect()->route('website.app', ['service' => 'consultation', 'mode' => $service]);
         }
 
-        $flow = WebsiteCatalog::flow($service);
+        $flow = $custom ? 'custom' : WebsiteCatalog::flow($service);
         $lawyerId = $request->integer('lawyer');
         $lawyer = $lawyerId > 0
             ? LawyerProfile::query()->where('is_active', true)->where('verification_status', 'approved')->findOrFail($lawyerId)
@@ -111,28 +136,45 @@ class WebsiteController extends Controller
                 ->orderBy('name')->get(['id', 'name']);
         }
 
-        return view('website-service', compact('service', 'flow', 'description', 'lawyer', 'topics'));
+        $documentTypes = $flow === 'review' ? $catalog->documentTypes() : [];
+        $documentPrices = $flow === 'review' ? $catalog->documentReviewPricing() : [];
+
+        return view('website-service', compact('service', 'flow', 'description', 'lawyer', 'topics', 'custom', 'documentTypes', 'documentPrices'));
     }
 
     public function questions(Request $request): View
     {
         $query = mb_substr($request->string('q')->trim()->value(), 0, 120);
-        $questions = $this->publicQuestions()
+        $mine = $request->boolean('mine') && $request->user('customer-web') !== null;
+        $source = $mine
+            ? $this->ownQuestions($request)
+            : $this->publicQuestions();
+        $questions = $source
             ->when($query !== '', fn (Builder $builder) => $builder->whereAny(['q.title', 'q.body'], 'ilike', '%'.addcslashes($query, '\\%_').'%'))
             ->selectSub($this->publicAnswers()->whereColumn('a.post_id', 'q.id')->selectRaw('count(*)'), 'answer_count')
-            ->orderByDesc('q.id')->simplePaginate(12)->appends(['q' => $query]);
+            ->orderByDesc('q.id')->simplePaginate(12)->appends(['q' => $query, 'mine' => $mine ? 1 : null]);
 
-        return view('website-questions', compact('questions', 'query'));
+        return view('website-questions', compact('questions', 'query', 'mine'));
     }
 
-    public function question(int $question): View
+    public function question(Request $request, int $question): View
     {
-        $question = $this->publicQuestions()->find($question, ['q.id', 'q.title', 'q.body', 'q.category']);
+        $mine = $request->boolean('mine') && $request->user('customer-web') !== null;
+        $source = $mine ? $this->ownQuestions($request) : $this->publicQuestions();
+        $question = $source->find($question);
         abort_if($question === null, 404);
         $answers = $this->publicAnswers()->where('a.post_id', $question->id)
-            ->select('a.body', 'p.display_name as advocate')->oldest('a.id')->simplePaginate(20);
+            ->select('a.body', 'a.created_at', 'p.display_name as advocate')
+            ->oldest('a.id')->simplePaginate(20)->appends(['mine' => $mine ? 1 : null]);
 
-        return view('website-questions', compact('question', 'answers'));
+        return view('website-questions', compact('question', 'answers', 'mine'));
+    }
+
+    private function ownQuestions(Request $request): Builder
+    {
+        return DB::table('community_posts as q')->where('q.section', 'advice')
+            ->where('q.user_id', $request->user('customer-web')->id)
+            ->select('q.id', 'q.title', 'q.body', 'q.category', 'q.hidden_at');
     }
 
     private function publicQuestions(): Builder
@@ -158,11 +200,16 @@ class WebsiteController extends Controller
     public function payments(Request $request): JsonResponse
     {
         $payments = Payment::query()->where('customer_id', $request->user()->id)
-            ->where(fn ($query) => $query->whereNull('consultation_id')
-                ->orWhereHas('consultation.consultationType', fn ($type) => $type->where('code', 'chat')))
+            ->with('consultation.consultationType')
             ->latest('id')->paginate(15);
 
-        return ApiResponse::success(PaymentResource::collection($payments)->response()->getData(true));
+        $result = PaymentResource::collection($payments)->response()->getData(true);
+        foreach ($payments->items() as $index => $payment) {
+            $result['data'][$index]['app_only'] = $payment->consultation_id !== null
+                && $payment->consultation?->consultationType?->code !== 'chat';
+        }
+
+        return ApiResponse::success($result);
     }
 
     public function lawyers(Request $request, ProfileService $profiles): View
@@ -170,24 +217,59 @@ class WebsiteController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'mode' => ['nullable', Rule::in(['chat', 'voice', 'video'])],
+            'category_id' => ['nullable', 'integer', 'exists:expertise_categories,id'],
+            'state_id' => ['nullable', 'integer', 'exists:states,id'],
+            'district_id' => ['nullable', 'integer', 'exists:districts,id'],
+            'court' => ['nullable', Rule::in(['supreme', 'high', 'district'])],
+            'sort' => ['nullable', Rule::in(['rating', 'experience'])],
+            'online_only' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         try {
             $lawyers = $profiles->publicLawyers([
+                ...$filters,
                 'directory_term' => $filters['q'] ?? null,
                 'consultation_mode' => $filters['mode'] ?? null,
                 'per_page' => 12,
-            ])->appends(array_filter([
-                'q' => $filters['q'] ?? null,
-                'mode' => $filters['mode'] ?? null,
-            ]));
+            ])->appends(collect($filters)->except('page')->filter()->all());
         } catch (QueryException $exception) {
             report($exception);
             $lawyers = null;
         }
 
-        return view('website-lawyers', compact('lawyers', 'filters'));
+        $categories = ExpertiseCategory::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        $states = State::query()->orderBy('name')->get(['id', 'name']);
+        $districts = District::query()->with('state')->orderBy('name')->get(['id', 'name', 'state_id']);
+
+        return view('website-lawyers', compact('lawyers', 'filters', 'categories', 'states', 'districts'));
+    }
+
+    public function search(Request $request, ProfileService $profiles): View
+    {
+        $query = mb_substr($request->string('q')->trim()->value(), 0, 120);
+        $results = collect();
+
+        if ($query !== '') {
+            $term = addcslashes($query, '\\%_');
+            $pattern = '%'.$term.'%';
+            $lawyers = $profiles->publicLawyers(['search' => $term, 'per_page' => 8])->getCollection();
+            $questions = $this->publicQuestions()->whereAny(['q.title', 'q.body'], 'ilike', $pattern)->latest('q.id')->limit(8)->get();
+            $news = $this->publicArticles()->where('section', 'news')->whereAny(['title', 'body'], 'ilike', $pattern)->latest('created_at')->limit(8)->get();
+            $custom = ServiceFee::query()->customCatalogue()->where('title', 'ilike', $pattern)->orderBy('sort_order')->limit(8)->get();
+            $services = collect(WebsiteCatalog::all())->except('orders')
+                ->filter(fn ($service) => Str::contains($service[0], $query, ignoreCase: true))
+                ->map(fn ($service, $key) => [$service[0], 'Service', route('website.service', $key)])->values();
+
+            $results = $lawyers->map(fn ($lawyer) => [$lawyer->display_name, 'Lawyer', route('website.lawyer', $lawyer->id)])->toBase()
+                ->concat($questions->map(fn ($question) => [$question->title, 'Question', route('website.question', $question->id)]))
+                ->concat($news->map(fn ($article) => [$article->title, 'Legal news', route('website.article', $article->id)]))
+                ->concat($services)
+                ->concat($custom->map(fn ($service) => [$service->title, 'Service', route('website.service', $service->public_id)]))
+                ->sortBy(fn ($result) => mb_strtolower($result[0]) === mb_strtolower($query) ? 0 : 1);
+        }
+
+        return view('website-search', compact('query', 'results'));
     }
 
     public function lawyer(Request $request, int $lawyer): View
@@ -195,7 +277,7 @@ class WebsiteController extends Controller
         $profile = LawyerProfile::query()
             ->where('verification_status', 'approved')
             ->where('is_active', true)
-            ->with(['expertise.subcategory', 'languages', 'practiceState', 'practiceCity'])
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
             ->withCount('publishedReviews as reviews_count')
             ->findOrFail($lawyer);
 
@@ -205,7 +287,9 @@ class WebsiteController extends Controller
             'lawyer_profile_id' => $profile->id,
         ])->exists();
 
-        return view('website-lawyer', compact('profile', 'saved'));
+        $reviews = $profile->publishedReviews()->latest()->paginate(10);
+
+        return view('website-lawyer', compact('profile', 'saved', 'reviews'));
     }
 
     public function resources(Request $request): View
@@ -252,6 +336,36 @@ class WebsiteController extends Controller
         ]);
     }
 
+    public function account(Request $request): View|RedirectResponse
+    {
+        $customer = $request->user('customer-web');
+        if ($customer === null) {
+            return redirect()->route('website.customer.login', ['next' => 'account']);
+        }
+        $profile = $customer->customerProfile()->firstOrFail();
+        $notifications = Notification::query()->where('user_id', $customer->id)->latest('id')->paginate(12);
+
+        return view('website-account', compact('customer', 'profile', 'notifications'));
+    }
+
+    public function updateAccount(UpdateCustomerProfileRequest $request, ProfileService $profiles): RedirectResponse
+    {
+        $customer = $request->user('customer-web');
+        abort_unless($customer !== null, 403);
+        $profiles->updateCustomer($customer, $request->validated());
+
+        return redirect()->route('website.account')->with('account_status', 'Profile saved.');
+    }
+
+    public function readNotifications(Request $request, NotificationService $notifications): RedirectResponse
+    {
+        $customer = $request->user('customer-web');
+        abort_unless($customer !== null, 403);
+        $notifications->markAllRead($customer);
+
+        return redirect()->to(route('website.account').'#account-notifications');
+    }
+
     public function signIn(Request $request, AuthService $auth): RedirectResponse
     {
         $credentials = $request->validate([
@@ -279,7 +393,11 @@ class WebsiteController extends Controller
         if ($next === 'services') {
             return redirect()->route('website.services');
         }
-        if (isset(WebsiteCatalog::all()[$next])) {
+        if ($next === 'account') {
+            return redirect()->route('website.account');
+        }
+        if (isset(WebsiteCatalog::all()[$next]) || (Str::isUlid($next)
+            && ServiceFee::query()->customCatalogue()->where('public_id', $next)->exists())) {
             return redirect()->route('website.service', ['service' => $next, 'lawyer' => $request->integer('lawyer') ?: null]);
         }
 

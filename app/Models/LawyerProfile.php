@@ -36,6 +36,8 @@ class LawyerProfile extends Model
         'is_active',
         'accepts_instant',
         'consultation_modes',
+        'public_phone',
+        'practice_courts',
         'offered_service_ids',
         'approved_at',
     ];
@@ -43,6 +45,7 @@ class LawyerProfile extends Model
     protected $casts = [
         'enrollment_year' => 'integer',
         'consultation_modes' => 'array',
+        'practice_courts' => 'array',
         'offered_service_ids' => 'array',
         'experience_years' => 'integer',
         'average_rating' => 'decimal:2',
@@ -95,6 +98,14 @@ class LawyerProfile extends Model
     public function presence(): HasOne
     {
         return $this->hasOne(LawyerPresence::class);
+    }
+
+    public function isOnline(): bool
+    {
+        $presence = $this->relationLoaded('presence') ? $this->presence : null;
+
+        return $presence?->status === 'online'
+            && $presence->last_seen_at?->gte(now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90)));
     }
 
     public function wallet(): HasOne

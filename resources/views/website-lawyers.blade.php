@@ -9,7 +9,7 @@
     <p>Search approved advocate profiles by name, city, or area of practice.</p>
 </div></section>
 <div class="shell page-content">
-    <form class="filter-form" action="{{ route('website.lawyers') }}" method="get">
+    <form class="filter-form directory-filters" action="{{ route('website.lawyers') }}" method="get">
         <label class="field">Name, city, or practice area<input name="q" type="search" maxlength="120" value="{{ old('q', $filters['q'] ?? '') }}" placeholder="e.g. Property, Delhi"></label>
         <label class="field">Consultation mode
             <select name="mode">
@@ -19,6 +19,23 @@
                 @endforeach
             </select>
         </label>
+        @foreach ([
+            'category_id' => ['Practice area', $categories->pluck('name', 'id')],
+            'state_id' => ['State', $states->pluck('name', 'id')],
+            'district_id' => ['District', $districts->mapWithKeys(fn ($district) => [$district->id => $district->name.' · '.$district->state?->name])],
+            'court' => ['Court', ['supreme' => 'Supreme Court', 'high' => 'High Court', 'district' => 'District Court']],
+            'sort' => ['Sort by', ['rating' => 'Top rated', 'experience' => 'Most experienced']],
+        ] as $key => [$label, $options])
+            <label class="field">{{ $label }}
+                <select name="{{ $key }}">
+                    <option value="">{{ $key === 'sort' ? 'Recommended' : 'Any' }}</option>
+                    @foreach ($options as $value => $text)
+                        <option value="{{ $value }}" @selected((string) ($filters[$key] ?? '') === (string) $value)>{{ $text }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endforeach
+        <label class="directory-online"><input type="checkbox" name="online_only" value="1" @checked($filters['online_only'] ?? false)> Online now only</label>
         <button class="button button-primary">Search lawyers <span aria-hidden="true">→</span></button>
     </form>
     @if ($errors->any())
@@ -33,7 +50,7 @@
         <div class="directory-grid">
             @foreach ($lawyers as $lawyer)
                 <a class="listing-card" href="{{ route('website.lawyer', ['lawyer' => $lawyer->id, 'mode' => $filters['mode'] ?? null]) }}">
-                    <span class="tag">Verified advocate</span>
+                    <span class="advocate-status {{ $lawyer->isOnline() ? 'is-live' : '' }}">{{ $lawyer->isOnline() ? 'Online now' : 'Verified advocate' }}</span>
                     <h3>{{ $lawyer->display_name }}</h3>
                     <p>{{ collect([$lawyer->practiceCity?->name, $lawyer->practiceState?->name, $lawyer->experience_years.' years of experience'])->filter()->unique()->implode(' · ') }}</p>
                     @php($practice = $lawyer->expertise->where('is_active', true)->pluck('subcategory.name')->filter()->unique()->take(3))

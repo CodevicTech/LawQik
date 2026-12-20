@@ -18,13 +18,15 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('customer/data')->name('website.data.')
     ->middleware(['auth:customer-web', 'api.json', WebsiteServiceAccess::class, 'throttle:api'])
     ->group(function (): void {
-        Route::get('/chat', [ConsultationController::class, 'index']);
+        Route::get('/chat', [ConsultationController::class, 'index'])->name('chat.index');
         Route::post('/chat/quote', [PricingController::class, 'quote'])->name('chat.quote')->middleware('throttle:20,1');
         Route::post('/chat', [ConsultationController::class, 'createInstant'])
             ->middleware(['idempotent', 'throttle:10,1'])->name('chat.create');
         Route::post('/chat/appointment', [ConsultationController::class, 'createAppointment'])
             ->middleware(['idempotent', 'throttle:10,1'])->name('chat.appointment');
         Route::get('/chat/{consultation}', [ConsultationController::class, 'show'])->whereUlid('consultation');
+        Route::get('/chat/{consultation}/invoice', [ConsultationController::class, 'invoice'])
+            ->whereUlid('consultation')->name('chat.invoice');
         Route::get('/chat/{consultation}/messages', [ConsultationController::class, 'messages'])->whereUlid('consultation');
         Route::get('/chat/{consultation}/order-files', [ConsultationController::class, 'orderFiles'])->whereUlid('consultation');
         Route::post('/chat/{consultation}/messages', [ConsultationController::class, 'sendMessage'])->whereUlid('consultation')->middleware('throttle:60,1');
@@ -32,6 +34,9 @@ Route::prefix('customer/data')->name('website.data.')
         Route::get('/chat/{consultation}/attachments/{attachment}', [ConsultationController::class, 'showAttachment'])
             ->whereUlid('consultation')->whereNumber('attachment');
         Route::post('/chat/{consultation}/end', [ConsultationController::class, 'end'])->whereUlid('consultation');
+        Route::post('/chat/{consultation}/cancel', [ConsultationController::class, 'cancel'])->whereUlid('consultation');
+        Route::post('/chat/{consultation}/wait-decision', [ConsultationController::class, 'waitDecision'])
+            ->whereUlid('consultation')->middleware('throttle:10,1');
         Route::get('/lawyers/{lawyer}/availability', [DiscoveryController::class, 'availability'])->whereNumber('lawyer');
         Route::get('/saved-lawyers', [DiscoveryController::class, 'saved']);
         Route::put('/saved-lawyers/{lawyer}', [DiscoveryController::class, 'save'])->whereNumber('lawyer');

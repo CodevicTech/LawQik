@@ -24,5 +24,17 @@
             </div>
         </section>
     @endforeach
+    @if ($customServices->isNotEmpty())
+        <section class="service-group"><h2>Specialist services</h2>
+            <div class="directory-grid">
+                @foreach ($customServices as $service)
+                    <a class="listing-card" href="{{ route('website.service', $service->public_id) }}">
+                        <h3>{{ $service->title }}</h3><p>{{ $service->description }}</p>
+                        <span class="text-link">View service ↗</span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
 </div>
 @endsection

@@ -81,6 +81,34 @@ class CatalogDiscoveryTest extends TestCase
             ->assertJsonPath('data.lawyer_profile_id', $profile->id);
     }
 
+    public function test_court_search_uses_lawyer_preferences_and_only_exposes_the_public_number(): void
+    {
+        $lawyer = $this->userWithRoles(['lawyer'], ['phone_e164' => '+919876543210']);
+        $profile = $this->lawyerProfile($lawyer, ['display_name' => 'Public Contact Advocate']);
+        $this->onlinePresence($profile);
+        $this->getJson('/api/v1/lawyers/'.$profile->id)->assertJsonPath('data.public_phone', null);
+
+        $this->actingAs($lawyer, 'sanctum')
+            ->putJson('/api/v1/lawyer/profile', [
+                'public_phone' => '+919876543211',
+                'practice_courts' => ['high'],
+            ])->assertOk();
+
+        $other = $this->lawyerProfile($this->userWithRoles(['lawyer']), [
+            'practice_courts' => ['supreme'],
+        ]);
+        $this->onlinePresence($other);
+
+        $this->actingAs($this->userWithRoles(['customer']), 'sanctum')
+            ->getJson('/api/v1/lawyers/search?court=high&online_only=1')
+            ->assertOk()
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.data.0.display_name', 'Public Contact Advocate')
+            ->assertJsonPath('data.data.0.public_phone', '+919876543211')
+            ->assertJsonPath('data.data.0.is_online', true)
+            ->assertJsonMissing(['phone_e164' => '+919876543210']);
+    }
+
     public function test_lawyer_search_supports_district_filter(): void
     {
         $state = State::query()->firstOrFail();
