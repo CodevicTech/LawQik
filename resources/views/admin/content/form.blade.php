@@ -28,7 +28,9 @@
                         <div class="col-12">
                             <label class="form-label" for="image_file">Banner image upload</label>
                             <input class="form-control" type="file" id="image_file" name="image_file" accept="image/jpeg,image/png,image/webp">
-                            <div class="form-text">Stored on the configured object cloud disk. Leave blank to keep the existing image.</div>
+                            <div class="form-text">JPG, PNG or WebP up to 2 MB. Leave blank to keep the existing image.</div>
+                            <div class="form-text">For Client home, use 1600 × 900 px (16:9). Keep important text inside the edges. Active uploads replace the default slides in sort order.</div>
+                            <div class="form-text">In Link URL, use <code>lawqik://consult</code>, <code>lawqik://review</code> or <code>lawqik://ask</code> to open a client form, or enter an HTTPS link.</div>
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="image_url">Or image URL</label>
