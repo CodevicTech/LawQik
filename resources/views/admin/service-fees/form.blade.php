@@ -3,8 +3,9 @@
 @section('title', ($fee ? 'Edit' : 'Add').' service fee')
 
 @section('content')
+    @php($newDraft = $fee === null && request()->boolean('drafting'))
     <div class="mb-4">
-        <h1 class="page-title h3 mb-1">{{ $fee ? 'Edit' : 'Add' }} service fee</h1>
+        <h1 class="page-title h3 mb-1">{{ $newDraft ? 'Add drafting option' : ($fee ? 'Edit service fee' : 'Add service fee') }}</h1>
         <p class="page-subtitle mb-0">Prices are server-side only; customers never submit amounts.</p>
     </div>
 
@@ -20,7 +21,7 @@
                     <label class="form-label" for="service_type">Service type</label>
                     <select class="form-select" id="service_type" name="service_type" required>
                         @foreach (['written_advice', 'custom_service'] as $option)
-                            <option value="{{ $option }}" @selected(old('service_type', $fee?->service_type) === $option)>{{ str_replace('_', ' ', ucfirst($option)) }}</option>
+                            <option value="{{ $option }}" @selected(old('service_type', $fee?->service_type ?? ($newDraft ? 'custom_service' : null)) === $option)>{{ str_replace('_', ' ', ucfirst($option)) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -120,8 +121,17 @@
                     <option value="0">Legal services · Explore Our Services</option>
                     <option value="1" @selected(old('featured_business', data_get($fee?->metadata, 'featured_business', false)))>Business services · Carousel</option>
                 </select>
+                <p class="form-text">Business services automatically ask for the contact person’s name, state or union territory, business type and business description. Use the fields below for additional questions.</p>
+                <input type="hidden" name="document_drafting" value="0">
+                <label class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="document_drafting" value="1" @checked(old('document_drafting', data_get($fee?->metadata, 'document_drafting', $newDraft)))>
+                    Show under Document Drafting
+                </label>
+                <label class="form-label" for="lawyer_percentage">Drafting lawyer share (%)</label>
+                <input class="form-control mb-3" type="number" min="0" max="100" step=".01" id="lawyer_percentage" name="lawyer_percentage" value="{{ old('lawyer_percentage', data_get($fee?->metadata, 'lawyer_percentage', 80)) }}">
+                <p class="form-text">Drafting uses the fixed base price above. The lawyer share applies before tax. The client picks a chat session and enters the expected page count.</p>
                 <label class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" name="allow_upload" value="1" @checked(old('allow_upload', $errors->any() ? false : data_get($fee?->metadata, 'allow_upload')))>
+                    <input class="form-check-input" type="checkbox" name="allow_upload" value="1" @checked(old('allow_upload', $errors->any() ? false : data_get($fee?->metadata, 'allow_upload', $newDraft)))>
                     Allow document uploads
                 </label>
                 <div id="service-fields">

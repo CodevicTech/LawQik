@@ -28,6 +28,7 @@ use App\Services\NotificationService;
 use App\Services\PasswordRecoveryService;
 use App\Services\ProfileService;
 use App\Support\ApiResponse;
+use App\Support\LegalSectionSearch;
 use App\Support\WebsiteCatalog;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\Builder;
@@ -295,16 +296,18 @@ class WebsiteController extends Controller
     public function resources(Request $request): View
     {
         $section = $request->string('section')->value();
+        $search = mb_substr(trim($request->string('q')->value()), 0, 200);
         try {
             $articles = $this->publicArticles()
                 ->when(in_array($section, CommunityController::SECTIONS, true), fn ($query) => $query->where('section', $section))
-                ->latest('created_at')->simplePaginate(12)->appends(['section' => $section]);
+                ->when($section === 'codes' && $search !== '', fn ($query) => LegalSectionSearch::apply($query, $search, 'title', 'body'))
+                ->latest('created_at')->orderByDesc('id')->simplePaginate(12)->appends(['section' => $section, 'q' => $search]);
         } catch (QueryException $exception) {
             report($exception);
             $articles = null;
         }
 
-        return view('website-resources', compact('articles', 'section'));
+        return view('website-resources', compact('articles', 'section', 'search'));
     }
 
     public function article(int $article): View

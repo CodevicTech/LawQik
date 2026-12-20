@@ -8,9 +8,12 @@
             <h1 class="page-title h3 mb-1">Service fees</h1>
             <p class="page-subtitle mb-0">Manage written advice fees and create services clients can book in the app.</p>
         </div>
-        <a href="{{ route('admin.service-fees.create') }}" class="btn btn-gold">
-            <i class="bi bi-plus-lg me-2"></i> Add service
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('admin.service-fees.create') }}" class="btn btn-outline-navy">Add service</a>
+            <a href="{{ route('admin.service-fees.create', ['drafting' => 1]) }}" class="btn btn-gold">
+                <i class="bi bi-plus-lg me-2"></i> Add drafting option
+            </a>
+        </div>
     </div>
 
     <div class="alert alert-info small">

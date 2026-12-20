@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
+use App\Support\LegalSectionSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,13 @@ class CommunityController extends Controller
             ->when($request->boolean('saved'), fn ($query) => $query->whereExists(clone $saved))
             ->where('p.section', $data['section'])
             ->when($mine, fn ($query) => $query->where('p.user_id', $userId), fn ($query) => $query->whereNull('p.hidden_at'))
-            ->when(! empty($data['q']), fn ($query) => $query->whereAny(['p.title', 'p.body'], 'ilike', '%'.$data['q'].'%'))
+            ->when(! empty($data['q']), function ($query) use ($data): void {
+                if ($data['section'] === 'codes') {
+                    LegalSectionSearch::apply($query, $data['q'], 'p.title', 'p.body');
+                } else {
+                    $query->whereAny(['p.title', 'p.body'], 'ilike', '%'.$data['q'].'%');
+                }
+            })
             ->when($data['section'] === 'news' && isset($data['category']), fn ($query) => $query->where('p.category', $data['category']))
             ->when(! empty($data['status']), function ($query) use ($data, $answers): void {
                 $query->whereExists((clone $answers)->select('answer.id'), 'and', $data['status'] === 'Unanswered');

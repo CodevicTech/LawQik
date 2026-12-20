@@ -110,6 +110,8 @@ class ServiceFeeController extends Controller
             'effective_to' => ['sometimes', 'nullable', 'date', 'after:effective_from'],
             'allow_upload' => ['sometimes', 'boolean'],
             'featured_business' => ['sometimes', 'boolean'],
+            'document_drafting' => ['sometimes', 'boolean'],
+            'lawyer_percentage' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
             'fields' => ['sometimes', 'array', 'max:25'],
             'fields.*.label' => ['required', 'string', 'max:120', 'distinct:ignore_case'],
             'fields.*.kind' => ['required', Rule::in(['text', 'description'])],
@@ -138,6 +140,12 @@ class ServiceFeeController extends Controller
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
 
         if ($data['service_type'] === ServiceFee::CUSTOM) {
+            $drafting = (bool) ($data['document_drafting'] ?? data_get($serviceFee?->metadata, 'document_drafting', false));
+            $lawyerPercentage = $data['lawyer_percentage'] ?? data_get($serviceFee?->metadata, 'lawyer_percentage', 80);
+            if ($drafting) {
+                $payout = (int) round($data['amount_minor'] * (float) $lawyerPercentage / 100);
+                $data['platform_commission_minor'] = $data['amount_minor'] - $payout;
+            }
             if ($data['total_minor'] < 1 || $data['platform_commission_minor'] > $data['amount_minor'] || strtoupper($data['currency']) !== 'INR') {
                 throw ValidationException::withMessages(['amount_minor' => 'Set a positive INR total and keep commission within the pre-tax price.']);
             }
@@ -146,13 +154,15 @@ class ServiceFeeController extends Controller
             $data['lawyer_payout_minor'] = $data['amount_minor'] - $data['platform_commission_minor'];
             $data['metadata'] = [
                 'allow_upload' => (bool) ($data['allow_upload'] ?? false),
-                'featured_business' => (bool) ($data['featured_business'] ?? data_get($serviceFee?->metadata, 'featured_business', false)),
+                'featured_business' => ! $drafting && (bool) ($data['featured_business'] ?? data_get($serviceFee?->metadata, 'featured_business', false)),
+                'document_drafting' => $drafting,
+                'lawyer_percentage' => $drafting ? (float) $lawyerPercentage : null,
                 'fields' => array_values(array_map(fn (array $field) => [
                     ...$field, 'required' => (bool) ($field['required'] ?? false),
                 ], $data['fields'] ?? [])),
             ];
         }
-        unset($data['fields'], $data['allow_upload'], $data['featured_business']);
+        unset($data['fields'], $data['allow_upload'], $data['featured_business'], $data['document_drafting'], $data['lawyer_percentage']);
 
         return $data;
     }

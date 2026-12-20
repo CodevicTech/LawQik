@@ -15,6 +15,15 @@ class ServiceFee extends Model
 {
     public const CUSTOM = 'custom_service';
 
+    public const BUSINESS_CALLBACK_NOTE = 'After payment, LawQik will call you within 12 hours to explain which documents are required and learn more about your business.';
+
+    private const BUSINESS_FIELDS = [
+        'Contact person’s full name' => 'text',
+        'State or union territory' => 'text',
+        'Type of business' => 'text',
+        'Describe your business' => 'description',
+    ];
+
     public function scopeCustomCatalogue(Builder $query): Builder
     {
         return $query->where('service_type', self::CUSTOM)->where('is_active', true)
@@ -27,12 +36,32 @@ class ServiceFee extends Model
     public function catalogueEntry(): array
     {
         $fields = data_get($this->metadata, 'fields', []);
+        $business = (bool) data_get($this->metadata, 'featured_business', false);
+        $drafting = (bool) data_get($this->metadata, 'document_drafting', false);
+        if ($drafting) {
+            $fields = [
+                ['label' => 'Consultation session', 'kind' => 'text', 'options' => ['15', '30', '45'], 'unit' => 'minutes', 'required' => true],
+                ['label' => 'Expected number of pages', 'kind' => 'text', 'input' => 'pages', 'required' => true],
+                ['label' => 'What should the draft cover?', 'kind' => 'description', 'required' => true],
+                ...$fields,
+            ];
+        }
+        if ($business) {
+            $standard = [];
+            foreach (self::BUSINESS_FIELDS as $label => $kind) {
+                $standard[] = ['label' => $label, 'kind' => $kind, 'required' => true];
+            }
+            $extra = array_filter($fields, fn (array $field) => ! array_key_exists($field['label'], self::BUSINESS_FIELDS));
+            $fields = [...$standard, ...array_values($extra)];
+        }
 
         return [
             ...$this->only(['public_id', 'title', 'description', 'subcategory_id', 'total_minor']),
             'expertise' => $this->subcategory?->name,
             'allow_upload' => (bool) data_get($this->metadata, 'allow_upload', false),
-            'featured_business' => (bool) data_get($this->metadata, 'featured_business', false),
+            'featured_business' => $business,
+            'document_drafting' => $drafting,
+            'payment_note' => $business ? self::BUSINESS_CALLBACK_NOTE : null,
             'fields' => $fields,
             'form_revision' => hash('sha256', json_encode($fields, JSON_THROW_ON_ERROR)),
         ];

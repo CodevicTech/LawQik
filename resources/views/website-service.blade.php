@@ -75,7 +75,15 @@
                             <input type="hidden" name="service_form_revision" value="{{ $custom['form_revision'] }}">
                             @foreach ($custom['fields'] as $field)
                                 <label class="field">{{ $field['label'] }}
-                                    @if ($field['kind'] === 'description')
+                                    @if (isset($field['options']))
+                                        <select name="service_answers" required>
+                                            @foreach ($field['options'] as $option)
+                                                <option value="{{ $option }}">{{ $option }} {{ $field['unit'] ?? '' }}</option>
+                                            @endforeach
+                                        </select>
+                                    @elseif (($field['input'] ?? null) === 'pages')
+                                        <input type="number" name="service_answers" min="1" max="100000" required>
+                                    @elseif ($field['kind'] === 'description')
                                         <textarea name="service_answers" maxlength="2000" rows="4" @required($field['required'] ?? false)>{{ $field['default'] ?? '' }}</textarea>
                                     @else
                                         <input name="service_answers" maxlength="500" value="{{ $field['default'] ?? '' }}" @required($field['required'] ?? false)>
@@ -84,6 +92,9 @@
                             @endforeach
                             @if ($custom['allow_upload'])
                                 <label class="field">Attach a document (optional)<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></label>
+                            @endif
+                            @if ($custom['payment_note'] ?? null)
+                                <p role="note">{{ $custom['payment_note'] }}</p>
                             @endif
                         @elseif ($flow === 'analysis')
                             <label class="field">Upload a PDF or image<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></label>

@@ -29,6 +29,15 @@
                 <a href="{{ route('website.resources', $key === '' ? [] : ['section' => $key]) }}" @if ($section === $key) aria-current="page" @endif>{{ $tab }}</a>
             @endforeach
         </div>
+        @if ($section === 'codes')
+            <form method="GET" action="{{ route('website.resources') }}" class="result-summary">
+                <input type="hidden" name="section" value="codes">
+                <label class="field">Search by section number or keyword
+                    <input type="search" name="q" value="{{ $search }}" placeholder="e.g. BNS 303" maxlength="200">
+                </label>
+                <button type="submit" class="button">Search sections</button>
+            </form>
+        @endif
         @if ($articles === null)
             <p class="notice">Legal resources are temporarily unavailable. Please try again shortly.</p>
         @elseif ($articles->isEmpty())
