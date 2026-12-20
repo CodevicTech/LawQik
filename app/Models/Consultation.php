@@ -73,6 +73,12 @@ class Consultation extends Model
         'metadata' => 'array',
     ];
 
+    public function clientCanUpload(): bool
+    {
+        return data_get($this->metadata, 'custom_service_id') === null
+            || (bool) data_get($this->price_snapshot, 'rules.custom_service.allow_upload');
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'customer_id');

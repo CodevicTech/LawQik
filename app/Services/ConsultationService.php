@@ -374,16 +374,37 @@ class ConsultationService
             );
         }
 
+        $privateChat = isset($data['private_chat_total_minor']);
+        $selectedId = $privateChat && isset($data['preferred_lawyer_profile_id']) ? (int) $data['preferred_lawyer_profile_id'] : null;
+        if ($selectedId !== null) {
+            $available = LawyerProfile::query()->whereKey($selectedId)
+                ->where('verification_status', 'approved')->where('is_active', true)->where('accepts_instant', true)
+                ->where(fn (Builder $q) => $q->whereNull('consultation_modes')->orWhereJsonContains('consultation_modes', 'chat'))
+                ->whereHas('expertise', fn (Builder $q) => $q->where('subcategory_id', $subcategory->id)->where('is_active', true))
+                ->whereHas('presence', fn (Builder $q) => $q->where('status', 'online')->where('auto_assign_enabled', true)
+                    ->whereColumn('current_load', '<', 'max_concurrent')
+                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))))
+                ->whereNotIn('user_id', DB::table('user_blocks')->select('blocked_id')->where('blocker_id', $customer->id))
+                ->exists();
+            if (! $available) {
+                throw ApiException::conflict('This lawyer is unavailable. Refresh the list and choose again.', 'LAWYER_UNAVAILABLE');
+            }
+        }
         $quote = $this->pricingService->quote(
             $customer,
             $type->code,
             $subcategory->id,
             $durationMinutes,
-            instant: ! isset($data['preferred_lawyer_profile_id']),
+            lawyerProfileId: $selectedId,
+            instant: ! $privateChat && ! isset($data['preferred_lawyer_profile_id']),
             documentReview: $this->documentReview($data),
             customService: $customService,
             freeChat: $freeChat,
         );
+
+        if ($privateChat && (int) $data['private_chat_total_minor'] !== (int) $quote->total_minor) {
+            throw ApiException::conflict('The chat fee changed. Review the new price before booking.', 'CHAT_PRICE_CHANGED');
+        }
 
         $consultation = DB::transaction(function () use ($customer, $type, $subcategory, $quote, $data, $customService, $freeChat): Consultation {
             if ($freeChat) {
@@ -403,6 +424,7 @@ class ConsultationService
                     'notes' => $data['notes'] ?? null,
                     'document_pages' => $data['document_pages'] ?? null,
                     'preferred_lawyer_profile_id' => $data['preferred_lawyer_profile_id'] ?? null,
+                    'private_chat' => isset($data['private_chat_total_minor']),
                     'custom_service_id' => $customService?->id,
                     'free_chat' => $freeChat,
                 ],
@@ -556,6 +578,7 @@ class ConsultationService
             $previous = LawyerProfile::query()->with('languages')->find(data_get($locked->metadata, 'callback_previous_lawyer'));
             $documentType = data_get($locked->price_snapshot, 'rules.document_review.type');
             $candidates = LawyerProfile::query()
+                ->when($preferred && data_get($locked->metadata, 'private_chat'), fn (Builder $query) => $query->whereKey($preferred))
                 ->with(['presence', 'user', 'languages', 'practiceState'])
                 ->where('verification_status', 'approved')
                 ->where('is_active', true)
@@ -1260,6 +1283,9 @@ class ConsultationService
             }
 
             $deliver = $data['action'] === 'deliver';
+            if (! $deliver && ! $order->clientCanUpload()) {
+                throw ApiException::validation('Client document uploads are disabled for this service.');
+            }
             $message = trim($data['message']);
             if ($message === '') {
                 throw ApiException::validation('Enter a message for the client.');
@@ -1679,6 +1705,9 @@ class ConsultationService
 
         $attachmentId = isset($data['attachment_id']) ? (int) $data['attachment_id'] : null;
         if ($attachmentId !== null) {
+            if ($actor->id === $consultation->customer_id && ! $consultation->clientCanUpload()) {
+                throw ApiException::validation('Client document uploads are disabled for this service.');
+            }
             $attachment = Attachment::query()->findOrFail($attachmentId);
             if ($attachment->uploaded_by !== $actor->id && ! $actor->hasRole('admin')) {
                 throw ApiException::forbidden('You may only attach your own files.');

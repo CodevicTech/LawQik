@@ -22,6 +22,36 @@ use Laravel\Sanctum\Sanctum;
 
 class AdminMarketplaceTest extends AdminTestCase
 {
+    public function test_private_chat_uses_base_or_selected_lawyer_price_and_rechecks_availability(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $lawyer = $this->lawyerProfile($this->userWithRoles(['lawyer']));
+        $area = $this->expertiseFor($lawyer);
+        $presence = $this->onlinePresence($lawyer);
+        $this->actingAs($this->adminUser())->put(route('admin.pricing.base.update'), [
+            'prices' => array_fill_keys(['chat', 'voice', 'video'], [15 => 699, 30 => 1399, 45 => 2099]),
+            'instant' => ['chat' => [15 => 525]],
+        ])->assertSessionHasNoErrors();
+        PriceRule::query()->create([
+            'scope_type' => 'lawyer', 'scope_id' => $lawyer->id,
+            'consultation_type_id' => ConsultationType::query()->where('code', 'chat')->firstOrFail()->id,
+            'duration_minutes' => 15, 'amount_minor' => 95000, 'currency' => 'INR',
+            'effective_from' => now()->subMinute(), 'is_active' => true,
+        ]);
+        Sanctum::actingAs($customer);
+        $session = ['consultation_type_code' => 'chat', 'subcategory_id' => $area->id, 'duration_minutes' => 15];
+        $url = '/api/v1/consultations/private-chat';
+        foreach ([null, $lawyer->id] as $id) {
+            $quote = $this->postJson('/api/v1/pricing/quote', array_filter($session + ['lawyer_profile_id' => $id]))
+                ->assertOk()->assertJsonPath('data.base_minor', $id ? 95000 : 69900)->json('data.total_minor');
+            $payload = array_filter($session + ['preferred_lawyer_profile_id' => $id, 'private_chat_total_minor' => $quote, 'notes' => 'Private issue']);
+            $this->postJson($url, $payload, $this->idempotencyHeader())->assertCreated()->assertJsonPath('data.total_minor', $quote);
+        }
+        $this->postJson($url, [...$payload, 'private_chat_total_minor' => 1], $this->idempotencyHeader())->assertConflict();
+        $presence->update(['status' => 'offline']);
+        $this->postJson($url, $payload, $this->idempotencyHeader())->assertConflict();
+    }
+
     public function test_featured_business_services_use_admin_prices_without_resetting_on_seed(): void
     {
         $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
@@ -80,7 +110,8 @@ class AdminMarketplaceTest extends AdminTestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
         $fee = ServiceFee::query()->where('title', 'Family document review')->firstOrFail();
         $this->get(route('admin.service-fees.edit', $fee))->assertOk()
-            ->assertSee('Allow document uploads')->assertSee('Case details');
+            ->assertSee('Allow document uploads')->assertSee('Case details')
+            ->assertSee('Legal services · Explore Our Services')->assertSee('Business services · Carousel');
         $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
         $entry = collect($catalogue)->firstWhere('public_id', $fee->public_id);
         $this->assertSame('Case details', $entry['fields'][0]['label']);
@@ -94,6 +125,12 @@ class AdminMarketplaceTest extends AdminTestCase
             'service_answers' => ['Review the attached draft.'],
         ]);
         $booking = $book();
+        $this->assertTrue($booking->clientCanUpload());
+        $fee->update(['metadata' => [...$fee->metadata, 'allow_upload' => false]]);
+        $disabled = $book();
+        $this->assertFalse($disabled->clientCanUpload());
+        $this->assertTrue($booking->fresh()->clientCanUpload());
+        $fee->update(['metadata' => [...$fee->metadata, 'allow_upload' => true]]);
         $this->assertSame(69900, $booking->total_minor);
         $this->assertSame(10000, $booking->platform_commission_minor);
         $this->assertStringContainsString('Review the attached draft.', $booking->metadata['notes']);

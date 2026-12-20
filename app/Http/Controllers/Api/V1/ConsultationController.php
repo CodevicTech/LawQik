@@ -287,9 +287,9 @@ class ConsultationController extends Controller
             throw ApiException::conflict('This discussion is closed.', 'CHAT_CLOSED');
         }
         if (data_get($consultation->metadata, 'custom_service_id') !== null
-            && $consultation->status === 'pending_payment'
-            && (! data_get($consultation->price_snapshot, 'rules.custom_service.allow_upload')
-                || ($data['purpose'] ?? null) !== 'document_support')) {
+            && (int) $request->user()->id === (int) $consultation->customer_id
+            && (! $consultation->clientCanUpload()
+                || ($consultation->status === 'pending_payment' && ($data['purpose'] ?? null) !== 'document_support'))) {
             throw ApiException::validation('This service does not accept that document upload.');
         }
         $attachment = $this->documentService->upload(

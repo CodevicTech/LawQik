@@ -115,11 +115,11 @@
             <fieldset class="mt-4" id="custom-service-fields" hidden disabled>
                 <legend class="h5">Client request form</legend>
                 <p>Choose a subcategory to route requests to lawyers with that expertise. Clients book this service as a chat consultation.</p>
-                <input type="hidden" name="featured_business" value="0">
-                <label class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" name="featured_business" value="1" @checked(old('featured_business', data_get($fee?->metadata, 'featured_business', false)))>
-                    Show in the client Home business services carousel
-                </label>
+                <label class="form-label" for="featured_business">Client Home section</label>
+                <select class="form-select mb-3" name="featured_business" id="featured_business">
+                    <option value="0">Legal services · Explore Our Services</option>
+                    <option value="1" @selected(old('featured_business', data_get($fee?->metadata, 'featured_business', false)))>Business services · Carousel</option>
+                </select>
                 <label class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" name="allow_upload" value="1" @checked(old('allow_upload', $errors->any() ? false : data_get($fee?->metadata, 'allow_upload')))>
                     Allow document uploads

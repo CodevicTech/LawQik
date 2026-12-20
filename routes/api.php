@@ -196,6 +196,8 @@ Route::prefix(config('api.version', 'v1'))
                     ->middleware(['role:customer', 'idempotent', 'throttle:10,1']);
                 Route::post('/instant', [ConsultationController::class, 'createInstant'])
                     ->middleware(['role:customer', 'idempotent', 'throttle:10,1']);
+                Route::post('/private-chat', [ConsultationController::class, 'createInstant'])
+                    ->middleware(['role:customer', 'idempotent', 'throttle:10,1']);
                 Route::get('/', [ConsultationController::class, 'index']);
                 Route::get('/{consultation}', [ConsultationController::class, 'show']);
                 Route::get('/{consultation}/events', [ConsultationController::class, 'events']);

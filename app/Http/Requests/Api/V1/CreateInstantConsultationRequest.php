@@ -13,6 +13,17 @@ class CreateInstantConsultationRequest extends FormRequest
      */
     public function rules(): array
     {
+        if ($this->is('*/consultations/private-chat')) {
+            return [
+                'consultation_type_code' => ['required', 'in:chat'],
+                'duration_minutes' => ['required', 'integer', 'in:15'],
+                'subcategory_id' => ['required', 'integer', 'exists:expertise_subcategories,id'],
+                'preferred_lawyer_profile_id' => ['sometimes', 'integer', 'exists:lawyer_profiles,id'],
+                'private_chat_total_minor' => ['required', 'integer', 'min:1'],
+                'notes' => ['required', 'string', 'max:8000'],
+            ];
+        }
+
         return [
             'consultation_type_code' => ['required', 'exists:consultation_types,code'],
             'subcategory_id' => ['required', 'exists:expertise_subcategories,id'],

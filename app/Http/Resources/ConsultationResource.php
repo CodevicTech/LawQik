@@ -24,6 +24,7 @@ class ConsultationResource extends JsonResource
             'consultation_type_id' => $this->consultation_type_id,
             'category_id' => $this->category_id,
             'subcategory_id' => $this->subcategory_id,
+            'client_can_upload' => $this->resource->clientCanUpload(),
             'document_support' => str_starts_with((string) data_get($this->metadata, 'notes'), 'Legal Document Support · '),
             'service_title' => data_get($this->price_snapshot, 'rules.custom_service.title')
                 ?? data_get($this->price_snapshot, 'rules.document_review.type'),
