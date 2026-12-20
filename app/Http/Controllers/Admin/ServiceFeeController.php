@@ -71,7 +71,7 @@ class ServiceFeeController extends Controller
     public function update(Request $request, ServiceFee $serviceFee): RedirectResponse
     {
         $data = $this->validated($request);
-        $serviceFee->update($this->normalize($data));
+        $serviceFee->update($this->normalize($data, $serviceFee));
 
         return redirect()->route('admin.service-fees.index')
             ->with('success', 'Service fee updated successfully.');
@@ -109,6 +109,7 @@ class ServiceFeeController extends Controller
             'effective_from' => ['sometimes', 'nullable', 'date'],
             'effective_to' => ['sometimes', 'nullable', 'date', 'after:effective_from'],
             'allow_upload' => ['sometimes', 'boolean'],
+            'featured_business' => ['sometimes', 'boolean'],
             'fields' => ['sometimes', 'array', 'max:25'],
             'fields.*.label' => ['required', 'string', 'max:120', 'distinct:ignore_case'],
             'fields.*.kind' => ['required', Rule::in(['text', 'description'])],
@@ -121,7 +122,7 @@ class ServiceFeeController extends Controller
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function normalize(array $data): array
+    private function normalize(array $data, ?ServiceFee $serviceFee = null): array
     {
         foreach (['category_id', 'subcategory_id', 'effective_from', 'effective_to'] as $field) {
             if (array_key_exists($field, $data) && $data[$field] === '') {
@@ -145,12 +146,13 @@ class ServiceFeeController extends Controller
             $data['lawyer_payout_minor'] = $data['amount_minor'] - $data['platform_commission_minor'];
             $data['metadata'] = [
                 'allow_upload' => (bool) ($data['allow_upload'] ?? false),
+                'featured_business' => (bool) ($data['featured_business'] ?? data_get($serviceFee?->metadata, 'featured_business', false)),
                 'fields' => array_values(array_map(fn (array $field) => [
                     ...$field, 'required' => (bool) ($field['required'] ?? false),
                 ], $data['fields'] ?? [])),
             ];
         }
-        unset($data['fields'], $data['allow_upload']);
+        unset($data['fields'], $data['allow_upload'], $data['featured_business']);
 
         return $data;
     }

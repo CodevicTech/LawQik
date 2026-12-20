@@ -32,6 +32,7 @@ class ServiceFee extends Model
             ...$this->only(['public_id', 'title', 'description', 'subcategory_id', 'total_minor']),
             'expertise' => $this->subcategory?->name,
             'allow_upload' => (bool) data_get($this->metadata, 'allow_upload', false),
+            'featured_business' => (bool) data_get($this->metadata, 'featured_business', false),
             'fields' => $fields,
             'form_revision' => hash('sha256', json_encode($fields, JSON_THROW_ON_ERROR)),
         ];

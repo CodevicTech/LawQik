@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             AiCreditPackageSeeder::class,
             LegalSourceSeeder::class,
             ServiceFeeSeeder::class,
+            BusinessServiceSeeder::class,
             LedgerAccountSeeder::class,
             SystemSettingSeeder::class,
             ApiServiceSettingSeeder::class,

@@ -19,4 +19,4 @@ ENV BROADCAST_CONNECTION=null LOG_CHANNEL=stderr
 
 HEALTHCHECK NONE
 
-CMD ["sh", "-c", "export CADDY_SITE_ADDRESS=\"${CADDY_SITE_ADDRESS:-:${PORT:-80}}\"; exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]
+CMD ["sh", "-c", "if [ -n \"$RAILWAY_ENVIRONMENT_ID\" ]; then php artisan migrate --force --path=database/migrations/2026_12_20_000001_add_home_business_services.php || echo 'Business service migration failed' >&2; fi; export CADDY_SITE_ADDRESS=\"${CADDY_SITE_ADDRESS:-:${PORT:-80}}\"; exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]
