@@ -82,6 +82,9 @@ class CommunityController extends Controller
 
         $result = $posts->toArray();
         foreach ($result['data'] as $post) {
+            if ($data['section'] === 'codes') {
+                $post->body = LegalSectionSearch::displayBody($post->body);
+            }
             if (str_starts_with($post->demo_key ?? '', 'community-preview-')) {
                 $post->title = preg_replace('/^Demo(?: question| judgment summary)?:\s*/i', '', $post->title);
                 if ($data['section'] !== 'advice') {

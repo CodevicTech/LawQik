@@ -20,7 +20,10 @@
 <div class="shell page-content">
     @isset($article)
         <article class="readable">
-            <p class="prose">{{ $article->body }}</p>
+            <p class="prose" @if ($article->section === 'codes') style="white-space: pre-line" @endif>{{ $article->body }}</p>
+            @if ($article->section === 'codes')
+                <a class="button button-light" href="{{ route('website.service', ['service' => 'ai', 'explain' => $article->title]) }}">Explain this section with AI</a>
+            @endif
             <a class="text-link" href="{{ route('website.resources') }}">← Back to legal resources</a>
         </article>
     @else
@@ -38,8 +41,12 @@
                 <button type="submit" class="button">Search sections</button>
             </form>
         @endif
-        @if ($articles === null)
+        @if ($searchRequired)
+            <p>Enter a section number or keyword to find a provision.</p>
+        @elseif ($articles === null)
             <p class="notice">Legal resources are temporarily unavailable. Please try again shortly.</p>
+        @elseif ($articles->isEmpty() && $section === 'codes')
+            <p>No sections matched your search.</p>
         @elseif ($articles->isEmpty())
             <section class="readable">
                 <h2>Explore related help</h2>
@@ -54,7 +61,7 @@
                 @foreach ($articles as $story)
                     <a class="listing-card" href="{{ route('website.article', ['article' => $story->id]) }}">
                         <h3>{{ $story->title }}</h3><p>{{ \Illuminate\Support\Str::limit(strip_tags($story->body ?? ''), 145) }}</p>
-                        <span class="text-link">Read article <span aria-hidden="true">↗</span></span>
+                        <span class="text-link">{{ $section === 'codes' ? 'Read section' : 'Read article' }} <span aria-hidden="true">↗</span></span>
                     </a>
                 @endforeach
             </div>

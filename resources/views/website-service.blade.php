@@ -102,7 +102,8 @@
                             <label class="field">Document type<select name="draft_type" required></select></label>
                             <label class="field">What should the document cover?<textarea name="details" maxlength="2000" rows="5" required></textarea></label>
                         @elseif ($flow === 'ai')
-                            <label class="field">Question<textarea name="question" maxlength="4000" rows="4" required></textarea></label>
+                            @php($explain = request()->string('explain')->toString())
+                            <label class="field">Question<textarea name="question" maxlength="4000" rows="4" required>{{ preg_match('/^(BNS|BNSS|BSA) Section \d+[A-Z]?$/', $explain) ? "Explain {$explain} in plain language. Describe what the legal provision covers." : '' }}</textarea></label>
                         @elseif ($flow === 'credits')
                             <label class="field">Credit package<select name="package_code" required></select></label>
                         @endif

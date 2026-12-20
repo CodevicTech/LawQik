@@ -297,8 +297,9 @@ class WebsiteController extends Controller
     {
         $section = $request->string('section')->value();
         $search = mb_substr(trim($request->string('q')->value()), 0, 200);
+        $searchRequired = $section === 'codes' && $search === '';
         try {
-            $articles = $this->publicArticles()
+            $articles = $searchRequired ? null : $this->publicArticles()
                 ->when(in_array($section, CommunityController::SECTIONS, true), fn ($query) => $query->where('section', $section))
                 ->when($section === 'codes' && $search !== '', fn ($query) => LegalSectionSearch::apply($query, $search, 'title', 'body'))
                 ->latest('created_at')->orderByDesc('id')->simplePaginate(12)->appends(['section' => $section, 'q' => $search]);
@@ -307,13 +308,16 @@ class WebsiteController extends Controller
             $articles = null;
         }
 
-        return view('website-resources', compact('articles', 'section', 'search'));
+        return view('website-resources', compact('articles', 'section', 'search', 'searchRequired'));
     }
 
     public function article(int $article): View
     {
         $article = $this->publicArticles()->find($article);
         abort_if($article === null, 404);
+        if ($article->section === 'codes') {
+            $article->body = LegalSectionSearch::displayBody($article->body);
+        }
 
         return view('website-resources', compact('article'));
     }
@@ -326,7 +330,7 @@ class WebsiteController extends Controller
             ->where(function ($query): void {
                 $query->whereNull('demo_key')->orWhere('demo_key', 'not like', 'community-preview-%');
             })
-            ->select('id', 'title', 'body', 'created_at');
+            ->select('id', 'title', 'body', 'created_at', 'section');
     }
 
     public function ask(Request $request): View
