@@ -14,6 +14,14 @@ class FirebasePushService
 {
     public function send(Notification $notification): void
     {
+        if (! NotificationService::mobilePushEnabled()) {
+            return;
+        }
+        if ($notification->event_type === 'consultation.message'
+            && ! \App\Models\ConsultationMessage::query()->whereKey(data_get($notification->data, 'message_id'))
+                ->where('is_read', false)->exists()) {
+            return;
+        }
         $devices = DeviceToken::query()->where('user_id', $notification->user_id)
             ->where('provider', 'fcm')->where('is_active', true)->get();
 
@@ -63,7 +71,14 @@ class FirebasePushService
                 'https://fcm.googleapis.com/v1/projects/'.rawurlencode($project).'/messages:send',
                 ['message' => [
                     'token' => $device->token,
-                    'notification' => ['title' => $incoming ? $notification->title : ($offerTitle ?? 'LawQik'),
+                    'notification' => ['title' => $incoming ? $notification->title : ($offerTitle ?? match ($notification->event_type) {
+                        'consultation.message' => 'New private message',
+                        'consultation.reminder' => 'Consultation reminder',
+                        'consultation.accepted' => 'Consultation accepted',
+                        'consultation.cancelled' => 'Consultation cancelled',
+                        'consultation.reassigned' => 'Finding another advocate',
+                        default => 'LawQik update',
+                    }),
                         'body' => $incoming ? 'Tap to answer in LawQik' : ($offerTitle ? 'Tap to review the request in LawQik.' : 'Open the app to view your notification.')],
                     ...($incoming ? ['android' => ['priority' => 'HIGH', 'ttl' => '15s',
                         'notification' => ['channel_id' => 'lawqik_calls', 'tag' => 'lawqik_call',

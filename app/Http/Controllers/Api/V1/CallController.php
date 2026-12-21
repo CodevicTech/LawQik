@@ -52,7 +52,7 @@ class CallController extends Controller
             }
             $row->update(['metadata' => $meta]);
             app(\App\Services\NotificationService::class)->notify($recipient, 'consultation.'.$data['action'], $title,
-                'Open Consult for details.', ['consultation' => $row->public_id], 'push');
+                'Open Consult for details.', ['consultation' => $row->public_id]);
             return ApiResponse::success(['saved' => true]);
         });
     }

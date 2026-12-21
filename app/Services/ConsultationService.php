@@ -1173,6 +1173,12 @@ class ConsultationService
                 'fee_minor' => $terms['fee_minor'],
             ]);
             $this->publishStatus($locked, $from, $finalStatus);
+            foreach ([$locked->customer, $locked->lawyerProfile?->user] as $recipient) {
+                if ($recipient && $recipient->id !== $actor->id) {
+                    $this->notificationService->notify($recipient, 'consultation.cancelled', 'Consultation cancelled',
+                        'Open Consult to review the booking.', ['consultation_id' => $locked->public_id]);
+                }
+            }
 
             return $locked->fresh();
         });
@@ -1453,6 +1459,8 @@ class ConsultationService
                     $this->transition($locked, 'awaiting_assignment', 'system', null, $from);
                     $this->publishStatus($locked, $from, 'awaiting_assignment');
                     $this->publishAssignmentStatus($locked, 'awaiting_assignment', 'Your advocate missed the callback. We are finding a replacement.');
+                    $this->notificationService->notify($locked->customer, 'consultation.reassigned', 'Finding another advocate',
+                        'Open Consult to follow your booking.', ['consultation_id' => $locked->public_id]);
                     $this->dispatchAssignment($locked, false);
                 });
             });
@@ -1464,6 +1472,32 @@ class ConsultationService
             ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->eachById(fn (Consultation $consultation) => $this->dispatchAssignment($consultation, false));
+    }
+
+    public function sendAppointmentReminders(): void
+    {
+        Consultation::query()->where('mode', 'appointment')->where('status', 'accepted')
+            ->whereBetween('scheduled_at', [now(), now()->addMinutes(30)])
+            ->eachById(function (Consultation $booking): void {
+                DB::transaction(function () use ($booking): void {
+                    $row = Consultation::query()->lockForUpdate()->findOrFail($booking->id);
+                    if ($row->status !== 'accepted' || ! $row->scheduled_at?->isFuture()
+                        || $row->scheduled_at->gt(now()->addMinutes(30))) {
+                        return;
+                    }
+                    $time = $row->scheduled_at->toIso8601String();
+                    if (data_get($row->metadata, 'reminder_for') === $time) {
+                        return;
+                    }
+                    $row->update(['metadata' => [...($row->metadata ?? []), 'reminder_for' => $time]]);
+                    foreach ([$row->customer, $row->lawyerProfile?->user] as $recipient) {
+                        if ($recipient) {
+                            $this->notificationService->notify($recipient, 'consultation.reminder', 'Upcoming consultation',
+                                'Your appointment starts within 30 minutes.', ['consultation_id' => $row->public_id]);
+                        }
+                    }
+                });
+            });
     }
 
     public function expireStaleAssignments(): int
@@ -1869,6 +1903,16 @@ class ConsultationService
                 'attachment_id' => $attachmentId,
                 'sent_at' => $message->sent_at?->toIso8601String(),
             ]));
+            $recipient = $actor->id === $consultation->customer_id
+                ? $consultation->lawyerProfile?->user
+                : $consultation->customer;
+            if ($recipient && $recipient->id !== $actor->id) {
+                $this->notificationService->notify(
+                    $recipient, 'consultation.message', 'New private message',
+                    'Open your consultation to read it.',
+                    ['consultation_id' => $consultation->public_id, 'message_id' => $message->id],
+                );
+            }
 
             if ($consultation->consultationType?->code === 'chat' && ! $this->isDocumentSupport($consultation)
                 && $actor->id === $consultation->lawyerProfile?->user_id

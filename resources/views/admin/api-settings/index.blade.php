@@ -27,7 +27,13 @@
                         @foreach ($items as $setting)
                             <div class="mb-3">
                                 <label class="form-label" for="setting-{{ $loop->parent->index }}-{{ $loop->index }}">{{ $setting['label'] }}</label>
-                                @if ($setting['secret'])
+                                @if ($setting['key'] === 'push.firebase_account')
+                                    <textarea class="form-control" rows="4"
+                                        id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"
+                                        name="settings[push][firebase_account]"
+                                        autocomplete="off" spellcheck="false"
+                                        placeholder="{{ $setting['configured'] ? 'Leave blank to keep current credentials' : 'Paste the Firebase service account JSON' }}"></textarea>
+                                @elseif ($setting['secret'])
                                     <input
                                         class="form-control"
                                         id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"

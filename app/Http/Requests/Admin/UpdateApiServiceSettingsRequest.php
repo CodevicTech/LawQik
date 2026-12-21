@@ -36,6 +36,7 @@ class UpdateApiServiceSettingsRequest extends FormRequest
 
         $rules['settings.push.firebase_project'] = ['sometimes', 'nullable', 'regex:/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/'];
         $rules['settings.push.firebase_account'] = ['sometimes', 'nullable', 'json', 'max:16000'];
+        $rules['settings.push.delivery'] = ['sometimes', 'required', Rule::in(['disabled', 'enabled'])];
 
         return $rules;
     }

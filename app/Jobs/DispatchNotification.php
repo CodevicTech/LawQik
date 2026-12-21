@@ -59,6 +59,7 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
         }
 
         if ($notification->channel === 'push') {
+            app(\App\Services\ApiServiceSettingsService::class)->applyRuntimeOverrides();
             $push->send($notification);
         }
         if (in_array($notification->channel, ['email', 'sms'], true)) {

@@ -34,6 +34,7 @@ class ExpireConsultationOffers extends Command
         $this->consultationService->retryWaitingAssignments();
         $this->consultationService->completeExpiredConsultations();
         $this->consultationService->reassignMissedCallbacks();
+        $this->consultationService->sendAppointmentReminders();
 
         return self::SUCCESS;
     }

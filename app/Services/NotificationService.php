@@ -13,11 +13,27 @@ use Illuminate\Support\Facades\DB;
 
 class NotificationService
 {
+    private const MOBILE_EVENTS = [
+        'consultation.accepted', 'consultation.cancelled', 'consultation.reassigned',
+        'consultation.callback', 'consultation.callback_due', 'consultation.wait_requested',
+        'consultation.documents_requested', 'consultation.review_delivered',
+        'consultation.assignment_failed', 'consultation.reminder', 'consultation.message',
+        'lawyer.service_reviewed', 'lawyer_price.approve', 'lawyer_price.reject', 'call.missed',
+    ];
+
+    public static function mobilePushEnabled(): bool
+    {
+        return config('services.fcm.delivery') === 'enabled'
+            && config('services.fcm.project') && config('services.fcm.account');
+    }
     /**
      * @param  array<string, mixed>  $data
      */
     public function notify(User $user, string $eventType, string $title, string $body, array $data = [], string $channel = 'in_app'): ?Notification
     {
+        if ($channel === 'push' && ! self::mobilePushEnabled()) {
+            return null;
+        }
         $channelPreference = NotificationPreference::query()->where('user_id', $user->id)
             ->where('event_type', '*')->where('channel', $channel)->value('is_enabled');
         if ($channelPreference === false) {
@@ -43,14 +59,32 @@ class NotificationService
             'status' => 'queued',
         ]);
 
-        dispatch(new DispatchNotification($notification->id));
+        if ($channel === 'push') {
+            DB::afterCommit(static function () use ($notification): void {
+                try {
+                    $job = dispatch(new DispatchNotification($notification->id));
+                    if ($notification->event_type === 'consultation.message'
+                        && config('queue.default') !== 'sync') {
+                        $job->delay(now()->addSeconds(8));
+                    }
+                    unset($job);
+                } catch (\Throwable $error) {
+                    report($error);
+                }
+            });
+        } else {
+            dispatch(new DispatchNotification($notification->id));
+        }
 
         if ($channel === 'in_app') {
             $channels = NotificationPreference::query()->where('user_id', $user->id)
                 ->where('event_type', '*')->where('is_enabled', true)->whereIn('channel', ['push', 'email', 'sms'])
                 ->pluck('channel');
+            if (in_array($eventType, self::MOBILE_EVENTS, true) && ! $channels->contains('push')) {
+                $channels->push('push');
+            }
             foreach ($channels as $deliveryChannel) {
-                if (($deliveryChannel === 'push' && config('services.fcm.project') && config('services.fcm.account'))
+                if (($deliveryChannel === 'push' && self::mobilePushEnabled() && ! in_array($eventType, ['offer.received', 'call.incoming'], true))
                     || ($deliveryChannel === 'email' && $user->email_verified_at && ! in_array(config('mail.default'), ['log', 'array'], true))
                     || ($deliveryChannel === 'sms' && $user->phone_verified_at && $user->phone_e164 && config('services.otp.sms_endpoint'))) {
                     $this->notify($user, $eventType, $title, $body, [...$data, 'mirrored_delivery' => true], $deliveryChannel);

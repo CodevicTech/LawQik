@@ -58,6 +58,10 @@ class LawyerServiceRequestController extends Controller
                 'reason' => $data['reason'] ?? null,
                 'reviewed_by' => $request->user()->id,
             ]);
+            app(\App\Services\NotificationService::class)->notify(
+                $profile->user, 'lawyer.service_reviewed', 'Service request reviewed',
+                'Open Services I offer to view the decision.', ['service_key' => $row->service_key],
+            );
         });
 
         return back()->with('success', 'Lawyer service request reviewed.');
