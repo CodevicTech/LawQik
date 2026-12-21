@@ -34,6 +34,34 @@ class CallLifecycleBillingTest extends TestCase
         ]);
     }
 
+    public function test_completing_a_consultation_releases_its_reserved_slot(): void
+    {
+        [, $lawyer, $consultation] = $this->consultationWithParticipants('active');
+        $service = app(\App\Services\ConsultationService::class);
+        $service->addBusySlot($consultation);
+        $this->assertDatabaseHas('lawyer_busy_slots', ['consultation_id' => $consultation->id]);
+
+        $service->transition($consultation, 'completed', 'lawyer', $lawyer->id, 'active');
+
+        $this->assertDatabaseMissing('lawyer_busy_slots', ['consultation_id' => $consultation->id]);
+    }
+
+    public function test_active_sessions_are_admin_only_and_exclude_signaling_data(): void
+    {
+        [$customer, $lawyer, $consultation] = $this->consultationWithParticipants('active');
+        $session = $this->createRingingSession($consultation, $customer, $lawyer);
+        $session->update(['metadata' => ['offer_sdp' => 'private-signaling-marker']]);
+        [, , $closed] = $this->consultationWithParticipants('completed');
+
+        $this->actingAs($lawyer)->get('/admin/active-sessions')->assertForbidden();
+        $admin = $this->userWithRoles(['admin'], ['account_type' => 'staff']);
+        $this->actingAs($admin)->get('/admin/active-sessions')->assertOk()
+            ->assertSee($consultation->public_id)->assertSee('Ringing')
+            ->assertDontSee($closed->public_id)->assertDontSee('private-signaling-marker');
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/v1/consultations/{$consultation->public_id}/call/session")->assertForbidden();
+    }
+
     public function test_call_invite_answer_ice_and_end_lifecycle(): void
     {
         [$customer, $lawyer, $consultation] = $this->consultationWithParticipants('accepted');
@@ -41,7 +69,7 @@ class CallLifecycleBillingTest extends TestCase
 
         $invite = $this->actingAs($lawyer, 'sanctum')
             ->withHeaders($this->idempotencyHeader())
-            ->postJson($baseEndpoint.'/invite')
+            ->postJson($baseEndpoint.'/invite', ['sdp' => 'v=0', 'mode' => 'video'])
             ->assertCreated()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.status', 'ringing')
@@ -72,7 +100,7 @@ class CallLifecycleBillingTest extends TestCase
             ->assertJsonPath('data.public_id', $sessionPublicId);
 
         $this->actingAs($customer, 'sanctum')
-            ->postJson($baseEndpoint.'/answer')
+            ->postJson($baseEndpoint.'/answer', ['sdp' => 'v=0'])
             ->assertOk()
             ->assertJsonPath('data.status', 'connected')
             ->assertJsonPath('data.public_id', $sessionPublicId);
@@ -104,6 +132,37 @@ class CallLifecycleBillingTest extends TestCase
             ->assertJsonPath('data', null);
     }
 
+    public function test_missed_start_reassigns_automatic_booking_and_keeps_selected_lawyer(): void
+    {
+        $service = app(\App\Services\ConsultationService::class);
+        foreach ([false, true] as $selected) {
+            [, , $consultation, $profile] = $this->consultationWithParticipants('accepted');
+            $consultation->update([
+                'mode' => 'instant',
+                'accepted_at' => now()->subMinutes(2),
+                'metadata' => [
+                    'callback_pending' => true,
+                    'callback_due_at' => now()->subSeconds(5)->toIso8601String(),
+                    'preferred_lawyer_profile_id' => $selected ? $profile->id : null,
+                ],
+            ]);
+            $service->addBusySlot($consultation);
+            $service->reassignMissedCallbacks();
+
+            $consultation->refresh();
+            if ($selected) {
+                $this->assertSame('accepted', $consultation->status);
+                $this->assertSame($profile->id, $consultation->lawyer_profile_id);
+                $this->assertNotNull($consultation->metadata['missed_at']);
+            } else {
+                $this->assertSame('awaiting_assignment', $consultation->status);
+                $this->assertNull($consultation->lawyer_profile_id);
+                $this->assertSame($profile->id, $consultation->metadata['callback_previous_lawyer']);
+                $this->assertDatabaseMissing('lawyer_busy_slots', ['consultation_id' => $consultation->id]);
+            }
+        }
+    }
+
     public function test_call_billing_starts_at_answer_and_excludes_ringing_time(): void
     {
         [$customer, $lawyer, $consultation] = $this->consultationWithParticipants('accepted');
@@ -112,14 +171,14 @@ class CallLifecycleBillingTest extends TestCase
 
         $sessionPublicId = $this->actingAs($lawyer, 'sanctum')
             ->withHeaders($this->idempotencyHeader())
-            ->postJson($baseEndpoint.'/invite')
+            ->postJson($baseEndpoint.'/invite', ['sdp' => 'v=0', 'mode' => 'video'])
             ->assertCreated()
             ->json('data.public_id');
 
         $this->travelTo($invitedAt->copy()->addSeconds(45));
         $answeredAt = now();
         $this->actingAs($customer, 'sanctum')
-            ->postJson($baseEndpoint.'/answer')
+            ->postJson($baseEndpoint.'/answer', ['sdp' => 'v=0'])
             ->assertOk()
             ->assertJsonPath('data.status', 'connected');
 
@@ -152,7 +211,7 @@ class CallLifecycleBillingTest extends TestCase
 
         $this->actingAs($lawyer, 'sanctum')
             ->withHeaders($this->idempotencyHeader())
-            ->postJson($baseEndpoint.'/invite')
+            ->postJson($baseEndpoint.'/invite', ['sdp' => 'v=0', 'mode' => 'video'])
             ->assertConflict()
             ->assertJsonPath('error.code', 'CONSULTATION_CLOSED');
 
@@ -168,6 +227,7 @@ class CallLifecycleBillingTest extends TestCase
         ] as [$actor, $action, $unexpectedJson]) {
             $response = $this->actingAs($actor, 'sanctum')
                 ->postJson($baseEndpoint.$action, [
+                    'sdp' => 'v=0',
                     'candidate' => ['candidate' => 'candidate:terminal'],
                 ])
                 ->assertConflict()
@@ -190,12 +250,12 @@ class CallLifecycleBillingTest extends TestCase
         $baseEndpoint = '/api/v1/consultations/'.$consultation->public_id.'/call';
 
         $this->actingAs($customer, 'sanctum')
-            ->postJson($baseEndpoint.'/answer')
+            ->postJson($baseEndpoint.'/answer', ['sdp' => 'v=0'])
             ->assertOk()
             ->assertJsonPath('data.status', 'connected');
 
-        $this->actingAs($lawyer, 'sanctum')
-            ->postJson($baseEndpoint.'/answer')
+        $this->actingAs($customer, 'sanctum')
+            ->postJson($baseEndpoint.'/answer', ['sdp' => "v=0\ns=second answer"])
             ->assertConflict()
             ->assertJsonPath('error.code', 'CALL_NOT_ALLOWED');
 
@@ -214,6 +274,25 @@ class CallLifecycleBillingTest extends TestCase
         }
 
         $this->assertSame('ended', $session->fresh()->status);
+    }
+
+    public function test_reconnect_keeps_the_original_connection_time(): void
+    {
+        [$customer, $lawyer, $consultation] = $this->consultationWithParticipants('accepted');
+        $path = '/api/v1/consultations/'.$consultation->public_id.'/call';
+        $first = $this->actingAs($lawyer, 'sanctum')->withHeaders($this->idempotencyHeader())
+            ->postJson($path.'/invite', ['sdp' => 'v=0', 'mode' => 'video'])->assertCreated();
+        $connectedAt = $this->actingAs($customer, 'sanctum')
+            ->postJson($path.'/answer', ['sdp' => "v=0\ns=initial answer"])
+            ->assertOk()->json('data.connected_at');
+        $this->travel(20)->seconds();
+
+        $this->actingAs($lawyer, 'sanctum')->withHeaders($this->idempotencyHeader())
+            ->postJson($path.'/invite', ['sdp' => "v=0\ns=reconnect offer", 'mode' => 'video'])
+            ->assertCreated()->assertJsonPath('data.public_id', $first->json('data.public_id'));
+        $this->actingAs($customer, 'sanctum')
+            ->postJson($path.'/answer', ['sdp' => "v=0\ns=reconnect answer"])
+            ->assertOk()->assertJsonPath('data.connected_at', $connectedAt);
     }
 
     public function test_reconnect_and_media_state_endpoints_are_not_exposed_gap(): void

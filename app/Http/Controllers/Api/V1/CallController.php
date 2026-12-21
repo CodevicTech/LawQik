@@ -14,7 +14,6 @@ use App\Services\TurnCredentialService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 class CallController extends Controller
 {
@@ -93,7 +92,7 @@ class CallController extends Controller
 
     public function session(Request $request, Consultation $consultation): JsonResponse
     {
-        Gate::authorize('view', $consultation);
+        $this->assertParticipant($request, $consultation);
 
         return ApiResponse::success($this->serializeSession($this->consultationService->currentCallSession($consultation)));
     }
@@ -122,7 +121,7 @@ class CallController extends Controller
 
     public function invite(Request $request, Consultation $consultation): JsonResponse
     {
-        Gate::authorize('message', $consultation);
+        $this->assertParticipant($request, $consultation);
         $signal = $request->validate([
             'sdp' => ['required', 'string', 'max:50000'],
             'type' => ['sometimes', 'string', 'in:offer'],
@@ -166,7 +165,7 @@ class CallController extends Controller
         Consultation $consultation,
         IceCandidateRequest $formRequest,
     ): JsonResponse {
-        Gate::authorize('message', $consultation);
+        $this->assertParticipant($request, $consultation);
         $this->consultationService->relayIceCandidate($request->user(), $consultation, $formRequest->validated());
 
         return ApiResponse::success(null, 'ICE candidate relayed.', [], 202);
@@ -175,7 +174,7 @@ class CallController extends Controller
     public function end(Request $request, Consultation $consultation): JsonResponse
     {
         $this->assertParticipant($request, $consultation);
-        $session = $this->consultationService->endCall($consultation);
+        $session = $this->consultationService->endCall($consultation, $request->user());
 
         return ApiResponse::success($this->serializeSession($session), 'Call ended.');
     }
@@ -217,8 +216,7 @@ class CallController extends Controller
 
     private function assertParticipant(Request $request, Consultation $consultation): void
     {
-        if (! $this->consultationService->isParticipant($consultation, $request->user())
-            && ! $request->user()->hasAnyRole(['admin', 'staff'])) {
+        if (! $this->consultationService->isParticipant($consultation, $request->user())) {
             throw ApiException::forbidden();
         }
     }

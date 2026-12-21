@@ -45,6 +45,21 @@ class ConsultationController extends Controller
         private readonly AssignmentSettingsService $assignmentSettings,
     ) {}
 
+    public function activeSessions(): View
+    {
+        $sessions = Consultation::query()
+            ->select(['id', 'public_id', 'consultation_type_id', 'status', 'started_at', 'accepted_at'])
+            ->whereIn('status', ['accepted', 'active'])
+            ->where(fn ($query) => $query->where('status', 'active')
+                ->orWhereNull('scheduled_at')->orWhere('scheduled_at', '<=', now()))
+            ->with(['consultationType:id,code,name', 'callSessions' => fn ($query) => $query
+                ->select(['id', 'consultation_id', 'status', 'connected_at'])
+                ->whereIn('status', ['ringing', 'connected'])->orderByDesc('id')])
+            ->latest('accepted_at')->orderByDesc('id')->paginate(25);
+
+        return view('admin.consultations.active-sessions', compact('sessions'));
+    }
+
     public function index(Request $request, string $mode): View
     {
         $titles = [

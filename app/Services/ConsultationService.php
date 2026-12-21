@@ -2288,26 +2288,33 @@ class ConsultationService
         ]));
     }
 
-    public function endCall(Consultation $consultation): CallSession
+    public function endCall(Consultation $consultation, ?User $actor = null): CallSession
     {
-        $this->assertCallActionAllowed($consultation);
+        return DB::transaction(function () use ($consultation, $actor): CallSession {
+            $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if ($actor && ! $this->isParticipant($locked, $actor)) {
+                throw ApiException::forbidden();
+            }
+            $this->assertCallActionAllowed($locked);
 
-        $session = $this->activeCallSession($consultation, 'No active call session.');
+            $session = $this->activeCallSession($locked, 'No active call session.');
+            $endedAt = now();
+            $seconds = $session->connected_at === null
+                ? 0
+                : max(0, (int) $session->connected_at->diffInSeconds($endedAt));
+            $session->update([
+                'status' => 'ended',
+                'ended_at' => $endedAt,
+                'duration_seconds' => $seconds,
+            ]);
 
-        $billingStartedAt = $session->connected_at ?? $session->started_at ?? now();
-        $seconds = max(0, abs((int) now()->diffInSeconds($billingStartedAt)));
-        $session->update([
-            'status' => 'ended',
-            'ended_at' => now(),
-            'duration_seconds' => $seconds,
-        ]);
+            event(new CallSignaling($locked->id, 'CallEnded', [
+                'call_public_id' => $session->public_id,
+                'duration_seconds' => $seconds,
+            ]));
 
-        event(new CallSignaling($consultation->id, 'CallEnded', [
-            'call_public_id' => $session->public_id,
-            'duration_seconds' => $seconds,
-        ]));
-
-        return $session->fresh();
+            return $session->fresh();
+        });
     }
 
     public function recordConsent(User $actor, Consultation $consultation): CallParticipant

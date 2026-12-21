@@ -167,6 +167,9 @@
             <i class="bi bi-cash-stack"></i><span>Lawyer price requests</span>
         </a>
         @if (auth()->user()->hasRole('admin'))
+            <a class="nav-link {{ request()->routeIs('admin.active-sessions.index') ? 'active' : '' }}" href="{{ route('admin.active-sessions.index') }}">
+                <i class="bi bi-activity"></i><span>Active sessions</span>
+            </a>
             <a class="nav-link {{ request()->is('admin/lawyer-service-requests*') ? 'active' : '' }}" href="{{ route('admin.lawyer-service-requests.index') }}">
                 <i class="bi bi-list-check"></i><span>Lawyer service requests</span>
             </a>
