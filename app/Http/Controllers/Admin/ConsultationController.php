@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\AssignmentSettingsService;
 use App\Services\AuditService;
 use App\Services\AvailabilityService;
+use App\Services\CatalogService;
 use App\Services\ConsultationService;
 use App\Services\NotificationService;
 use Carbon\CarbonImmutable;
@@ -224,13 +225,25 @@ class ConsultationController extends Controller
                 ->where('is_active', true))
                 ->whereHas('presence', fn (Builder $builder) => $builder->where('status', 'online'));
         }
+        $customServiceId = (int) data_get($consultation->metadata, 'custom_service_id');
+        if ($customServiceId > 0) {
+            $query->whereJsonContains('offered_service_ids', $customServiceId);
+        }
+        $document = data_get($consultation->price_snapshot, 'rules.document_review.type');
+        $documentKey = is_string($document)
+            ? CatalogService::documentPreference($document, (int) $consultation->subcategory_id)
+            : null;
 
         $start = CarbonImmutable::parse($consultation->scheduled_at ?? now());
         $end = $start->addMinutes(max(1, (int) $consultation->expected_duration_minutes));
 
         return $query->get()
-            ->filter(function (LawyerProfile $profile) use ($consultation, $start, $end): bool {
+            ->filter(function (LawyerProfile $profile) use ($consultation, $start, $end, $documentKey): bool {
                 $presence = $profile->presence;
+                if (($documentKey !== null && ! $profile->offers($documentKey))
+                    || (data_get($consultation->metadata, 'free_chat') && ! $profile->offers('free_chat'))) {
+                    return false;
+                }
 
                 if ($consultation->mode === 'instant') {
                     if ($presence === null

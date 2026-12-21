@@ -58,6 +58,9 @@
 
         <div class="nav-label">Consultations</div>
         @if(auth()->user()->hasRole('admin'))
+            <a class="nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">
+                <i class="bi bi-list-ul"></i><span>All orders</span>
+            </a>
             <a class="nav-link {{ request()->routeIs('admin.paid-orders.*') ? 'active' : '' }}" href="{{ route('admin.paid-orders.index') }}">
                 <i class="bi bi-receipt-cutoff"></i><span>Paid orders</span>
             </a>

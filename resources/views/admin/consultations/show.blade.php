@@ -84,7 +84,7 @@
 
         <div class="col-lg-4">
             <div class="admin-card p-3 mb-3">
-                <h6 class="fw-bold mb-3">Reassign consultation</h6>
+                <h6 class="fw-bold mb-3">{{ $consultation->lawyer_profile_id ? 'Replace lawyer' : 'Assign lawyer' }}</h6>
                 <form method="POST" action="{{ route('admin.consultations.reassign', $consultation) }}">
                     @csrf
                     <select class="form-select mb-2" name="lawyer_profile_id" required>
@@ -93,7 +93,7 @@
                             <option value="{{ $lawyer->id }}">{{ $lawyer->display_name }}</option>
                         @endforeach
                     </select>
-                    <button class="btn btn-outline-navy w-100" data-confirm="Reassign this consultation?">Reassign</button>
+                    <button class="btn btn-outline-navy w-100" data-confirm="Save this lawyer assignment?">Save assignment</button>
                 </form>
             </div>
 
@@ -124,8 +124,8 @@
         <section class="admin-card p-3 mt-3">
             <h2 class="h6">Payments and refunds</h2>
             @foreach ($consultation->payments as $payment)
-                <a class="d-block" href="{{ route('admin.payments.show', $payment) }}">
-                    ₹{{ number_format($payment->total_minor / 100, 2) }} · {{ ucfirst($payment->status) }} · View payment
+                <a class="d-block" href="{{ route('admin.payments.show', $payment) }}{{ in_array($payment->status, ['captured', 'partially_refunded'], true) ? '#refund' : '' }}">
+                    ₹{{ number_format($payment->total_minor / 100, 2) }} · {{ ucfirst($payment->status) }} · {{ in_array($payment->status, ['captured', 'partially_refunded'], true) ? 'Issue refund' : 'View payment' }}
                 </a>
             @endforeach
         </section>

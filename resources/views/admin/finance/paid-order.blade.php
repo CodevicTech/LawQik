@@ -79,6 +79,9 @@
             </div>
         @endif
         @if($canClose)
+            @if($order && ($writtenAdvice || $drafting || $analysis))
+                @include('admin.finance.cancel-service-order')
+            @endif
             <form class="admin-card p-3" method="post" action="{{ route('admin.paid-orders.close', $payment) }}">
                 @csrf
                 <h2 class="h6">Close order</h2>

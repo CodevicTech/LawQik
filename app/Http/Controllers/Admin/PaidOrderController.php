@@ -37,6 +37,70 @@ class PaidOrderController extends Controller
         'serviceOrder.documentAnalysisOrder.lawyer', 'serviceOrder.documentAnalysisOrder.result',
     ];
 
+    public function all(Request $request): View
+    {
+        $filters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d\\TH:i'],
+            'to' => ['nullable', 'date_format:Y-m-d\\TH:i', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
+            'service' => ['nullable', 'string', 'max:80'],
+            'sort' => ['nullable', 'in:newest,oldest,service'],
+        ]);
+        $consultations = DB::table('consultations as c')
+            ->join('consultation_types as t', 't.id', '=', 'c.consultation_type_id')
+            ->selectRaw("'consultation' as kind, c.id, c.public_id, c.customer_id, c.status, c.created_at,
+                case when c.metadata->>'custom_service_id' is not null then 'custom_service'
+                    when c.price_snapshot->'rules'->'document_review' is not null then 'document_review'
+                    else t.code end as service,
+                coalesce(c.price_snapshot->'rules'->'custom_service'->>'title',
+                    c.price_snapshot->'rules'->'document_review'->>'type', t.name) as service_name");
+        $services = DB::table('service_orders as s')
+            ->selectRaw("'service' as kind, s.id, s.public_id, s.customer_id, s.status, s.created_at, s.service_type as service, null::text as service_name");
+        $query = DB::query()->fromSub($consultations->unionAll($services), 'orders');
+        $types = (clone $query)->distinct()->orderBy('service')->pluck('service');
+        $rows = $query->leftJoin('users as customer', 'customer.id', '=', 'orders.customer_id')
+            ->select('orders.*', 'customer.name as customer_name')
+            ->when($filters['service'] ?? null, fn ($q, $type) => $q->where('orders.service', $type))
+            ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('orders.created_at', '>=', \Carbon\CarbonImmutable::parse($date, 'Asia/Kolkata')->toIso8601String()))
+            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('orders.created_at', '<', \Carbon\CarbonImmutable::parse($date, 'Asia/Kolkata')->addMinute()->toIso8601String()))
+            ->when(($filters['sort'] ?? null) === 'service', fn ($q) => $q->orderBy('orders.service')->orderBy('orders.service_name'))
+            ->orderBy('orders.created_at', ($filters['sort'] ?? null) === 'oldest' ? 'asc' : 'desc')
+            ->orderBy('orders.kind')->orderByDesc('orders.id')->paginate(25)->withQueryString();
+
+        return view('admin.finance.all-orders', compact('rows', 'types', 'filters'));
+    }
+
+    public function service(ServiceOrder $serviceOrder): View|RedirectResponse
+    {
+        $payment = $serviceOrder->payments()->whereIn('status', self::PAID_STATUSES)->latest('id')->first();
+        if ($payment) {
+            return redirect()->route('admin.paid-orders.show', $payment);
+        }
+
+        return view('admin.finance.unpaid-order', ['order' => $serviceOrder->load('customer')]);
+    }
+
+    public function cancelService(Request $request, ServiceOrder $serviceOrder, WrittenAdviceService $advice, DraftingService $drafting, DocumentAnalysisService $analysis, AuditService $audit): RedirectResponse
+    {
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:500']])['reason'];
+        $actor = $request->user();
+        try {
+            if ($serviceOrder->isTerminal()) {
+                throw ApiException::conflict('This order is already closed.');
+            }
+            match (true) {
+                $serviceOrder->writtenAdviceOrder !== null => $advice->cancel($actor, $serviceOrder->writtenAdviceOrder, $reason),
+                $serviceOrder->draftingOrder !== null => $drafting->cancel($actor, $serviceOrder->draftingOrder, $reason),
+                $serviceOrder->documentAnalysisOrder !== null => $analysis->cancel($actor, $serviceOrder->documentAnalysisOrder, $reason),
+                default => throw ApiException::conflict('This service does not support manual cancellation.'),
+            };
+        } catch (ApiException $exception) {
+            return back()->withErrors(['reason' => $exception->getMessage()]);
+        }
+        $audit->record('service_order.admin_cancelled', ServiceOrder::class, $serviceOrder->id, null, ['reason' => $reason], $actor);
+
+        return back()->with('success', 'Order cancelled.');
+    }
+
     public function index(Request $request): View
     {
         $search = trim($request->string('q')->toString());
@@ -111,6 +175,11 @@ class PaidOrderController extends Controller
             $target = $this->assignmentTarget($order, lock: true);
             if ($target === null) {
                 throw ValidationException::withMessages(['lawyer_profile_id' => 'This order cannot be assigned in its current state.']);
+            }
+            $order = ServiceOrder::query()->lockForUpdate()->findOrFail($order->id);
+            $paid = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+            if (! in_array($paid->status, ['captured', 'partially_refunded'], true) || $order->isTerminal()) {
+                throw ValidationException::withMessages(['lawyer_profile_id' => 'This order is no longer open for assignment.']);
             }
             $lawyer = $this->eligibleLawyers($target)->find($data['lawyer_profile_id']);
             if ($lawyer === null) {

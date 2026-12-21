@@ -52,7 +52,8 @@ class RazorpayPaymentTest extends TestCase
             ->assertJsonPath('data.provider_payment_id', self::PAYMENT_ID);
 
         $this->assertSame('captured', $payment->fresh()->status);
-        $this->assertSame('accepted', $consultation->fresh()->status);
+        $this->assertSame('offer_sent', $consultation->fresh()->status);
+        $this->assertNull($consultation->fresh()->lawyer_profile_id);
         $this->assertDatabaseCount('ledger_entries', 4);
         Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'GET'
             && str_contains($request->url(), '/orders/'.self::ORDER_ID));

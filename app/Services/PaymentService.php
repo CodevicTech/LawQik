@@ -475,28 +475,35 @@ class PaymentService
 
     public function refund(Payment $payment, int $amountMinor, string $reason, ?User $actor = null): Refund
     {
-        if (! in_array($payment->status, ['captured', 'partially_refunded'], true)) {
-            throw ApiException::conflict('Only captured payments can be refunded.', 'PAYMENT_NOT_REFUNDED');
-        }
+        return DB::transaction(function () use ($payment, $amountMinor, $reason, $actor): Refund {
+            // Cancellation already locks the subject first. Use the same lock order
+            // for direct refunds and serialize refund caps on the payment row.
+            if ($payment->consultation_id !== null) {
+                Consultation::query()->lockForUpdate()->findOrFail($payment->consultation_id);
+            } elseif ($payment->service_order_id !== null) {
+                ServiceOrder::query()->lockForUpdate()->findOrFail($payment->service_order_id);
+            }
+            $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+            if (! in_array($payment->status, ['captured', 'partially_refunded'], true)) {
+                throw ApiException::conflict('Only captured payments can be refunded.', 'PAYMENT_NOT_REFUNDED');
+            }
 
-        $activeRefunds = Refund::query()
-            ->where('payment_id', $payment->id)
-            ->whereIn('status', ['requested', 'approved', 'processing', 'completed']);
+            $activeRefunds = Refund::query()
+                ->where('payment_id', $payment->id)
+                ->whereIn('status', ['requested', 'approved', 'processing', 'completed']);
 
-        $duplicate = (clone $activeRefunds)->where('reason', $reason)->exists();
-        if ($duplicate) {
-            throw ApiException::conflict('A refund already exists for this reason.', 'REFUND_ALREADY_EXISTS');
-        }
+            $duplicate = (clone $activeRefunds)->where('reason', $reason)->exists();
+            if ($duplicate) {
+                throw ApiException::conflict('A refund already exists for this reason.', 'REFUND_ALREADY_EXISTS');
+            }
 
-        $refunded = (int) (clone $activeRefunds)->sum('amount_minor');
+            $refunded = (int) (clone $activeRefunds)->sum('amount_minor');
 
-        if ($refunded + $amountMinor > (int) $payment->total_minor) {
-            throw ApiException::conflict('Refund exceeds the captured amount.', 'REFUND_EXCEEDS_PAID_AMOUNT');
-        }
+            if ($refunded + $amountMinor > (int) $payment->total_minor) {
+                throw ApiException::conflict('Refund exceeds the captured amount.', 'REFUND_EXCEEDS_PAID_AMOUNT');
+            }
 
-        $gateway = $this->paymentManager->gateway($payment->provider);
-
-        return DB::transaction(function () use ($payment, $amountMinor, $reason, $actor, $gateway): Refund {
+            $gateway = $this->paymentManager->gateway($payment->provider);
             $refund = Refund::query()->create([
                 'public_id' => (string) Str::ulid(),
                 'payment_id' => $payment->id,
@@ -546,7 +553,7 @@ class PaymentService
 
             if ($payment->status === 'refunded') {
                 if ($payment->consultation_id !== null) {
-                    Consultation::query()
+                    $booking = Consultation::query()
                         ->whereKey($payment->consultation_id)
                         ->whereNotIn('status', [
                             'assignment_failed',
@@ -558,7 +565,19 @@ class PaymentService
                             'ended',
                             'refunded',
                         ])
-                        ->update(['status' => 'refunded']);
+                        ->first();
+                    if ($booking !== null) {
+                        if ($this->consultationService->currentCallSession($booking) !== null) {
+                            $this->consultationService->endCall($booking);
+                        }
+                        if ($booking->mode === 'instant' && in_array($booking->status, ['accepted', 'active'], true)) {
+                            \App\Models\LawyerPresence::query()->where('lawyer_profile_id', $booking->lawyer_profile_id)
+                                ->where('current_load', '>', 0)->decrement('current_load');
+                        }
+                        $from = $booking->status;
+                        $this->consultationService->transition($booking, 'refunded', 'system', $actor?->id, $from);
+                        $this->consultationService->publishStatus($booking, $from, 'refunded');
+                    }
                 } elseif ($payment->service_order_id !== null) {
                     $this->serviceOrderService->markRefunded($payment->serviceOrder);
                 }

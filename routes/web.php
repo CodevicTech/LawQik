@@ -77,6 +77,9 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
             Route::get('/free-questions', [CommunityPublicationController::class, 'questions'])->name('free-questions.index');
             Route::get('/free-questions/{post}', [CommunityPublicationController::class, 'question'])->whereNumber('post')->name('free-questions.show');
             Route::get('/paid-orders', [PaidOrderController::class, 'index'])->name('paid-orders.index');
+            Route::get('/orders', [PaidOrderController::class, 'all'])->name('orders.index');
+            Route::get('/orders/service/{serviceOrder}', [PaidOrderController::class, 'service'])->name('orders.service');
+            Route::post('/orders/service/{serviceOrder}/cancel', [PaidOrderController::class, 'cancelService'])->name('orders.service.cancel');
             Route::get('/paid-orders/{payment}', [PaidOrderController::class, 'show'])->name('paid-orders.show');
             Route::post('/paid-orders/{payment}/assign', [PaidOrderController::class, 'assign'])->name('paid-orders.assign');
             Route::post('/paid-orders/{payment}/complete-callback', [PaidOrderController::class, 'completeCallback'])->name('paid-orders.complete-callback');
