@@ -28,6 +28,19 @@
                 <dt class="col-sm-4">Order status</dt><dd class="col-sm-8">{{ Str::headline($consultation?->status ?? $order?->status ?? 'Unknown') }}</dd>
                 <dt class="col-sm-4">Payment</dt><dd class="col-sm-8">{{ $payment->currency }} {{ number_format($payment->total_minor / 100, 2) }} · {{ Str::headline($payment->status) }}</dd>
             </dl>
+            @if (data_get($consultation?->metadata, 'business_callback_pending') && $consultation?->status === 'awaiting_assignment')
+                <h2 class="h5">Business callback</h2>
+                <p>Call by {{ \Carbon\Carbon::parse(data_get($consultation->metadata, 'business_callback_due_at'))->timezone('Asia/Kolkata')->format('d M Y, g:i A') }} IST.</p>
+                <dl>
+                    @foreach ($consultation->orderAnswers() as $answer)
+                        <dt>{{ $answer['label'] }}</dt><dd>{{ $answer['value'] }}</dd>
+                    @endforeach
+                </dl>
+                <form method="POST" action="{{ route('admin.paid-orders.complete-callback', $payment) }}" class="mb-3">
+                    @csrf
+                    <button class="btn btn-gold">Mark callback complete and find a lawyer</button>
+                </form>
+            @endif
             <div class="d-flex flex-wrap gap-2">
                 @if($consultation)
                     <a class="btn btn-outline-navy" href="{{ route('admin.consultations.show', $consultation) }}">Consultation details &amp; assignment</a>

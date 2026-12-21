@@ -407,7 +407,7 @@ async function refreshThread() {
     const overview = find('[data-order-overview]');
     overview.hidden = !chat?.is_service_order;
     if (chat?.is_service_order) {
-        const orderRevision = [chat.delivered_at, chat.requested_documents, chat.written_summary, state, data.length].join('|');
+        const orderRevision = [chat.delivered_at, chat.requested_documents, chat.written_summary, chat.business_callback_pending, state, data.length].join('|');
         if (current.orderRevision !== orderRevision) {
             const files = await api(current.path + '/order-files');
             if (current !== activeThread) return;
@@ -418,6 +418,8 @@ async function refreshThread() {
             overview.append(title);
             for (const value of [
                 'Order total · ' + money(chat.total_minor),
+                chat.business_callback_pending && 'Awaiting LawQik callback' +
+                    (chat.business_callback_due_at ? ' by ' + new Date(chat.business_callback_due_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST' : ''),
                 chat.requested_documents && 'Documents requested · ' + chat.requested_documents,
                 ...list(chat.order_answers).map(answer => answer.label + ' · ' + answer.value),
                 chat.written_summary,

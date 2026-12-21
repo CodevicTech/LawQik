@@ -43,6 +43,8 @@ class ConsultationResource extends JsonResource
             'requested_documents' => data_get($this->metadata, 'requested_documents'),
             'review_due_at' => $this->accepted_at?->addDay(),
             'callback_requested_at' => data_get($this->metadata, 'callback_requested_at'),
+            'business_callback_pending' => (bool) data_get($this->metadata, 'business_callback_pending'),
+            'business_callback_due_at' => data_get($this->metadata, 'business_callback_due_at'),
             'missed_at' => data_get($this->metadata, 'missed_at'),
             'started_at' => $this->started_at,
             'ended_at' => $this->ended_at,

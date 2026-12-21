@@ -22,6 +22,7 @@ class NotificationController extends Controller
     {
         $notifications = Notification::query()
             ->where('user_id', $request->user()->id)
+            ->where(fn ($query) => $query->whereNull('data->mirrored_delivery')->orWhereJsonDoesntContain('data->mirrored_delivery', true))
             ->latest()
             ->paginate((int) config('api.pagination.default_per_page', 20));
 

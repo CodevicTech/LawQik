@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Jobs\AssignConsultation;
 use App\Models\DocumentAnalysisOrder;
 use App\Models\DraftingOrder;
 use App\Models\LawyerProfile;
@@ -40,6 +41,7 @@ class PaidOrderController extends Controller
     {
         $search = trim($request->string('q')->toString());
         $status = $request->string('status')->toString();
+        $callbacks = $request->boolean('callbacks');
         $payments = $this->paidPayments()->with(self::RELATIONS)
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('public_id', 'ilike', '%'.$search.'%')
@@ -47,6 +49,8 @@ class PaidOrderController extends Controller
                 ->orWhereHas('consultation', fn (Builder $query) => $query->where('public_id', 'ilike', '%'.$search.'%'))
                 ->orWhereHas('serviceOrder', fn (Builder $query) => $query->where('public_id', 'ilike', '%'.$search.'%'))))
             ->when(in_array($status, self::PAID_STATUSES, true), fn (Builder $query) => $query->where('status', $status))
+            ->when($callbacks, fn (Builder $query) => $query->where('status', 'captured')->whereHas('consultation', fn (Builder $order) => $order
+                ->where('status', 'awaiting_assignment')->whereJsonContains('metadata->business_callback_pending', true)))
             ->latest('id')->paginate(25)->withQueryString();
 
         return view('admin.finance.paid-orders', [
@@ -55,6 +59,25 @@ class PaidOrderController extends Controller
             'status' => $status,
             'statuses' => self::PAID_STATUSES,
         ]);
+    }
+
+    public function completeCallback(Request $request, Payment $payment, AuditService $audit): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $payment, $audit): void {
+            $order = $payment->consultation()->lockForUpdate()->firstOrFail();
+            abort_unless($payment->fresh()->status === 'captured' && $order->status === 'awaiting_assignment', 409);
+            if (! data_get($order->metadata, 'business_callback_pending')) {
+                return;
+            }
+            $order->update([
+                'expires_at' => now()->addSeconds((int) config('consultation.assignment_timeout_seconds', 180)),
+                'metadata' => [...$order->metadata, 'business_callback_pending' => false, 'business_callback_completed_at' => now()->toIso8601String()],
+            ]);
+            $audit->record('paid_order.business_callback_completed', $order::class, $order->id, null, [], $request->user());
+            AssignConsultation::dispatch($order->id)->afterCommit();
+        });
+
+        return back()->with('success', 'Callback recorded. Lawyer assignment has started.');
     }
 
     public function show(Payment $payment): View

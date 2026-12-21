@@ -79,6 +79,25 @@ class Consultation extends Model
             || (bool) data_get($this->price_snapshot, 'rules.custom_service.allow_upload');
     }
 
+    public function orderAnswers(): array
+    {
+        $stored = data_get($this->metadata, 'order_answers', []);
+        if ($stored !== [] || ! data_get($this->metadata, 'custom_service_id')) {
+            return $stored;
+        }
+
+        $fields = data_get($this->price_snapshot, 'rules.custom_service.fields', []);
+        $labels = array_column($fields, 'label');
+        if ($labels === []) {
+            return [];
+        }
+
+        $pattern = implode('|', array_map(fn (string $label): string => preg_quote($label, '~'), $labels));
+        preg_match_all('~\R{2,}('.$pattern.'):\R(.*?)(?=\R{2,}(?:'.$pattern.'):\R|\z)~s', (string) data_get($this->metadata, 'notes'), $matches, PREG_SET_ORDER);
+
+        return array_map(fn (array $match): array => ['label' => $match[1], 'value' => trim($match[2])], $matches);
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'customer_id');

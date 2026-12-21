@@ -72,6 +72,9 @@ class AuthService
                     'enrollment_year' => $data['enrollment_year'] ?? null,
                     'experience_years' => $data['experience_years'] ?? 0,
                     'bio' => $data['bio'] ?? null,
+                    'practice_courts' => $data['practice_courts'] ?? [],
+                    'high_court' => in_array('high', $data['practice_courts'] ?? [], true) ? ($data['high_court'] ?? null) : null,
+                    'court_district_id' => in_array('district', $data['practice_courts'] ?? [], true) ? ($data['court_district_id'] ?? null) : null,
                     'verification_status' => 'draft',
                     'is_active' => false,
                 ]);

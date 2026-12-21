@@ -96,7 +96,7 @@ class ConsultationController extends Controller
         $details = $resource->resolve($request);
         if ($request->user()->id === $consultation->customer_id
             || $request->user()->id === $consultation->lawyerProfile?->user_id) {
-            $details['order_answers'] = data_get($consultation->metadata, 'order_answers', []);
+            $details['order_answers'] = $consultation->orderAnswers();
         }
 
         return ApiResponse::success($details);

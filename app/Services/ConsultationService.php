@@ -546,6 +546,14 @@ class ConsultationService
                 ]);
             }
             $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
+            if (data_get($consultation->price_snapshot, 'rules.custom_service.featured_business')) {
+                $consultation->update([
+                    'expires_at' => null,
+                    'metadata' => [...$consultation->metadata, 'business_callback_pending' => true, 'business_callback_due_at' => now()->addHours(12)->toIso8601String()],
+                ]);
+
+                return;
+            }
             $this->publishAssignmentStatus($consultation, 'searching', 'Finding an expert lawyer.');
             $this->dispatchAssignment($consultation, false);
         });
@@ -553,7 +561,7 @@ class ConsultationService
 
     public function assignNext(Consultation $consultation): ?ConsultationOffer
     {
-        if ($consultation->status !== 'awaiting_assignment') {
+        if ($consultation->status !== 'awaiting_assignment' || data_get($consultation->metadata, 'business_callback_pending')) {
             return null;
         }
 
@@ -1419,6 +1427,7 @@ class ConsultationService
     public function retryWaitingAssignments(): void
     {
         Consultation::query()->where('status', 'awaiting_assignment')
+            ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->eachById(fn (Consultation $consultation) => $this->dispatchAssignment($consultation, false));
     }
@@ -1427,6 +1436,7 @@ class ConsultationService
     {
         $stale = Consultation::query()
             ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+            ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(function (Builder $query): void {
                 $query->where('expires_at', '<=', now())
                     ->orWhere(fn (Builder $instant) => $instant->where('mode', 'instant')

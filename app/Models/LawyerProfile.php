@@ -38,9 +38,16 @@ class LawyerProfile extends Model
         'consultation_modes',
         'public_phone',
         'practice_courts',
+        'high_court',
+        'court_district_id',
         'offered_service_ids',
         'approved_at',
     ];
+
+    public function courtDistrict(): BelongsTo
+    {
+        return $this->belongsTo(District::class, 'court_district_id');
+    }
 
     protected $casts = [
         'enrollment_year' => 'integer',

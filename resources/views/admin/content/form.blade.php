@@ -10,6 +10,9 @@
 
     <div class="admin-card p-4">
         <form method="POST" enctype="{{ $config['resource'] === 'banners' ? 'multipart/form-data' : 'application/x-www-form-urlencoded' }}" action="{{ $record ? route('admin.'.$config['resource'].'.update', $record) : route('admin.'.$config['resource'].'.store') }}">
+            @if ($config['resource'] === 'pages')
+                <p class="form-text">To show a policy in the client app, publish a page with the slug <code>terms-and-conditions</code>, <code>privacy-policy</code>, or <code>refund-and-cancellation-policy</code>. Enter the policy as plain text with blank lines between sections.</p>
+            @endif
             @csrf
             @if ($record)
                 @method('PUT')

@@ -30,7 +30,7 @@ class ProfileService
     {
         $profile = $user->lawyerProfile()->firstOrFail();
 
-        return $profile->load(['user.avatar', 'expertise', 'languages', 'serviceAreas', 'practiceState', 'practiceCity']);
+        return $profile->load(['user.avatar', 'expertise', 'languages', 'serviceAreas', 'practiceState', 'practiceCity', 'courtDistrict']);
     }
 
     public function updateLawyer(User $user, array $data): LawyerProfile
@@ -38,10 +38,20 @@ class ProfileService
         $profile = $user->lawyerProfile()->firstOrFail();
 
         return DB::transaction(function () use ($profile, $data): LawyerProfile {
+            $courts = $data['practice_courts'] ?? $profile->practice_courts ?? [];
+            if (! in_array('high', $courts, true)) {
+                $data['high_court'] = null;
+            }
+            if (! in_array('district', $courts, true)) {
+                $data['court_district_id'] = null;
+            }
+
             $profile->update(array_intersect_key($data, array_flip([
                 'display_name',
                 'public_phone',
                 'practice_courts',
+                'high_court',
+                'court_district_id',
                 'bar_registration_number',
                 'bar_council',
                 'enrollment_year',
@@ -150,28 +160,33 @@ class ProfileService
     public function publicLawyers(array $filters = [])
     {
         return LawyerProfile::query()
-            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
             ->withCount('publishedReviews as reviews_count')
             ->where('verification_status', 'approved')
             ->where('is_active', true)
             ->when(data_get($filters, 'court'), fn ($query, $court) => $query->whereJsonContains('practice_courts', $court))
+            ->when(data_get($filters, 'high_court'), fn ($query, $name) => $query->where('high_court', $name))
             ->when(data_get($filters, 'subcategory_id'), fn ($query, $id) => $query->whereHas('expertise', fn ($q) => $q->where('subcategory_id', $id)->where('is_active', true)))
             ->when(data_get($filters, 'category_id'), fn ($query, $id) => $query->whereHas('expertise.subcategory', fn ($q) => $q->where('category_id', $id)))
-            ->when(data_get($filters, 'state_id'), fn ($query, $id) => $query->where('practice_state_id', $id))
-            ->when(data_get($filters, 'district_id'), fn ($query, $id) => $query->whereHas(
-                'practiceCity',
-                fn ($query) => $query->where('district_id', $id),
-            ))
+            ->when(data_get($filters, 'state_id'), fn ($query, $id) => data_get($filters, 'court') === 'district'
+                ? $query->whereHas('courtDistrict', fn ($district) => $district->where('state_id', $id))
+                : $query->where('practice_state_id', $id))
+            ->when(data_get($filters, 'district_id'), fn ($query, $id) => data_get($filters, 'court') === 'district'
+                ? $query->where('court_district_id', $id)
+                : $query->whereHas(
+                    'practiceCity',
+                    fn ($query) => $query->where('district_id', $id),
+                ))
             ->when(data_get($filters, 'city_id'), fn ($query, $id) => $query->where('practice_city_id', $id))
             ->when(data_get($filters, 'min_experience_years'), fn ($query, $years) => $query->where('experience_years', '>=', $years))
             ->when(data_get($filters, 'max_experience_years'), fn ($query, $years) => $query->where('experience_years', '<=', $years))
             ->when(data_get($filters, 'min_rating'), fn ($query, $rating) => $query->where('average_rating', '>=', $rating))
             ->when(data_get($filters, 'language_code'), fn ($query, $code) => $query->whereHas('languages', fn ($q) => $q->where('language_code', $code)))
             ->when(data_get($filters, 'online_only'), fn ($query, $online) => $online
-                ? $query->whereHas('presence', fn ($q) => $q
-                    ->where('status', 'online')
-                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))))
-                : $query)
+                    ? $query->whereHas('presence', fn ($q) => $q
+                        ->where('status', 'online')
+                        ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))))
+                    : $query)
             ->when(data_get($filters, 'search'), fn ($query, $search) => $query->where('display_name', 'ilike', "%{$search}%"))
             ->when(data_get($filters, 'directory_term'), function ($query, string $term): void {
                 $pattern = '%'.addcslashes($term, '\\%_').'%';

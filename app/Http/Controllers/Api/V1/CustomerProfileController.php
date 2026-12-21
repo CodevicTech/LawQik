@@ -29,4 +29,17 @@ class CustomerProfileController extends Controller
 
         return ApiResponse::success(new CustomerProfileResource($profile->load('user.avatar')), 'Customer profile updated.');
     }
+
+    public function language(Request $request): JsonResponse
+    {
+        return ApiResponse::success(['language' => $request->user()->preferred_language]);
+    }
+
+    public function updateLanguage(Request $request): JsonResponse
+    {
+        $data = $request->validate(['language' => ['required', 'in:en,hi']]);
+        $request->user()->update(['preferred_language' => $data['language']]);
+
+        return $this->language($request);
+    }
 }

@@ -19,6 +19,7 @@ use App\Models\HomepageBanner;
 use App\Models\Language;
 use App\Models\ServiceFee;
 use App\Models\State;
+use App\Models\StaticPage;
 use App\Models\SystemSetting;
 use App\Services\CatalogService;
 use App\Support\ApiResponse;
@@ -28,6 +29,14 @@ use Illuminate\Http\Request;
 class CatalogController extends Controller
 {
     public function __construct(private readonly CatalogService $catalogService) {}
+
+    public function policy(string $slug): JsonResponse
+    {
+        $page = StaticPage::query()->where('slug', $slug)->where('is_published', true)
+            ->firstOrFail(['title', 'body']);
+
+        return ApiResponse::success($page->only(['title', 'body']));
+    }
 
     public function directory(): JsonResponse
     {

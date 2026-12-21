@@ -18,6 +18,11 @@ class NotificationService
      */
     public function notify(User $user, string $eventType, string $title, string $body, array $data = [], string $channel = 'in_app'): ?Notification
     {
+        $channelPreference = NotificationPreference::query()->where('user_id', $user->id)
+            ->where('event_type', '*')->where('channel', $channel)->value('is_enabled');
+        if ($channelPreference === false) {
+            return null;
+        }
         $enabled = NotificationPreference::query()
             ->where('user_id', $user->id)
             ->where('event_type', $eventType)
@@ -39,6 +44,19 @@ class NotificationService
         ]);
 
         dispatch(new DispatchNotification($notification->id));
+
+        if ($channel === 'in_app') {
+            $channels = NotificationPreference::query()->where('user_id', $user->id)
+                ->where('event_type', '*')->where('is_enabled', true)->whereIn('channel', ['push', 'email', 'sms'])
+                ->pluck('channel');
+            foreach ($channels as $deliveryChannel) {
+                if (($deliveryChannel === 'push' && config('services.fcm.project') && config('services.fcm.account'))
+                    || ($deliveryChannel === 'email' && $user->email_verified_at && ! in_array(config('mail.default'), ['log', 'array'], true))
+                    || ($deliveryChannel === 'sms' && $user->phone_verified_at && $user->phone_e164 && config('services.otp.sms_endpoint'))) {
+                    $this->notify($user, $eventType, $title, $body, [...$data, 'mirrored_delivery' => true], $deliveryChannel);
+                }
+            }
+        }
 
         return $notification;
     }

@@ -79,6 +79,7 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
             Route::get('/paid-orders', [PaidOrderController::class, 'index'])->name('paid-orders.index');
             Route::get('/paid-orders/{payment}', [PaidOrderController::class, 'show'])->name('paid-orders.show');
             Route::post('/paid-orders/{payment}/assign', [PaidOrderController::class, 'assign'])->name('paid-orders.assign');
+            Route::post('/paid-orders/{payment}/complete-callback', [PaidOrderController::class, 'completeCallback'])->name('paid-orders.complete-callback');
             Route::post('/paid-orders/{payment}/close', [PaidOrderController::class, 'close'])->name('paid-orders.close');
             Route::get('/consultation-base-prices', [PricingController::class, 'basePrices'])->name('pricing.base');
             Route::put('/consultation-base-prices', [PricingController::class, 'updateBasePrices'])->name('pricing.base.update');

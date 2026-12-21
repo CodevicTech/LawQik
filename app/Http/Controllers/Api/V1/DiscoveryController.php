@@ -12,6 +12,7 @@ use App\Models\LawyerProfile;
 use App\Services\AvailabilityService;
 use App\Services\ProfileService;
 use App\Support\ApiResponse;
+use App\Support\PracticeCourts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,7 @@ class DiscoveryController extends Controller
         $filters = $request->validate([
             'state_id' => ['sometimes', 'nullable', 'integer', 'exists:states,id'],
             'district_id' => ['sometimes', 'nullable', 'integer', 'exists:districts,id'],
+            'high_court' => ['sometimes', 'in:'.implode(',', PracticeCourts::HIGH_COURTS)],
             'court' => ['sometimes', 'in:supreme,high,district'],
             'city_id' => ['sometimes', 'nullable', 'integer', 'exists:cities,id'],
             'category_id' => ['sometimes', 'nullable', 'integer', 'exists:expertise_categories,id'],
@@ -66,7 +68,7 @@ class DiscoveryController extends Controller
         $profiles = LawyerProfile::query()
             ->whereIn('id', DB::table('saved_lawyers')->select('lawyer_profile_id')->where('user_id', $request->user()->id))
             ->where('verification_status', 'approved')->where('is_active', true)
-            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
             ->withCount(['publishedReviews as reviews_count'])->orderBy('display_name')->get();
 
         foreach ($profiles as $profile) {
@@ -97,7 +99,7 @@ class DiscoveryController extends Controller
         $profile->setAttribute('is_saved', $viewer && DB::table('saved_lawyers')
             ->where('user_id', $viewer->id)->where('lawyer_profile_id', $profile->id)->exists());
 
-        $profile->loadMissing(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
+        $profile->loadMissing(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
             ->loadCount(['publishedReviews as reviews_count']);
 
         $delays = $profile->consultations()->where('mode', 'instant')->whereNotNull('accepted_at')

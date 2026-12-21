@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\V1\VerificationController;
 use App\Http\Controllers\Api\V1\WebhookController;
 use App\Http\Controllers\Api\V1\WrittenAdviceOrderController;
 use App\Support\ApiResponse;
+use App\Support\PracticeCourts;
 use Illuminate\Support\Facades\Route;
 
 $apiVersion = config('api.version', 'v1');
@@ -114,6 +115,7 @@ Route::prefix(config('api.version', 'v1'))
         Route::get('/categories/{category}/subcategories', [CatalogController::class, 'subcategories']);
         Route::get('/subcategories/{subcategory}', [CatalogController::class, 'subcategory']);
         Route::get('/locations/countries', [CatalogController::class, 'countries']);
+        Route::get('/courts/high', fn () => ApiResponse::success(PracticeCourts::HIGH_COURTS));
         Route::get('/locations/states', [CatalogController::class, 'states']);
         Route::get('/locations/states/{state}/districts', [CatalogController::class, 'districts']);
         Route::get('/locations/districts/{district}/cities', [CatalogController::class, 'cities']);
@@ -123,6 +125,8 @@ Route::prefix(config('api.version', 'v1'))
         Route::get('/instant-consultation-activity', [CatalogController::class, 'instantConsultationActivity']);
         Route::get('/apps/{app}/contacts', [CatalogController::class, 'appContacts'])->whereIn('app', ['client', 'lawyer']);
         Route::get('/banners', [CatalogController::class, 'banners']);
+        Route::get('/policies/{slug}', [CatalogController::class, 'policy'])
+            ->whereIn('slug', ['terms-and-conditions', 'privacy-policy', 'refund-and-cancellation-policy']);
 
         Route::get('/lawyers/search', [DiscoveryController::class, 'search']);
         Route::get('/lawyers/{lawyer}', [DiscoveryController::class, 'show']);
@@ -158,6 +162,8 @@ Route::prefix(config('api.version', 'v1'))
             Route::prefix('customer')->group(function (): void {
                 Route::get('/profile', [CustomerProfileController::class, 'show']);
                 Route::put('/profile', [CustomerProfileController::class, 'update']);
+                Route::get('/language', [CustomerProfileController::class, 'language'])->middleware('role:customer');
+                Route::put('/language', [CustomerProfileController::class, 'updateLanguage'])->middleware('role:customer');
             });
 
             Route::prefix('lawyer')->middleware('role:lawyer')->group(function (): void {

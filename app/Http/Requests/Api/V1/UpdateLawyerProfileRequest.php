@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Support\PracticeCourts;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,6 +16,9 @@ class UpdateLawyerProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'high_court' => [Rule::requiredIf(fn () => in_array('high', (array) $this->input('practice_courts'), true) && $this->has('high_court')), 'nullable', Rule::in(PracticeCourts::HIGH_COURTS)],
+            'court_district_id' => [Rule::requiredIf(fn () => in_array('district', (array) $this->input('practice_courts'), true) && $this->has('court_district_id')), 'nullable', 'integer', Rule::exists('districts', 'id')->where('is_active', true)],
+
             'display_name' => ['sometimes', 'string', 'max:150'],
             'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
             'practice_courts' => ['sometimes', 'array', 'max:3'],
