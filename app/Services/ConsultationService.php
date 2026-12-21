@@ -757,6 +757,7 @@ class ConsultationService
                 'offer_id' => $offer->id,
                 'subcategory_id' => $locked->subcategory_id,
                 'mode' => $locked->mode,
+                'consultation_type' => $locked->consultationType->code,
                 'expires_at' => $offer->expires_at?->toIso8601String(),
                 'score' => $offer->score,
             ];
@@ -1253,6 +1254,9 @@ class ConsultationService
         }
 
         $consultation->status = $status;
+        if (in_array($status, self::TERMINAL_CONSULTATION_STATUSES, true)) {
+            LawyerBusySlot::query()->where('consultation_id', $consultation->id)->delete();
+        }
         $this->recordEvent($consultation, $actorType, $actorId, 'status_changed', $from, $status);
 
         return true;
@@ -1993,8 +1997,16 @@ class ConsultationService
                 $meta = $locked->metadata ?? [];
                 unset($meta['callback_requested_at'], $meta['missed_at']);
                 $locked->update(['metadata' => $meta]);
-                $this->notificationService->notify($locked->customer, 'call.incoming', 'Incoming '.$mode.' call',
-                    'Open LawQik to answer.', ['call' => $session->public_id], 'push');
+                if (config('services.fcm.project') && config('services.fcm.account')) {
+                    DB::afterCommit(function () use ($locked, $mode, $session): void {
+                        try {
+                            $this->notificationService->notify($locked->customer, 'call.incoming', 'Incoming '.$mode.' call',
+                                'Open LawQik to answer.', ['call' => $session->public_id], 'push');
+                        } catch (\Throwable $error) {
+                            report($error);
+                        }
+                    });
+                }
             }
             if (data_get($locked->metadata, 'callback_pending') && ! empty($signal['sdp'])
                 && $actor->id === $locked->lawyerProfile?->user_id) {
@@ -2091,34 +2103,37 @@ class ConsultationService
         }
         $this->assertCallActionAllowed($consultation);
 
-        $session = $this->activeCallSession($consultation, 'No active call invitation.');
+        return DB::transaction(function () use ($actor, $consultation, $signal): CallSession {
+            $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            $this->assertCallActionAllowed($locked);
+            $session = $this->activeCallSession($locked, 'No active call invitation.');
+            $metadata = $session->metadata ?? [];
+            if ($session->status === 'connected' && isset($metadata['answer_sdp']) && $metadata['answer_sdp'] === ($signal['sdp'] ?? null)) {
+                return $session;
+            }
+            if ($session->status !== 'ringing') {
+                throw ApiException::conflict('This call invitation is no longer answerable.', 'CALL_NOT_ALLOWED');
+            }
 
-        if (! in_array($session->status, ['ringing', 'connected'], true)) {
-            throw ApiException::conflict('This call invitation is no longer answerable.', 'CALL_NOT_ALLOWED');
-        }
+            $metadata['answer_sdp'] = $signal['sdp'] ?? null;
+            $session->update([
+                'metadata' => $metadata,
+                'status' => 'connected',
+                'started_at' => now(),
+                'connected_at' => now(),
+            ]);
+            CallParticipant::query()->where('call_session_id', $session->id)->where('user_id', $actor->id)
+                ->update(['joined_at' => now()]);
 
-        $metadata = $session->metadata ?? [];
-        if (! empty($signal['sdp'])) {
-            $metadata['answer_sdp'] = $signal['sdp'];
-        }
-        $updates = ['metadata' => $metadata];
-        if ($session->status === 'ringing') {
-            $updates['status'] = 'connected';
-            $updates['started_at'] = now();
-            $updates['connected_at'] = now();
-        }
-        $session->update($updates);
-        CallParticipant::query()->where('call_session_id', $session->id)->where('user_id', $actor->id)
-            ->update(['joined_at' => now()]);
+            event(new CallSignaling($locked->id, 'CallAnswered', [
+                'call_public_id' => $session->public_id,
+                'user_id' => $actor->id,
+                'type' => 'answer',
+                'sdp' => $signal['sdp'] ?? null,
+            ]));
 
-        event(new CallSignaling($consultation->id, 'CallAnswered', [
-            'call_public_id' => $session->public_id,
-            'user_id' => $actor->id,
-            'type' => 'answer',
-            'sdp' => $signal['sdp'] ?? null,
-        ]));
-
-        return $session->fresh();
+            return $session->fresh();
+        });
     }
 
     public function expireRingingCalls(): void

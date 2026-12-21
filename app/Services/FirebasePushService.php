@@ -29,8 +29,9 @@ class FirebasePushService
 
         $token = Cache::remember('fcm.access.'.hash('sha256', $json), 3000, fn () => $this->authorize($json));
 
-        $data = ['notification_id' => (string) $notification->id];
+        $data = ['notification_id' => (string) $notification->id, 'event' => $notification->event_type];
         $incoming = $notification->event_type === 'call.incoming';
+        $offerTitle = null;
         if ($incoming) {
             $call = \App\Models\CallSession::query()->where('public_id', $notification->data['call'])
                 ->where('status', 'ringing')->first();
@@ -40,7 +41,20 @@ class FirebasePushService
             $data['call'] = $call->public_id;
         }
         if ($notification->event_type === 'offer.received' && data_get($notification->data, 'offer_id')) {
+            $offer = \App\Models\ConsultationOffer::query()->find(data_get($notification->data, 'offer_id'));
+            if (! $offer || $offer->status !== 'offered' || ! $offer->expires_at?->isFuture()) {
+                return;
+            }
             $data['offer_id'] = (string) data_get($notification->data, 'offer_id');
+            $offerTitle = match (data_get($notification->data, 'consultation_type')) {
+                'chat' => 'New chat request',
+                'voice' => 'New audio consultation request',
+                'video' => 'New video consultation request',
+                default => 'New consultation request',
+            };
+        }
+        if ($notification->event_type === 'consultation.accepted' && data_get($notification->data, 'consultation_id')) {
+            $data['consultation_id'] = (string) data_get($notification->data, 'consultation_id');
         }
 
         $delivered = false;
@@ -49,11 +63,12 @@ class FirebasePushService
                 'https://fcm.googleapis.com/v1/projects/'.rawurlencode($project).'/messages:send',
                 ['message' => [
                     'token' => $device->token,
-                    'notification' => ['title' => $incoming ? $notification->title : 'LawQik',
-                        'body' => $incoming ? 'Tap to answer in LawQik' : 'Open the app to view your notification.'],
+                    'notification' => ['title' => $incoming ? $notification->title : ($offerTitle ?? 'LawQik'),
+                        'body' => $incoming ? 'Tap to answer in LawQik' : ($offerTitle ? 'Tap to review the request in LawQik.' : 'Open the app to view your notification.')],
                     ...($incoming ? ['android' => ['priority' => 'HIGH', 'ttl' => '15s',
                         'notification' => ['channel_id' => 'lawqik_calls', 'tag' => 'lawqik_call',
                             'visibility' => 'PRIVATE', 'default_vibrate_timings' => true]]] : []),
+                    ...($offerTitle ? ['android' => ['priority' => 'HIGH', 'ttl' => '20s']] : []),
                     'data' => $data,
                 ]],
             );
