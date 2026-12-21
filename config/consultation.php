@@ -8,6 +8,7 @@ return [
     'wait_hold_seconds' => (int) env('WAIT_HOLD_SECONDS', 120),
     'max_offers_per_consultation' => (int) env('MAX_OFFERS_PER_CONSULTATION', 5),
     'assignment_timeout_seconds' => (int) env('ASSIGNMENT_TIMEOUT_SECONDS', 180),
+    'instant_call_start_timeout_seconds' => (int) env('INSTANT_CALL_START_TIMEOUT_SECONDS', 90),
     'max_concurrent_consultations' => (int) env('MAX_CONCURRENT_CONSULTATIONS', 3),
     'presence_ttl_seconds' => (int) env('PRESENCE_TTL_SECONDS', 90),
     'assignment' => [

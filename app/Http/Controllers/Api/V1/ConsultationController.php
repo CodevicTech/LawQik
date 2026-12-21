@@ -200,6 +200,7 @@ class ConsultationController extends Controller
             ])
             ->where('lawyer_profile_id', $profile->id)
             ->where('status', 'offered')
+            ->whereHas('consultation', fn ($query) => $query->where('status', 'offer_sent'))
             ->where('expires_at', '>', now())
             ->latest()
             ->paginate((int) config('api.pagination.default_per_page', 20));
@@ -222,6 +223,11 @@ class ConsultationController extends Controller
             'consultation_public_id' => $consultation->public_id,
             'status' => $consultation->status,
             'assignment_attempts' => $consultation->assignment_attempts,
+            'callback_due_at' => data_get($consultation->metadata, 'callback_pending')
+                ? data_get($consultation->metadata, 'callback_due_at')
+                : null,
+            'replacing_lawyer' => $consultation->lawyer_profile_id === null
+                && data_get($consultation->metadata, 'callback_previous_lawyer') !== null,
             'latest_offer' => $consultation->offers()->latest('id')->first(),
             'wait_decision' => $waitRequest === null ? null : [
                 'customer_decision' => $waitRequest->customer_decision,

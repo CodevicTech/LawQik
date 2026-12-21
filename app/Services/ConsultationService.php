@@ -889,11 +889,16 @@ class ConsultationService
                 $lockedConsultation->lawyer_profile_id = $freshProfile->id;
                 $this->transition($lockedConsultation, 'accepted', 'lawyer', $freshProfile->user_id, 'offer_sent');
                 if (! $scheduled && in_array($lockedConsultation->consultationType?->code, ['voice', 'video'], true)) {
-                    $lockedConsultation->update(['metadata' => array_merge($lockedConsultation->metadata ?? [], ['callback_pending' => true])]);
+                    $automatic = $this->canReplaceUnstartedCall($lockedConsultation);
+                    $seconds = $automatic ? max(30, (int) config('consultation.instant_call_start_timeout_seconds', 90)) : 1800;
+                    $lockedConsultation->update(['metadata' => array_merge($lockedConsultation->metadata ?? [], [
+                        'callback_pending' => true,
+                        'callback_due_at' => now()->addSeconds($seconds)->toIso8601String(),
+                    ])]);
                     $this->notificationService->notify(
                         $freshProfile->user,
                         'consultation.callback_due',
-                        'Call the client within 30 minutes',
+                        $automatic ? 'Call the client now' : 'Call the client within 30 minutes',
                         'Open the accepted consultation and call the client before the callback deadline.',
                         ['consultation_id' => $lockedConsultation->public_id],
                     );
@@ -1125,10 +1130,16 @@ class ConsultationService
             if (in_array($from, self::TERMINAL_CONSULTATION_STATUSES, true)) {
                 throw ApiException::conflict('This consultation can no longer be cancelled.', 'CONSULTATION_NOT_CANCELLABLE');
             }
+            if ($data['reason_code'] === 'customer_cancelled_matching' && ! in_array($from, self::ACTIVE_ASSIGNMENT_STATUSES, true)) {
+                throw ApiException::conflict('The booking status has changed. Review the booking before cancelling.', 'CONSULTATION_STALE');
+            }
 
             $payment = $locked->payments()->where('status', 'captured')->latest('id')->first();
             $terms = $this->refundTerms($locked, $payment === null ? 0 : (int) $payment->total_minor);
-            $refundMinor = $locked->started_at === null && $payment !== null ? $terms['refund_minor'] : 0;
+            $started = in_array($locked->consultationType?->code, ['voice', 'video'], true)
+                ? $locked->callSessions()->whereNotNull('connected_at')->exists()
+                : $locked->started_at !== null;
+            $refundMinor = ! $started && $payment !== null ? $terms['refund_minor'] : 0;
 
             ConsultationCancellation::query()->create([
                 'consultation_id' => $locked->id,
@@ -1136,7 +1147,7 @@ class ConsultationService
                 'actor_id' => $actor->id,
                 'reason_code' => $data['reason_code'],
                 'reason_text' => $data['reason_text'] ?? null,
-                'fee_minor' => $locked->started_at === null ? $terms['fee_minor'] : 0,
+                'fee_minor' => ! $started ? $terms['fee_minor'] : 0,
                 'refund_minor' => $refundMinor,
                 'currency' => $locked->currency,
             ]);
@@ -1392,17 +1403,35 @@ class ConsultationService
 
     public function reassignMissedCallbacks(): void
     {
-        $deadline = now()->subMinutes(30);
         Consultation::query()->whereIn('status', ['accepted', 'active'])
-            ->where('accepted_at', '<=', $deadline)
+            ->where('accepted_at', '<=', now()->subSeconds(30))
             ->whereJsonContains('metadata->callback_pending', true)
-            ->eachById(function (Consultation $consultation) use ($deadline): void {
-                DB::transaction(function () use ($consultation, $deadline): void {
+            ->eachById(function (Consultation $consultation): void {
+                if ($this->callbackDeadline($consultation)?->isFuture() !== false) {
+                    return;
+                }
+                DB::transaction(function () use ($consultation): void {
                     $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
                     if (! in_array($locked->status, ['accepted', 'active'], true)
-                        || $locked->accepted_at === null || $locked->accepted_at->gt($deadline)
+                        || $this->callbackDeadline($locked)?->isFuture() !== false
                         || ! data_get($locked->metadata, 'callback_pending')
                         || $locked->lawyer_profile_id === null) {
+                        return;
+                    }
+
+                    if (! $this->canReplaceUnstartedCall($locked)
+                        || $locked->callSessions()->whereNotNull('connected_at')->exists()) {
+                        $locked->update(['metadata' => [
+                            ...$locked->metadata,
+                            'callback_pending' => false,
+                            'missed_at' => now()->toIso8601String(),
+                        ]]);
+                        $this->notificationService->notify(
+                            $locked->customer, 'call.missed', 'Your consultation has not started',
+                            'Open Consult to request a callback or review your booking.',
+                            ['consultation' => $locked->public_id],
+                        );
+
                         return;
                     }
 
@@ -1413,6 +1442,7 @@ class ConsultationService
                     $locked->update([
                         'metadata' => array_merge($locked->metadata, [
                             'callback_pending' => false,
+                            'callback_due_at' => null,
                             'callback_previous_lawyer' => $locked->lawyer_profile_id,
                         ]),
                         'lawyer_profile_id' => null,
@@ -1519,6 +1549,20 @@ class ConsultationService
                 ],
             );
         });
+    }
+
+    private function canReplaceUnstartedCall(Consultation $consultation): bool
+    {
+        return $consultation->mode === 'instant'
+            && ! data_get($consultation->metadata, 'preferred_lawyer_profile_id')
+            && ! $this->isDocumentSupport($consultation);
+    }
+
+    private function callbackDeadline(Consultation $consultation): ?CarbonImmutable
+    {
+        $deadline = data_get($consultation->metadata, 'callback_due_at');
+
+        return $deadline ? CarbonImmutable::parse($deadline) : $consultation->accepted_at?->toImmutable()->addMinutes(30);
     }
 
     private function expireOffer(ConsultationOffer $offer, string $reason): bool
@@ -1977,7 +2021,8 @@ class ConsultationService
         return DB::transaction(function () use ($actor, $consultation, $signal): CallSession {
             $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
             if (data_get($locked->metadata, 'callback_pending')
-                && $locked->accepted_at?->lte(now()->subMinutes(30))) {
+                && $this->canReplaceUnstartedCall($locked)
+                && $this->callbackDeadline($locked)?->isFuture() === false) {
                 throw ApiException::conflict('The callback window has expired.', 'CALLBACK_EXPIRED');
             }
             if ($actor->id !== $locked->lawyerProfile?->user_id) {
@@ -2111,16 +2156,21 @@ class ConsultationService
             if ($session->status === 'connected' && isset($metadata['answer_sdp']) && $metadata['answer_sdp'] === ($signal['sdp'] ?? null)) {
                 return $session;
             }
-            if ($session->status !== 'ringing') {
+            $reconnect = $session->status === 'connected'
+                && ! empty($metadata['offer_sdp'])
+                && empty($metadata['answer_sdp']);
+            if ($session->status !== 'ringing' && ! $reconnect) {
                 throw ApiException::conflict('This call invitation is no longer answerable.', 'CALL_NOT_ALLOWED');
             }
 
             $metadata['answer_sdp'] = $signal['sdp'] ?? null;
             $session->update([
                 'metadata' => $metadata,
-                'status' => 'connected',
-                'started_at' => now(),
-                'connected_at' => now(),
+                ...($reconnect ? [] : [
+                    'status' => 'connected',
+                    'started_at' => now(),
+                    'connected_at' => now(),
+                ]),
             ]);
             CallParticipant::query()->where('call_session_id', $session->id)->where('user_id', $actor->id)
                 ->update(['joined_at' => now()]);
