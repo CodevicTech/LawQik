@@ -12,12 +12,15 @@ use App\Models\Consultation;
 use App\Models\ConsultationOffer;
 use App\Models\ConsultationReview;
 use App\Models\LawyerProfile;
+use App\Models\LawyerServiceRequest;
 use App\Models\ServiceFee;
 use App\Services\CatalogService;
+use App\Services\LawyerServiceApproval;
 use App\Services\ProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class LawyerProfileController extends Controller
 {
@@ -37,6 +40,8 @@ class LawyerProfileController extends Controller
         $expertise = $profile->expertise()->where('is_active', true)->pluck('subcategory_id')->all();
 
         return ApiResponse::success([
+            'enable_requests' => LawyerServiceRequest::query()->where('lawyer_profile_id', $profile->id)
+                ->get(['service_key', 'status', 'reason']),
             'services' => $services->map(fn (ServiceFee $fee) => [
                 ...$fee->catalogueEntry(),
                 'eligible' => in_array($fee->subcategory_id, $expertise),
@@ -44,6 +49,29 @@ class LawyerProfileController extends Controller
             ]),
             'standard_services' => $this->standardServices($profile),
         ]);
+    }
+
+    public function requestService(Request $request, LawyerServiceApproval $approval): JsonResponse
+    {
+        $data = $request->validate(['service_key' => ['required', 'string', 'max:120']]);
+        $profile = $this->profileService->ownLawyerProfile($request->user());
+        $service = $approval->resolve($data['service_key']);
+        if (! $service) {
+            throw ApiException::validation('This service is no longer available.');
+        }
+
+        DB::transaction(function () use ($profile, $data, $service): void {
+            LawyerProfile::query()->lockForUpdate()->findOrFail($profile->id);
+            if ($profile->expertise()->where('subcategory_id', $service['area'])->where('is_active', true)->exists()) {
+                throw ApiException::validation('You can enable this service in your preferences.');
+            }
+            LawyerServiceRequest::query()->updateOrCreate(
+                ['lawyer_profile_id' => $profile->id, 'service_key' => $data['service_key']],
+                ['status' => 'pending', 'reason' => null, 'reviewed_by' => null],
+            );
+        });
+
+        return ApiResponse::success([], 'Service request sent.');
     }
 
     private function standardServices(LawyerProfile $profile): array

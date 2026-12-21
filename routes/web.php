@@ -308,6 +308,8 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
             Route::put('/api-settings', [ApiServiceSettingsController::class, 'update'])->name('api-settings.update');
 
             Route::get('/lawyer-price-requests', [LawyerPriceRequestController::class, 'index'])->name('lawyer-price-requests.index');
+            Route::get('/lawyer-service-requests', [\App\Http\Controllers\Admin\LawyerServiceRequestController::class, 'index'])->name('lawyer-service-requests.index');
+            Route::post('/lawyer-service-requests/{serviceRequest}/review', [\App\Http\Controllers\Admin\LawyerServiceRequestController::class, 'review'])->name('lawyer-service-requests.review');
             Route::post('/lawyer-price-requests/{priceRequest}/review', [LawyerPriceRequestController::class, 'review'])
                 ->name('lawyer-price-requests.review');
 

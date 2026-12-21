@@ -171,6 +171,7 @@ Route::prefix(config('api.version', 'v1'))
                 Route::put('/profile', [LawyerProfileController::class, 'update']);
                 Route::get('/offered-services', [LawyerProfileController::class, 'offeredServices']);
                 Route::put('/offered-services', [LawyerProfileController::class, 'saveOfferedServices']);
+                Route::post('/offered-services/requests', [LawyerProfileController::class, 'requestService'])->middleware('throttle:10,1');
                 Route::put('/expertise', [LawyerProfileController::class, 'updateExpertise']);
                 Route::put('/languages', [LawyerProfileController::class, 'updateLanguages']);
                 Route::put('/service-areas', [LawyerProfileController::class, 'updateServiceAreas']);

@@ -166,6 +166,11 @@
         <a class="nav-link {{ request()->is('admin/lawyer-price-requests*') ? 'active' : '' }}" href="{{ route('admin.lawyer-price-requests.index') }}">
             <i class="bi bi-cash-stack"></i><span>Lawyer price requests</span>
         </a>
+        @if (auth()->user()->hasRole('admin'))
+            <a class="nav-link {{ request()->is('admin/lawyer-service-requests*') ? 'active' : '' }}" href="{{ route('admin.lawyer-service-requests.index') }}">
+                <i class="bi bi-list-check"></i><span>Lawyer service requests</span>
+            </a>
+        @endif
         <a class="nav-link {{ request()->is('admin/pricing/minimum*') ? 'active' : '' }}" href="{{ route('admin.pricing.minimum') }}">
             <i class="bi bi-cash-coin"></i><span>Chat minimum price</span>
         </a>

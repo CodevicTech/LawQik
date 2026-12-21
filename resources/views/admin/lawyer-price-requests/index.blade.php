@@ -8,6 +8,7 @@
             <h1 class="page-title h3 mb-1">Lawyer price requests</h1>
             <p class="page-subtitle mb-0">Review lawyer-requested consulting prices. Approval activates the lawyer-scoped rate for fixed sessions.</p>
         </div>
+        <a href="{{ route('admin.lawyer-service-requests.index') }}" class="btn btn-outline-navy">Review service requests</a>
         <a href="{{ route('admin.pricing.minimum') }}" class="btn btn-outline-navy"><i class="bi bi-cash-coin me-2"></i>Chat minimum price</a>
     </div>
 
