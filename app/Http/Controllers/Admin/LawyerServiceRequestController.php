@@ -14,11 +14,12 @@ use Illuminate\View\View;
 
 class LawyerServiceRequestController extends Controller
 {
-    public function index(LawyerServiceApproval $approval): View
+    public function index(Request $request, LawyerServiceApproval $approval): View
     {
         $requests = LawyerServiceRequest::query()->with('lawyerProfile')
+            ->when($request->integer('lawyer_profile_id') > 0, fn ($query) => $query->where('lawyer_profile_id', $request->integer('lawyer_profile_id')))
             ->orderByRaw("case when status = 'pending' then 0 else 1 end")
-            ->latest('updated_at')->paginate(25);
+            ->latest('updated_at')->paginate(25)->withQueryString();
         $services = $requests->getCollection()->pluck('service_key')->unique()
             ->mapWithKeys(fn ($key) => [$key => $approval->resolve($key)]);
 
@@ -58,6 +59,9 @@ class LawyerServiceRequestController extends Controller
                 'reason' => $data['reason'] ?? null,
                 'reviewed_by' => $request->user()->id,
             ]);
+            app(\App\Services\AuditService::class)->record('lawyer.service_reviewed',
+                LawyerServiceRequest::class, $row->id, ['status' => 'pending'],
+                ['service_key' => $row->service_key, 'status' => $row->status, 'reason' => $row->reason], $request->user());
             app(\App\Services\NotificationService::class)->notify(
                 $profile->user, 'lawyer.service_reviewed', 'Service request reviewed',
                 'Open Services I offer to view the decision.', ['service_key' => $row->service_key],

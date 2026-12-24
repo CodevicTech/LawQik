@@ -3,6 +3,13 @@
 @section('title', 'Lawyer detail')
 
 @section('content')
+    @php
+        $ist = fn ($date) => $date ? \Illuminate\Support\Carbon::parse($date)->setTimezone('Asia/Kolkata')->format('d M Y, g:i A').' IST' : '—';
+        $label = fn ($value) => str($value ?? 'Unknown')->replace('_', ' ')->headline();
+        $money = fn ($amount, $currency = 'INR') => ($currency === 'INR' ? '₹' : $currency.' ').number_format($amount / 100, 2);
+        $orderRoutes = ['consultations' => 'admin.consultations.show', 'Written advice' => 'admin.written-advice.show',
+            'Document analysis' => 'admin.document-analysis.show', 'Drafting' => 'admin.drafting.show'];
+    @endphp
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
             <h1 class="page-title h3 mb-1">{{ $lawyer->display_name }}</h1>
@@ -13,6 +20,14 @@
             <a href="{{ route('admin.lawyers.index') }}" class="btn btn-light border">Back</a>
         </div>
     </div>
+
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Lawyer details">
+        <a class="btn btn-light border" href="#profile">Profile</a>
+        <a class="btn btn-light border" href="#services">Services and requests</a>
+        <a class="btn btn-light border" href="#orders">Orders and offers</a>
+        <a class="btn btn-light border" href="#finances">Wallet and payments</a>
+        <a class="btn btn-light border" href="#reviews">Reviews and ratings</a>
+    </nav>
 
     @if(auth()->user()->hasRole('admin'))
         @php($disabled = in_array($lawyer->user?->status, ['suspended', 'banned'], true))
@@ -32,13 +47,24 @@
         </div>
     @endif
 
-    <div class="row g-3">
+    <div class="row g-3 mb-4" id="profile">
         <div class="col-lg-8">
             <div class="admin-card mb-3">
                 <div class="admin-card-header"><h5>Professional details</h5></div>
                 <div class="table-responsive">
                     <table class="admin-table">
                         <tbody>
+                            <tr><th>Account name</th><td>{{ $lawyer->user?->name ?? '—' }}</td></tr>
+                            <tr><th>Username</th><td>{{ $lawyer->user?->username ?? '—' }}</td></tr>
+                            <tr><th>Public phone</th><td>{{ $lawyer->public_phone ?? '—' }}</td></tr>
+                            <tr><th>Last active</th><td>{{ $ist($lawyer->user?->last_active_at) }}</td></tr>
+                            <tr><th>Last login</th><td>{{ $ist($lawyer->user?->last_login_at) }}</td></tr>
+                            <tr><th>Last presence heartbeat</th><td>{{ $ist($lawyer->presence?->last_seen_at) }}</td></tr>
+                            <tr><th>Reported presence</th><td>{{ $label($lawyer->presence?->status ?? 'offline') }}</td></tr>
+                            <tr><th>Registration</th><td>{{ $ist($lawyer->user?->created_at) }}</td></tr>
+                            <tr><th>Approved on</th><td>{{ $ist($lawyer->approved_at) }}</td></tr>
+                            <tr><th>Courts</th><td>{{ implode(', ', array_map('ucfirst', $lawyer->practice_courts ?? [])) ?: '—' }}{{ $lawyer->high_court ? ' · '.$lawyer->high_court : '' }}{{ $lawyer->courtDistrict ? ' · '.$lawyer->courtDistrict->name : '' }}</td></tr>
+                            <tr><th>Biography</th><td class="text-break">{{ $lawyer->bio ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Bar registration</th><td>{{ $lawyer->bar_registration_number ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Bar council</th><td>{{ $lawyer->bar_council ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Enrollment year</th><td>{{ $lawyer->enrollment_year ?? '—' }}</td></tr>
@@ -119,4 +145,5 @@
             </div>
         </div>
     </div>
+    @include('admin.lawyers.activity')
 @endsection

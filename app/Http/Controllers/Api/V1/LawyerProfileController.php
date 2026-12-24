@@ -65,10 +65,15 @@ class LawyerProfileController extends Controller
             if ($profile->expertise()->where('subcategory_id', $service['area'])->where('is_active', true)->exists()) {
                 throw ApiException::validation('You can enable this service in your preferences.');
             }
-            LawyerServiceRequest::query()->updateOrCreate(
+            $row = LawyerServiceRequest::query()->updateOrCreate(
                 ['lawyer_profile_id' => $profile->id, 'service_key' => $data['service_key']],
                 ['status' => 'pending', 'reason' => null, 'reviewed_by' => null],
             );
+            if ($row->wasRecentlyCreated || $row->wasChanged('status')) {
+                app(\App\Services\AuditService::class)->record('lawyer.service_requested',
+                    LawyerServiceRequest::class, $row->id, null,
+                    ['service_key' => $row->service_key, 'service_title' => $service['title'], 'status' => 'pending'], $profile->user);
+            }
         });
 
         return ApiResponse::success([], 'Service request sent.');
