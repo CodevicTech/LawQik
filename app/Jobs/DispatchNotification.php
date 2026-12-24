@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Models\Notification;
 use App\Models\NotificationPreference;
 use App\Models\User;
+use App\Services\ApiServiceSettingsService;
 use App\Services\FirebasePushService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -64,16 +65,17 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
         }
 
         if ($notification->channel === 'push') {
-            app(\App\Services\ApiServiceSettingsService::class)->applyRuntimeOverrides();
+            app(ApiServiceSettingsService::class)->applyRuntimeOverrides();
             $push->send($notification);
         }
         if (in_array($notification->channel, ['email', 'sms'], true)) {
-            app(\App\Services\ApiServiceSettingsService::class)->applyRuntimeOverrides();
+            app(ApiServiceSettingsService::class)->applyRuntimeOverrides();
             $recipient = User::query()->findOrFail($notification->user_id);
-            $message = 'You have a new LawQik update. Open LawQik to view it.';
+            $message = $notification->event_type === 'verification.activated' ? 'Your LawQik lawyer profile is active. Sign in to manage your services and accept consultations.' : 'You have a new LawQik update. Open LawQik to view it.';
             if ($notification->channel === 'email') {
-                if (! $recipient->email_verified_at || ! $recipient->email || in_array(config('mail.default'), ['log','array'], true)) {
-                    $notification->update(['status'=>'failed']);
+                if (! $recipient->email_verified_at || ! $recipient->email || in_array(config('mail.default'), ['log', 'array'], true)) {
+                    $notification->update(['status' => 'failed']);
+
                     return;
                 }
                 $announcement = ($notification->data['sent_by_admin'] ?? false) && ! ($notification->data['mirrored_delivery'] ?? false);

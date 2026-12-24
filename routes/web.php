@@ -124,6 +124,10 @@ Route::middleware(['auth', 'role:admin|staff|finance', \App\Http\Middleware\Cons
                 Route::get('/create', [LawyerController::class, 'create'])->name('create');
                 Route::post('/', [LawyerController::class, 'store'])->name('store');
                 Route::post('/demo', [LawyerController::class, 'demo'])->name('demo');
+                Route::get('/payout-reviews',[LawyerController::class,'payoutQueue'])->name('payouts');
+                Route::post('/{lawyer}/service',[LawyerController::class,'service'])->name('service');
+                Route::post('/{lawyer}/payout/{account}',[LawyerController::class,'payout'])->name('payout');
+                Route::post('/{lawyer}/details/{id}',[LawyerController::class,'reveal'])->name('reveal');
                 Route::patch('/{lawyer}/account-status', [LawyerController::class, 'accountStatus'])->name('account-status');
                 Route::delete('/{lawyer}', [LawyerController::class, 'destroy'])->name('destroy');
             });

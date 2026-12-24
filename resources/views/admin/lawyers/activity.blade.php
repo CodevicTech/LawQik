@@ -5,10 +5,7 @@
             <a class="btn btn-outline-navy" href="{{ route('admin.lawyer-service-requests.index', ['lawyer_profile_id' => $lawyer->id]) }}">Manage service requests</a>
         @endif
     </div>
-    @include('admin.lawyers.history-table', [
-        'title' => 'Current service settings', 'headers' => ['Service', 'Setting', 'Expertise eligibility'],
-        'rows' => collect($services)->map(fn ($item) => [null, [$item[0], $item[1] ? 'On' : 'Off', $item[2] ? 'Eligible' : 'Approval required']]),
-    ])
+    @include('admin.lawyers.controls')
     @include('admin.lawyers.history-table', [
         'title' => 'Current service requests', 'headers' => ['Service', 'Status', 'Reason', 'First submitted', 'Last updated'],
         'rows' => $serviceRequests->map(fn ($row) => [null, [$requestNames[$row->service_key], $label($row->status), $row->reason ?? '—', $ist($row->created_at), $ist($row->updated_at)]]),

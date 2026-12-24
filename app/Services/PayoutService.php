@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Models\Consultation;
 use App\Models\Dispute;
+use App\Models\LawyerProfile;
 use App\Models\LawyerWallet;
 use App\Models\Payment;
 use App\Models\PayoutAccount;
@@ -47,70 +48,91 @@ class PayoutService
             throw ApiException::forbidden('Only lawyers may manage payout accounts.');
         }
 
-        return DB::transaction(function () use ($profile, $data): PayoutAccount {
-            if ($data['is_default'] ?? false) {
-                PayoutAccount::query()->where('lawyer_profile_id', $profile->id)->update(['is_default' => false]);
-            }
-
-            return PayoutAccount::query()->create([
-                'lawyer_profile_id' => $profile->id,
-                'type' => $data['type'],
-                'holder_name' => $data['holder_name'],
-                'bank_name' => $data['bank_name'] ?? null,
-                'account_number_enc' => isset($data['account_number'])
-                    ? Crypt::encryptString($data['account_number'])
-                    : null,
-                'ifsc' => $data['ifsc'] ?? null,
-                'upi_id_enc' => isset($data['upi_id'])
-                    ? Crypt::encryptString($data['upi_id'])
-                    : null,
-                'is_default' => $data['is_default'] ?? false,
-            ]);
-        });
+        return $this->submitAccount($profile, $data);
     }
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
     public function updateAccount(User $user, PayoutAccount $account, array $data): PayoutAccount
     {
         $this->assertAccountOwner($user, $account);
 
-        return DB::transaction(function () use ($account, $data): PayoutAccount {
-            if ($data['is_default'] ?? false) {
-                PayoutAccount::query()->where('lawyer_profile_id', $account->lawyer_profile_id)->update(['is_default' => false]);
+        return $this->submitAccount($user->lawyerProfile, $data, $account);
+    }
+
+    private function submitAccount(LawyerProfile $profile, array $data, ?PayoutAccount $old = null): PayoutAccount
+    {
+        return DB::transaction(function () use ($profile, $data, $old) {
+            $profile->newQuery()->lockForUpdate()->findOrFail($profile->id);
+            if ($old) {
+                $old = PayoutAccount::lockForUpdate()->findOrFail($old->id);
+                if (PayoutAccount::where('replaces_id', $old->id)->exists()) {
+                    throw ApiException::conflict('A replacement is already awaiting approval.');
+                }
+                if (! $old->is_verified) {
+                    $old->update(['review_status' => 'withdrawn']);
+                    $old->delete();
+                }
             }
 
-            $values = [
-                'holder_name' => $data['holder_name'] ?? $account->holder_name,
-                'bank_name' => $data['bank_name'] ?? $account->bank_name,
-                'ifsc' => $data['ifsc'] ?? $account->ifsc,
-                'is_default' => $data['is_default'] ?? $account->is_default,
-            ];
+            return PayoutAccount::create([
+                'lawyer_profile_id' => $profile->id, 'type' => $data['type'], 'holder_name' => $data['holder_name'],
+                'bank_name' => $data['bank_name'] ?? null, 'ifsc' => $data['ifsc'] ?? null,
+                'account_number_enc' => isset($data['account_number']) ? Crypt::encryptString($data['account_number']) : null,
+                'upi_id_enc' => isset($data['upi_id']) ? Crypt::encryptString($data['upi_id']) : null,
+                'replaces_id' => $old?->is_verified ? $old->id : $old?->replaces_id,
+                'review_status' => 'pending', 'is_verified' => false, 'is_default' => false,
+                'requested_default' => $data['is_default'] ?? ($old?->is_default || $old?->requested_default),
+            ]);
+        });
+    }
 
-            if (isset($data['account_number'])) {
-                $values['account_number_enc'] = Crypt::encryptString($data['account_number']);
+    public function reviewAccount(User $admin, PayoutAccount $account, bool $approve, ?string $reason): void
+    {
+        abort_unless($admin->hasRole('admin'), 403);
+        DB::transaction(function () use ($admin, $account, $approve, $reason) {
+            $profile = $account->lawyerProfile()->lockForUpdate()->firstOrFail();
+            $row = PayoutAccount::lockForUpdate()->findOrFail($account->id);
+            abort_if($row->is_verified || ! in_array($row->review_status, [null, 'pending'], true), 409);
+            $default = $row->requested_default || $row->is_default;
+            if ($approve && $row->replaces_id) {
+                $old = PayoutAccount::where('lawyer_profile_id', $profile->id)->where('is_verified', true)->lockForUpdate()->findOrFail($row->replaces_id);
+                $this->assertRemovable($old);
+                $default = $default || $old->is_default;
+                $old->update(['review_status' => 'replaced', 'is_default' => false]);
+                $old->delete();
             }
-
-            if (isset($data['upi_id'])) {
-                $values['upi_id_enc'] = Crypt::encryptString($data['upi_id']);
+            if ($approve && $default) {
+                PayoutAccount::where('lawyer_profile_id', $profile->id)->update(['is_default' => false]);
             }
-
-            $account->update($values);
-
-            return $account->fresh();
+            $status = $approve ? 'approved' : 'rejected';
+            $row->update(['review_status' => $status, 'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'review_reason' => $reason, 'is_verified' => $approve, 'is_default' => $approve && $default]);
+            if (! $approve) {
+                $row->delete();
+            }
+            $this->auditService->record('payout_account.'.$status, PayoutAccount::class, $row->id, [], ['lawyer_profile_id' => $profile->id, 'replaces_id' => $row->replaces_id], $admin);
+            $this->notificationService->notify($profile->user, 'payout.review', 'Payout account '.$status, $approve ? 'Your payout account is ready for withdrawals.' : 'Please review your payout details. '.$reason, ['account_id' => $row->id]);
         });
     }
 
     public function deleteAccount(User $user, PayoutAccount $account): void
     {
         $this->assertAccountOwner($user, $account);
+        DB::transaction(function () use ($account) {
+            $account = PayoutAccount::lockForUpdate()->findOrFail($account->id);
+            $this->assertRemovable($account);
+            if (PayoutAccount::where('replaces_id', $account->id)->exists()) {
+                throw ApiException::conflict('Withdraw the pending change first.');
+            }
+            $account->update(['review_status' => 'removed']);
+            $account->delete();
+        });
+    }
 
-        if (WithdrawalRequest::query()->where('payout_account_id', $account->id)->whereIn('status', ['requested', 'reviewing', 'approved'])->exists()) {
+    private function assertRemovable(PayoutAccount $account): void
+    {
+        if (WithdrawalRequest::query()->where('payout_account_id', $account->id)->whereIn('status', ['requested', 'reviewing', 'approved', 'processing'])->exists()) {
             throw ApiException::conflict('This account has a pending withdrawal.');
         }
 
-        $account->delete();
     }
 
     public function wallet(User $user): LawyerWallet
@@ -245,6 +267,7 @@ class PayoutService
         }
 
         return DB::transaction(function () use ($profile, $account, $amount, $fee, $net, $currency, $user): WithdrawalRequest {
+            PayoutAccount::where('is_verified', true)->lockForUpdate()->findOrFail($account->id);
             $withdrawal = WithdrawalRequest::query()->create([
                 'public_id' => (string) Str::ulid(),
                 'lawyer_profile_id' => $profile->id,

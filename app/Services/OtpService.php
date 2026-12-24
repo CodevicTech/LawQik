@@ -94,7 +94,7 @@ class OtpService
             if ($user !== null) {
                 $user->update([
                     ($user->email === $verification->destination ? 'email_verified_at' : 'phone_verified_at') => now(),
-                    'status' => 'active',
+                    ...($user->status === 'pending' ? ['status' => 'active'] : []),
                 ]);
             }
         });

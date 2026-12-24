@@ -23,13 +23,13 @@ class PayoutAccount extends Model
         'ifsc',
         'upi_id_enc',
         'is_verified',
-        'is_default',
+        'is_default', 'replaces_id', 'requested_default', 'review_status', 'review_reason', 'reviewed_at', 'reviewed_by',
     ];
 
     protected $hidden = ['account_number_enc', 'upi_id_enc'];
 
     protected $casts = [
-        'is_verified' => 'boolean',
+        'reviewed_at' => 'datetime', 'requested_default' => 'boolean', 'is_verified' => 'boolean',
         'is_default' => 'boolean',
     ];
 

@@ -10,7 +10,6 @@ use App\Models\ConsultationType;
 use App\Models\LawyerPriceChangeRequest;
 use App\Models\LawyerProfile;
 use App\Models\PriceRule;
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -51,6 +50,7 @@ class LawyerPriceApprovalService
         $requests = LawyerPriceChangeRequest::query()
             ->with('consultationType')
             ->where('lawyer_profile_id', $profile->id)
+            ->where('status', LawyerPriceChangeRequest::STATUS_REQUESTED)
             ->latest()
             ->limit(20)
             ->get();
@@ -88,57 +88,30 @@ class LawyerPriceApprovalService
             $this->pricingFloorService->assertAtLeast($amountMinor, 'requested_amount_minor');
         }
 
-        $duplicate = LawyerPriceChangeRequest::query()
-            ->where('lawyer_profile_id', $profile->id)
-            ->where('consultation_type_id', $type->id)
-            ->where('duration_minutes', $duration)
-            ->where('status', LawyerPriceChangeRequest::STATUS_REQUESTED)
-            ->exists();
-
-        if ($duplicate) {
-            throw ApiException::conflict('A price change request is already pending for this session.', 'PRICE_REQUEST_PENDING');
+        if (! in_array($type->code, ['chat', 'voice', 'video'], true)) {
+            throw ApiException::validation('Choose chat, audio or video.');
         }
-
-        $currentAmountMinor = $this->currentAmountMinor($profile, $type, $duration);
         $notes = isset($data['notes']) && is_string($data['notes']) && trim($data['notes']) !== ''
             ? trim($data['notes'])
             : null;
 
-        $priceRequest = DB::transaction(function () use ($profile, $type, $duration, $amountMinor, $currentAmountMinor, $notes, $lawyer): LawyerPriceChangeRequest {
-            $priceRequest = LawyerPriceChangeRequest::query()->create([
-                'lawyer_profile_id' => $profile->id,
-                'consultation_type_id' => $type->id,
-                'duration_minutes' => $duration,
-                'current_amount_minor' => $currentAmountMinor,
-                'requested_amount_minor' => $amountMinor,
-                'currency' => 'INR',
-                'status' => LawyerPriceChangeRequest::STATUS_REQUESTED,
-                'lawyer_notes' => $notes,
-            ]);
-
-            $this->auditService->record(
-                'lawyer_price.requested',
-                LawyerPriceChangeRequest::class,
-                $priceRequest->id,
-                null,
-                $this->payload($priceRequest),
-                $lawyer,
-            );
-
-            $adminRoleId = Role::query()->where('name', 'admin')->value('id');
-            if ($adminRoleId !== null) {
-                User::query()
-                    ->whereHas('roles', fn ($query) => $query->where('roles.id', $adminRoleId))
-                    ->each(function (User $admin) use ($priceRequest, $profile, $type): void {
-                        $this->notificationService->notify(
-                            $admin,
-                            'lawyer_price.requested',
-                            'Lawyer price change requested',
-                            $profile->display_name.' requested ₹'.number_format($priceRequest->requested_amount_minor / 100, 2).' for a '.$type->name.' '.$priceRequest->duration_minutes.' minute session.',
-                            ['lawyer_price_request_public_id' => $priceRequest->public_id],
-                        );
-                    });
+        $priceRequest = DB::transaction(function () use ($profile, $type, $duration, $amountMinor, $notes, $lawyer): LawyerPriceChangeRequest {
+            $profile = LawyerProfile::lockForUpdate()->findOrFail($profile->id);
+            if (! $profile->is_active || $profile->verification_status !== 'approved' || $lawyer->status !== 'active') {
+                throw ApiException::forbidden('Your profile must be active before setting direct booking prices.');
             }
+            $currentAmountMinor = $this->currentAmountMinor($profile, $type, $duration);
+            $priceRequest = LawyerPriceChangeRequest::where('lawyer_profile_id', $profile->id)->where('consultation_type_id', $type->id)
+                ->where('duration_minutes', $duration)->where('status', LawyerPriceChangeRequest::STATUS_REQUESTED)->lockForUpdate()->first() ?? new LawyerPriceChangeRequest;
+            $priceRequest->fill([
+                'lawyer_profile_id' => $profile->id, 'consultation_type_id' => $type->id, 'duration_minutes' => $duration,
+                'current_amount_minor' => $currentAmountMinor, 'requested_amount_minor' => $amountMinor,
+                'currency' => 'INR', 'status' => LawyerPriceChangeRequest::STATUS_APPROVED, 'lawyer_notes' => $notes,
+                'admin_notes' => 'Lawyer-set direct booking rate', 'reviewed_at' => now(),
+            ])->save();
+            $this->applyApprovedPrice($priceRequest, $type, $lawyer);
+            $this->auditService->record('lawyer_price.self_set', LawyerPriceChangeRequest::class, $priceRequest->id,
+                ['amount_minor' => $currentAmountMinor], $this->payload($priceRequest), $lawyer);
 
             return $priceRequest;
         });
@@ -167,6 +140,8 @@ class LawyerPriceApprovalService
             : LawyerPriceChangeRequest::STATUS_REJECTED;
 
         DB::transaction(function () use ($admin, $priceRequest, $decision, $notes, $status, $before, $type): void {
+            $priceRequest = LawyerPriceChangeRequest::lockForUpdate()->findOrFail($priceRequest->id);
+            abort_unless($priceRequest->status === LawyerPriceChangeRequest::STATUS_REQUESTED, 409);
             $priceRequest->update([
                 'status' => $status,
                 'admin_notes' => $notes,
@@ -223,7 +198,7 @@ class LawyerPriceApprovalService
         ];
 
         if ($rule !== null) {
-            $rule->update($attributes);
+            $rule->update([...$attributes, 'effective_from' => now(), 'effective_to' => null]);
 
             return;
         }

@@ -49,7 +49,7 @@ class PayoutController extends Controller
     {
         $account = $this->payoutService->createAccount($request->user(), $request->validated());
 
-        return ApiResponse::success(new PayoutAccountResource($account), 'Payout account added.', [], 201);
+        return ApiResponse::success(new PayoutAccountResource($account), 'Payout account submitted for admin approval.', [], 201);
     }
 
     public function updateAccount(
@@ -59,7 +59,7 @@ class PayoutController extends Controller
     ): JsonResponse {
         $account = $this->payoutService->updateAccount($request->user(), $account, $formRequest->validated());
 
-        return ApiResponse::success(new PayoutAccountResource($account), 'Payout account updated.');
+        return ApiResponse::success(new PayoutAccountResource($account), 'Payout change submitted for admin approval.');
     }
 
     public function destroyAccount(Request $request, PayoutAccount $account): JsonResponse

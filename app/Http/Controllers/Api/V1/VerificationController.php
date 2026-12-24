@@ -49,7 +49,7 @@ class VerificationController extends Controller
         $types = collect($documents)->pluck('document_type')->all();
 
         return ApiResponse::success([
-            'verification_status' => $profile->verification_status,
+            'verification_status' => $profile->verification_status, 'is_active' => $profile->is_active,
             'approved_at' => $profile->approved_at,
             'documents' => $documents,
             'checklist' => [

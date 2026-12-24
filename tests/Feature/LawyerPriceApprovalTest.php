@@ -59,7 +59,7 @@ class LawyerPriceApprovalTest extends AdminTestCase
             ->assertJsonPath('data.minimum_chat_amount_minor', 50000);
     }
 
-    public function test_lawyer_can_submit_a_price_request_but_cannot_bypass_floor_or_fixed_durations(): void
+    public function test_lawyer_can_set_direct_booking_price_but_cannot_bypass_floor_or_fixed_durations(): void
     {
         $lawyer = $this->userWithRoles(['lawyer']);
         $this->lawyerProfile($lawyer);
@@ -79,13 +79,13 @@ class LawyerPriceApprovalTest extends AdminTestCase
                 'notes' => 'Experienced corporate lawyer',
             ])
             ->assertCreated()
-            ->assertJsonPath('data.status', 'requested')
+            ->assertJsonPath('data.status', 'approved')
             ->assertJsonPath('data.consultation_type_code', 'chat')
             ->assertJsonPath('data.requested_amount_minor', 50000);
 
         $this->assertDatabaseHas('lawyer_price_change_requests', [
             'public_id' => $created->json('data.public_id'),
-            'status' => 'requested',
+            'status' => 'approved',
         ]);
 
         $this->actingAs($lawyer, 'sanctum')
@@ -94,8 +94,9 @@ class LawyerPriceApprovalTest extends AdminTestCase
                 'duration_minutes' => 30,
                 'requested_amount_minor' => 55000,
             ])
-            ->assertConflict()
-            ->assertJsonPath('error.code', 'PRICE_REQUEST_PENDING');
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseHas('price_rules', ['scope_type' => 'lawyer', 'scope_id' => $lawyer->lawyerProfile->id, 'duration_minutes' => 30, 'amount_minor' => 55000]);
 
         $this->actingAs($lawyer, 'sanctum')
             ->postJson('/api/v1/lawyer/pricing/requests', [

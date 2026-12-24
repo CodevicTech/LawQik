@@ -14,6 +14,7 @@ use App\Models\ConsultationReview;
 use App\Models\LawyerProfile;
 use App\Models\LawyerServiceRequest;
 use App\Models\ServiceFee;
+use App\Services\AuditService;
 use App\Services\CatalogService;
 use App\Services\LawyerServiceApproval;
 use App\Services\ProfileService;
@@ -45,7 +46,7 @@ class LawyerProfileController extends Controller
                 ->get(['service_key', 'status', 'reason']),
             'services' => $services->map(fn (ServiceFee $fee) => [
                 ...$fee->catalogueEntry(),
-                'eligible' => in_array($fee->subcategory_id, $expertise) && (in_array($fee->public_id, $approved, true) || in_array($fee->id, $profile->offered_service_ids ?? [], true)),
+                'eligible' => ! in_array($fee->public_id, $profile->blocked_services ?? [], true) && in_array($fee->subcategory_id, $expertise) && (in_array($fee->public_id, $approved, true) || in_array($fee->id, $profile->offered_service_ids ?? [], true)),
                 'offered' => in_array($fee->id, $profile->offered_service_ids ?? [], true),
             ]),
             'standard_services' => $this->standardServices($profile),
@@ -62,8 +63,8 @@ class LawyerProfileController extends Controller
         }
 
         DB::transaction(function () use ($profile, $data, $service): void {
-            LawyerProfile::query()->lockForUpdate()->findOrFail($profile->id);
-            if (in_array($data['service_key'], $this->approvedServices($profile), true) && $profile->expertise()->where('subcategory_id', $service['area'])->where('is_active', true)->exists()) {
+            $profile = LawyerProfile::query()->lockForUpdate()->findOrFail($profile->id);
+            if (! in_array($data['service_key'], $profile->blocked_services ?? [], true) && in_array($data['service_key'], $this->approvedServices($profile), true) && $profile->expertise()->where('subcategory_id', $service['area'])->where('is_active', true)->exists()) {
                 throw ApiException::validation('You can enable this service in your preferences.');
             }
             $row = LawyerServiceRequest::query()->updateOrCreate(
@@ -71,7 +72,7 @@ class LawyerProfileController extends Controller
                 ['status' => 'pending', 'reason' => null, 'reviewed_by' => null],
             );
             if ($row->wasRecentlyCreated || $row->wasChanged('status')) {
-                app(\App\Services\AuditService::class)->record('lawyer.service_requested',
+                app(AuditService::class)->record('lawyer.service_requested',
                     LawyerServiceRequest::class, $row->id, null,
                     ['service_key' => $row->service_key, 'service_title' => $service['title'], 'status' => 'pending'], $profile->user);
             }
@@ -104,6 +105,12 @@ class LawyerProfileController extends Controller
                 'eligible' => in_array((int) $type['subcategory_id'], $areas) && ($profile->offers($id) || in_array($id, $approved, true)), 'offered' => $profile->offers($id)];
         }
 
+        foreach ($options as &$option) {
+            if (in_array($option['public_id'], $profile->blocked_services ?? [], true)) {
+                $option['eligible'] = false;
+            }
+        }
+
         return $options;
     }
 
@@ -114,31 +121,38 @@ class LawyerProfileController extends Controller
             'services' => ['present', 'array'], 'services.*' => ['required', 'ulid', 'distinct'],
             'standard_services' => ['sometimes', 'array'], 'standard_services.*' => ['required', 'string', 'distinct'],
         ]);
-        $approved = $this->approvedServices($profile);
-        $ids = ServiceFee::query()->customCatalogue()
-            ->where(fn ($query) => $query->whereIn('public_id', $approved)
-                ->orWhereIn('id', array_filter($profile->offered_service_ids ?? [], 'is_int')))->whereIn('public_id', $data['services'])
-            ->whereIn('subcategory_id', $profile->expertise()->where('is_active', true)->select('subcategory_id'))
-            ->pluck('id')->all();
-        if (count($ids) !== count($data['services'])) {
-            throw ApiException::validation('Choose active services that match your profile expertise.');
-        }
-        $preferences = array_values(array_filter($profile->offered_service_ids ?? [], 'is_string'));
-        $attributes = [];
-        if (isset($data['standard_services'])) {
-            $options = array_column(array_filter($this->standardServices($profile), fn ($option) => $option['eligible']), 'public_id');
-            if (array_diff($data['standard_services'], $options) !== []) {
-                throw ApiException::validation('One of the selected services is no longer available.');
-            }
-            $modes = ['chat', 'voice', 'video'];
-            $attributes['consultation_modes'] = array_values(array_intersect($modes, $data['standard_services']));
-            $preferences = array_map(fn ($id) => 'disabled:'.$id, array_diff(
-                array_column($this->standardServices($profile), 'public_id'), $modes, $data['standard_services']
-            ));
-        }
-        $profile->update([...$attributes, 'offered_service_ids' => [...$ids, ...$preferences]]);
 
-        return ApiResponse::success([]);
+        return DB::transaction(function () use ($profile, $data) {
+            $profile = LawyerProfile::lockForUpdate()->findOrFail($profile->id);
+            if (array_intersect($profile->blocked_services ?? [], [...$data['services'], ...($data['standard_services'] ?? [])])) {
+                throw ApiException::validation('An administrator disabled this service. Refresh your service settings.');
+            }
+            $approved = $this->approvedServices($profile);
+            $ids = ServiceFee::query()->customCatalogue()
+                ->where(fn ($query) => $query->whereIn('public_id', $approved)
+                    ->orWhereIn('id', array_filter($profile->offered_service_ids ?? [], 'is_int')))->whereIn('public_id', $data['services'])
+                ->whereIn('subcategory_id', $profile->expertise()->where('is_active', true)->select('subcategory_id'))
+                ->pluck('id')->all();
+            if (count($ids) !== count($data['services'])) {
+                throw ApiException::validation('Choose active services that match your profile expertise.');
+            }
+            $preferences = array_values(array_filter($profile->offered_service_ids ?? [], 'is_string'));
+            $attributes = [];
+            if (isset($data['standard_services'])) {
+                $options = array_column(array_filter($this->standardServices($profile), fn ($option) => $option['eligible']), 'public_id');
+                if (array_diff($data['standard_services'], $options) !== []) {
+                    throw ApiException::validation('One of the selected services is no longer available.');
+                }
+                $modes = ['chat', 'voice', 'video'];
+                $attributes['consultation_modes'] = array_values(array_intersect($modes, $data['standard_services']));
+                $preferences = array_map(fn ($id) => 'disabled:'.$id, array_diff(
+                    array_column($this->standardServices($profile), 'public_id'), $modes, $data['standard_services']
+                ));
+            }
+            $profile->update([...$attributes, 'offered_service_ids' => [...$ids, ...$preferences]]);
+
+            return ApiResponse::success([]);
+        });
     }
 
     public function update(UpdateLawyerProfileRequest $request): JsonResponse

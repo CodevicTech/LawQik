@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 class NotificationService
 {
     private const MOBILE_EVENTS = [
-        'order.call', 'paid_order.assigned', 'consultation.accepted', 'consultation.cancelled', 'consultation.reassigned',
+        'verification.activated', 'payout.review', 'order.call', 'paid_order.assigned', 'consultation.accepted', 'consultation.cancelled', 'consultation.reassigned',
         'consultation.callback', 'consultation.callback_due', 'consultation.wait_requested',
         'consultation.documents_requested', 'consultation.review_delivered',
         'consultation.assignment_failed', 'consultation.reminder', 'consultation.message',
@@ -26,6 +26,7 @@ class NotificationService
         return config('services.fcm.delivery') === 'enabled'
             && config('services.fcm.project') && config('services.fcm.account');
     }
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -82,6 +83,12 @@ class NotificationService
                 ->pluck('channel');
             if (in_array($eventType, self::MOBILE_EVENTS, true) && ! $channels->contains('push')) {
                 $channels->push('push');
+            }
+            if ($eventType === 'verification.activated') {
+                app(ApiServiceSettingsService::class)->applyRuntimeOverrides();
+                if (! $channels->contains('sms')) {
+                    $channels->push('sms');
+                }
             }
             foreach ($channels as $deliveryChannel) {
                 if (($deliveryChannel === 'push' && self::mobilePushEnabled() && ! in_array($eventType, ['offer.received', 'call.incoming'], true))

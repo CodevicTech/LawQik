@@ -13,22 +13,27 @@ use App\Models\ConsultationOffer;
 use App\Models\ConsultationReview;
 use App\Models\DocumentAnalysisOrder;
 use App\Models\DraftingOrder;
+use App\Models\ExpertiseSubcategory;
+use App\Models\LawyerProfile;
 use App\Models\LawyerServiceRequest;
 use App\Models\LedgerEntry;
 use App\Models\Payment;
+use App\Models\PayoutAccount;
 use App\Models\ServiceFee;
-use App\Models\WithdrawalRequest;
-use App\Models\WrittenAdviceOrder;
-use App\Services\CatalogService;
-use App\Services\LawyerServiceApproval;
-use App\Models\ExpertiseSubcategory;
-use App\Models\LawyerProfile;
 use App\Models\State;
 use App\Models\User;
+use App\Models\WithdrawalRequest;
+use App\Models\WrittenAdviceOrder;
 use App\Services\AdminService;
 use App\Services\AuditService;
+use App\Services\CatalogService;
+use App\Services\LawyerPriceApprovalService;
+use App\Services\LawyerServiceApproval;
+use App\Services\NotificationService;
+use App\Services\PayoutService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -84,17 +89,17 @@ class LawyerController extends Controller
         $expertise = $lawyer->expertise->where('is_active', true)->pluck('subcategory_id')->all();
         $services = [];
         foreach (['chat', 'voice', 'video'] as $mode) {
-            $services[] = [ucfirst($mode).' consultation', in_array($mode, $lawyer->consultation_modes ?? ['chat', 'voice', 'video'], true), true];
+            $services[] = [ucfirst($mode).' consultation', in_array($mode, $lawyer->consultation_modes ?? ['chat', 'voice', 'video'], true), true, $mode];
         }
         foreach (['free_chat' => 'Free chat', 'free_questions' => 'Free community questions', 'written_advice' => 'Written advice'] as $key => $title) {
-            $services[] = [$title, $lawyer->offers($key), true];
+            $services[] = [$title, $lawyer->offers($key), true, $key];
         }
         foreach ($catalog->documentTypes() as $type) {
             $area = (int) $type['subcategory_id'];
-            $services[] = [$type['name'].' (document review)', $lawyer->offers(CatalogService::documentPreference($type['name'], $area)), in_array($area, $expertise)];
+            $services[] = [$type['name'].' (document review)', $lawyer->offers(CatalogService::documentPreference($type['name'], $area)), in_array($area, $expertise), CatalogService::documentPreference($type['name'], $area)];
         }
         foreach (ServiceFee::query()->customCatalogue()->orderBy('sort_order')->orderBy('id')->get() as $fee) {
-            $services[] = [$fee->title, in_array($fee->id, $lawyer->offered_service_ids ?? [], true), in_array($fee->subcategory_id, $expertise)];
+            $services[] = [$fee->title, in_array($fee->id, $lawyer->offered_service_ids ?? [], true), in_array($fee->subcategory_id, $expertise), $fee->public_id];
         }
 
         $serviceRequests = LawyerServiceRequest::query()->where('lawyer_profile_id', $profileId);
@@ -141,11 +146,78 @@ class LawyerController extends Controller
         $reviews = ConsultationReview::query()->where('lawyer_profile_id', $profileId)->with(['customer', 'consultation'])
             ->latest('id')->paginate(10, pageName: 'reviews')->withQueryString()->fragment('reviews');
 
-        return view('admin.lawyers.show', compact(
+        $accounts = auth()->user()->hasRole('admin') ? PayoutAccount::withTrashed()->where('lawyer_profile_id', $profileId)->latest('id')->get() : collect();
+        $prices = app(LawyerPriceApprovalService::class)->pricingOverview($lawyer->user)['approved_prices'];
+
+        return view('admin.lawyers.show', compact('accounts', 'prices',
             'lawyer', 'services', 'serviceRequests', 'serviceHistory', 'requestNames', 'orderRows', 'orderCounts',
             'orderStatus', 'offers', 'payments', 'walletHistory', 'pendingWithdrawals', 'withdrawals', 'reviews',
         ));
 
+    }
+
+    public function service(Request $request, LawyerProfile $lawyer, LawyerServiceApproval $approval): RedirectResponse
+    {
+        $data = $request->validate(['key' => 'required|string|max:150', 'enabled' => 'required|boolean']);
+        DB::transaction(function () use ($request, $data, $lawyer, $approval) {
+            $profile = LawyerProfile::lockForUpdate()->findOrFail($lawyer->id);
+            $key = $data['key'];
+            $enabled = (bool) $data['enabled'];
+            $modes = ['chat', 'voice', 'video'];
+            $blocked = array_diff($profile->blocked_services ?? [], [$key]);
+            if (! $enabled) {
+                $blocked[] = $key;
+            }
+            $profile->blocked_services = array_values($blocked);
+            if (in_array($key, $modes, true)) {
+                $active = array_diff($profile->consultation_modes ?? $modes, [$key]);
+                if ($enabled) {
+                    $active[] = $key;
+                }
+                $profile->consultation_modes = array_values($active);
+            } else {
+                $definition = $approval->resolve($key);
+                abort_unless($definition || in_array($key, ['free_chat', 'free_questions', 'written_advice'], true), 422);
+                $id = $definition['fee'] ?? null;
+                $items = array_filter($profile->offered_service_ids ?? [], fn ($x) => $x !== $id && $x !== 'disabled:'.$key);
+                if ($enabled && $definition) {
+                    $profile->expertise()->updateOrCreate(['subcategory_id' => $definition['area']], ['is_active' => true]);
+                    if ($id) {
+                        $items[] = $id;
+                    }
+                } elseif (! $enabled && ! $id) {
+                    $items[] = 'disabled:'.$key;
+                }
+                $profile->offered_service_ids = array_values($items);
+            }
+            $profile->save();
+            $this->auditService->record('lawyer.service_setting', LawyerProfile::class, $profile->id, [], ['service' => $key, 'enabled' => $enabled], $request->user());
+        });
+
+        return back()->with('success', 'Service setting saved.');
+    }
+
+    public function payoutQueue(): View
+    {
+        return view('admin.lawyers.payouts', ['accounts' => PayoutAccount::with('lawyerProfile')->where('is_verified', false)->oldest('id')->paginate(30)]);
+    }
+
+    public function payout(Request $request, LawyerProfile $lawyer, PayoutAccount $account, PayoutService $service): RedirectResponse
+    {
+        abort_unless($account->lawyer_profile_id === $lawyer->id, 404);
+        $data = $request->validate(['decision' => 'required|in:approve,reject', 'reason' => 'required_if:decision,reject|nullable|string|max:500']);
+        $service->reviewAccount($request->user(), $account, $data['decision'] === 'approve', $data['reason'] ?? null);
+
+        return back()->with('success', 'Payout decision recorded.');
+    }
+
+    public function reveal(Request $request, LawyerProfile $lawyer, int $id)
+    {
+        $row = PayoutAccount::withTrashed()->where('lawyer_profile_id', $lawyer->id)->findOrFail($id);
+        $this->auditService->record('payout_account.viewed', get_class($row), $row->id, [], ['lawyer_profile_id' => $lawyer->id], $request->user());
+        $value = $row->type === 'upi' ? $row->upi_id_enc : $row->account_number_enc;
+
+        return response()->view('admin.lawyers.reveal', ['row' => $row, 'value' => $value ? Crypt::decryptString($value) : 'Unavailable'])->header('Cache-Control', 'private, no-store');
     }
 
     public function create(): View
@@ -205,6 +277,9 @@ class LawyerController extends Controller
             $user->update(['status' => $status]);
             $lawyer->update(['is_active' => $enable && $lawyer->verification_status === 'approved']);
 
+            if (! $before['is_active'] && $lawyer->is_active) {
+                app(NotificationService::class)->notify($user, 'verification.activated', 'Your LawQik profile is active', 'Sign in to manage your services and accept consultations.', ['lawyer_profile_id' => $lawyer->id]);
+            }
             if (! $enable) {
                 $user->tokens()->delete();
                 $lawyer->presence()->update(['status' => 'offline']);

@@ -54,6 +54,7 @@ class LawyerProfile extends Model
         'consultation_modes' => 'array',
         'practice_courts' => 'array',
         'offered_service_ids' => 'array',
+        'blocked_services' => 'array',
         'experience_years' => 'integer',
         'average_rating' => 'decimal:2',
         'acceptance_rate' => 'decimal:2',

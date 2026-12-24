@@ -34,9 +34,17 @@
         <a class="nav-link {{ request()->is('admin/customers*') ? 'active' : '' }}" href="{{ url('/admin/customers') }}">
             <i class="bi bi-people"></i><span>Customers</span>
         </a>
-        <a class="nav-link {{ request()->is('admin/lawyers*') ? 'active' : '' }}" href="{{ url('/admin/lawyers') }}">
+        <a class="nav-link {{ request()->is('admin/lawyers*') && !request()->routeIs('admin.lawyers.payouts') ? 'active' : '' }}" href="{{ url('/admin/lawyers') }}">
             <i class="bi bi-person-badge"></i><span>Lawyers</span>
         </a>
+        @if(auth()->user()->hasRole('admin'))
+        <a class="nav-link {{ request()->routeIs('admin.lawyers.payouts')?'active':'' }}" href="{{ route('admin.lawyers.payouts') }}">
+            <i class="bi bi-bank"></i><span>Payout approvals</span>
+            @if($attention=\App\Models\PayoutAccount::where('is_verified',false)->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
+        </a>
+        @endif
         <a class="nav-link {{ request()->is('admin/verifications*') ? 'active' : '' }}" href="{{ url('/admin/verifications') }}">
             <i class="bi bi-shield-check"></i><span>Verification queue</span>
             @if($attention = \App\Models\LawyerProfile::whereIn('verification_status',['draft','submitted','under_review'])->count())

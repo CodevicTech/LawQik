@@ -47,7 +47,7 @@ class AuthService
                 'email' => $data['email'] ?? null,
                 'phone_e164' => $data['phone_e164'] ?? null,
                 'password' => $data['password'],
-                'status' => 'pending',
+                'status' => 'active',
                 'preferred_language' => $data['preferred_language'] ?? 'en',
                 'timezone' => $data['timezone'] ?? 'UTC',
             ]);

@@ -32,7 +32,7 @@ class PayoutAccountResource extends JsonResource
                 fn () => Crypt::decryptString($this->upi_id_enc),
             ),
             'bank_code' => $this->ifsc,
-            'is_verified' => $this->is_verified,
+            'is_verified' => $this->is_verified, 'review_status' => $this->review_status ?? ($this->is_verified ? 'approved' : 'pending'),
             'is_default' => $this->is_default,
         ];
     }

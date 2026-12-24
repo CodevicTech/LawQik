@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LawyerProfile;
 use App\Models\LawyerServiceRequest;
+use App\Services\AuditService;
 use App\Services\LawyerServiceApproval;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +54,7 @@ class LawyerServiceRequestController extends Controller
                 if ($service['fee'] !== null) {
                     $preferences[] = $service['fee'];
                 }
+                $profile->blocked_services = array_values(array_diff($profile->blocked_services ?? [], [$row->service_key]));
                 $profile->update(['offered_service_ids' => array_values(array_unique($preferences, SORT_REGULAR))]);
             }
             $row->update([
@@ -59,10 +62,10 @@ class LawyerServiceRequestController extends Controller
                 'reason' => $data['reason'] ?? null,
                 'reviewed_by' => $request->user()->id,
             ]);
-            app(\App\Services\AuditService::class)->record('lawyer.service_reviewed',
+            app(AuditService::class)->record('lawyer.service_reviewed',
                 LawyerServiceRequest::class, $row->id, ['status' => 'pending'],
                 ['service_key' => $row->service_key, 'status' => $row->status, 'reason' => $row->reason], $request->user());
-            app(\App\Services\NotificationService::class)->notify(
+            app(NotificationService::class)->notify(
                 $profile->user, 'lawyer.service_reviewed', 'Service request reviewed',
                 'Open Services I offer to view the decision.', ['service_key' => $row->service_key],
             );

@@ -94,9 +94,10 @@ class AdminService
             default => throw ApiException::badRequest('Unsupported verification decision.'),
         };
 
-        $previous = $profile->verification_status;
-
-        return DB::transaction(function () use ($reviewer, $profile, $decision, $notes, $status, $previous): LawyerProfile {
+        return DB::transaction(function () use ($reviewer, $profile, $decision, $notes, $status): LawyerProfile {
+            $profile = LawyerProfile::lockForUpdate()->findOrFail($profile->id);
+            $previous = $profile->verification_status;
+            $wasActive = $profile->is_active;
             VerificationReview::query()->create([
                 'lawyer_profile_id' => $profile->id,
                 'reviewer_id' => $reviewer->id,
@@ -121,9 +122,9 @@ class AdminService
 
             $this->notificationService->notify(
                 $profile->user,
-                'verification.'.$decision,
-                'Verification update',
-                'Your verification status is now '.$status.'.',
+                ! $wasActive && $profile->is_active ? 'verification.activated' : 'verification.'.$decision,
+                ! $wasActive && $profile->is_active ? 'Your LawQik profile is active' : 'Verification update',
+                ! $wasActive && $profile->is_active ? 'Sign in to manage your services and accept consultations.' : 'Your verification status is now '.$status.'.',
                 ['lawyer_profile_id' => $profile->id],
             );
 
@@ -189,7 +190,7 @@ class AdminService
         return [
             'users' => User::query()->count(),
             'lawyers' => LawyerProfile::query()->count(),
-            'pending_verifications' => LawyerProfile::query()->whereIn('verification_status', ['draft','submitted','under_review'])->count(),
+            'pending_verifications' => LawyerProfile::query()->whereIn('verification_status', ['draft', 'submitted', 'under_review'])->count(),
             'consultations' => Consultation::query()->count(),
             'active_consultations' => Consultation::query()->where('status', 'active')->count(),
             'captured_payments_minor' => (int) Payment::query()->where('status', 'captured')->sum('total_minor'),

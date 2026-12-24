@@ -27,7 +27,7 @@ class LawyerPriceRequestController extends Controller
 
         return ApiResponse::success(
             new LawyerPriceRequestResource($priceRequest),
-            'Price change request submitted for admin approval.',
+            'Direct booking price saved.',
             status: 201,
         );
     }
