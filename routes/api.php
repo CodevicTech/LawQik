@@ -72,6 +72,7 @@ Route::prefix(config('api.version', 'v1'))
 
         Route::middleware(['auth:sanctum', 'role:customer|lawyer'])->prefix('community')->controller(CommunityController::class)->group(function (): void {
             Route::get('/posts', 'index');
+            Route::get('/counts', 'counts')->middleware('role:lawyer');
             Route::post('/posts/{post}/view', 'viewPost')->whereNumber('post');
             Route::post('/posts/{post}/bookmark', 'bookmark')->whereNumber('post');
             Route::post('/questions', 'question')->middleware(['role:customer', 'throttle:10,1']);

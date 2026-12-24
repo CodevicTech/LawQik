@@ -90,6 +90,7 @@ class AdminMarketplaceTest extends AdminTestCase
         ];
         $this->postJson('/api/v1/consultations/instant', $request, $this->idempotencyHeader())->assertCreated()
             ->assertJsonPath('data.total_minor', 0)
+            ->assertJsonPath('data.free_chat', true)
             ->assertJsonPath('data.expected_duration_minutes', 15);
         $this->postJson('/api/v1/consultations/instant', $request, $this->idempotencyHeader())->assertConflict();
     }

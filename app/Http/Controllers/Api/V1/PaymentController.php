@@ -64,9 +64,11 @@ class PaymentController extends Controller
     {
         $payments = Payment::query()
             ->with('consultation')
+            ->withSum(['refunds as refunded_minor' => fn ($query) => $query->where('status', 'completed')], 'amount_minor')
+            ->withSum(['refunds as processing_minor' => fn ($query) => $query->where('status', 'processing')], 'amount_minor')
             ->when(! $request->user()->hasAnyRole(['admin', 'finance']), fn ($query) => $query
                 ->where('customer_id', $request->user()->id))
-            ->latest()
+            ->latest()->orderByDesc('id')
             ->paginate((int) config('api.pagination.default_per_page', 20));
 
         return ApiResponse::success(PaymentResource::collection($payments)->response()->getData(true));
@@ -162,7 +164,7 @@ class PaymentController extends Controller
             ->when(! $request->user()->hasAnyRole(['admin', 'finance']), fn ($query) => $query
                 ->where('requested_by', $request->user()->id)
                 ->orWhereHas('payment', fn ($q) => $q->where('customer_id', $request->user()->id)))
-            ->latest()
+            ->latest()->orderByDesc('id')
             ->paginate((int) config('api.pagination.default_per_page', 20));
 
         return ApiResponse::success(RefundResource::collection($refunds)->response()->getData(true));

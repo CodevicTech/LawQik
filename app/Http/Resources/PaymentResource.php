@@ -24,6 +24,8 @@ class PaymentResource extends JsonResource
             'amount_minor' => $this->amount_minor,
             'tax_minor' => $this->tax_minor,
             'total_minor' => $this->total_minor,
+            'refund_amount_minor' => $this->whenHas('refunded_minor', fn () => (int) $this->refunded_minor),
+            'processing_minor' => $this->whenHas('processing_minor', fn () => (int) $this->processing_minor),
             'discount_minor' => $this->discount_minor,
             'coupon_id' => $this->coupon_id,
             'currency' => $this->currency,

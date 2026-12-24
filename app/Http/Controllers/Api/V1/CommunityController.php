@@ -25,9 +25,35 @@ class CommunityController extends Controller
         'legal-awareness' => 'Legal awareness',
     ];
 
-    public function viewPost(int $post): JsonResponse
+    public function counts(Request $request): JsonResponse
+    {
+        $visible = DB::table('community_posts as p')->whereNull('p.hidden_at');
+        $unanswered = (clone $visible)->where('p.section', 'advice')
+            ->whereNotExists(fn ($answers) => $answers->selectRaw('1')
+                ->from('community_responses as r')->join('users as u', 'u.id', '=', 'r.user_id')
+                ->whereColumn('r.post_id', 'p.id')->where('u.account_type', 'lawyer'))->count();
+        $unread = $visible->whereIn('p.section', ['news', 'learning'])
+            ->whereNotExists(fn ($reads) => $reads->selectRaw('1')->from('community_post_reads as r')
+                ->whereColumn('r.post_id', 'p.id')->where('r.user_id', $request->user()->id))
+            ->selectRaw('p.section, count(*) as total')->groupBy('p.section')->pluck('total', 'section');
+
+        return ApiResponse::success([
+            'advice' => $unanswered,
+            'news' => (int) ($unread['news'] ?? 0),
+            'learning' => (int) ($unread['learning'] ?? 0),
+        ]);
+    }
+
+    public function viewPost(Request $request, int $post): JsonResponse
     {
         DB::table('community_posts')->where('id', $post)->whereNull('hidden_at')->increment('views');
+        if ($request->user()->account_type === 'lawyer') {
+            DB::table('community_post_reads')->insertOrIgnoreUsing(
+                ['user_id', 'post_id'],
+                DB::table('community_posts')->selectRaw('? as user_id, id', [$request->user()->id])
+                    ->where('id', $post)->whereNull('hidden_at')->whereIn('section', ['news', 'learning']),
+            );
+        }
 
         return ApiResponse::success([]);
     }
@@ -70,8 +96,12 @@ class CommunityController extends Controller
             ->when($data['section'] === 'news' && isset($data['category']), fn ($query) => $query->where('p.category', $data['category']))
             ->when(! empty($data['status']), function ($query) use ($data, $answers): void {
                 $query->whereExists((clone $answers)->select('answer.id'), 'and', $data['status'] === 'Unanswered');
-            })->orderByDesc('p.id')
-            ->select('p.id', 'p.title', 'p.body', 'p.created_at', 'u.name as author', 'p.demo_key', 'p.category', 'p.cover_url')
+            })
+            ->when(
+                $data['section'] === 'codes',
+                fn ($query) => $query->orderBy('p.id'),
+                fn ($query) => $query->orderByDesc('p.id'),
+            )->select('p.id', 'p.title', 'p.body', 'p.created_at', 'u.name as author', 'p.demo_key', 'p.category', 'p.cover_url')
             ->selectSub((clone $answers)->selectRaw('count(*)'), 'response_count')
             ->addSelect('p.views', 'p.news_content')
             ->when($mine, fn ($query) => $query->addSelect('p.hidden_at'))
@@ -89,7 +119,7 @@ class CommunityController extends Controller
             if (str_starts_with($post->demo_key ?? '', 'community-preview-')) {
                 $post->title = preg_replace('/^Demo(?: question| judgment summary)?:\s*/i', '', $post->title);
                 if ($data['section'] !== 'advice') {
-                    $post->title = 'Illustration · '.$post->title;
+                    $post->title = 'Illustration Â· '.$post->title;
                 }
             }
         }
