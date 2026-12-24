@@ -19,8 +19,8 @@
                     <table class="admin-table">
                         <tbody>
                             <tr><th class="text-muted">Opened by</th><td>{{ $dispute->opener?->name ?? '—' }} ({{ $dispute->opener?->email ?? '—' }})</td></tr>
-                            <tr><th class="text-muted">Customer</th><td>{{ $dispute->consultation?->customer?->name ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Lawyer</th><td>{{ $dispute->consultation?->lawyerProfile?->display_name ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $dispute->consultation?->customer?->name ?? '—', 'clientId' => $dispute->consultation?->customer?->id, 'profileId' => null])</td></tr>
+                            <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $dispute->consultation?->lawyerProfile?->display_name ?? '—', 'profileId' => $dispute->consultation?->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Reason</th><td>{{ $dispute->reason }}</td></tr>
                             <tr><th class="text-muted">Resolution</th><td>{{ $dispute->resolution['summary'] ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Resolved at</th><td>{{ $dispute->resolved_at?->format('d M Y, H:i') ?? '—' }}</td></tr>

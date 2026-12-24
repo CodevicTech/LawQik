@@ -18,7 +18,7 @@
                 <label class="form-label small" for="status">Status</label>
                 <select id="status" name="status" class="form-select">
                     <option value="">All statuses</option>
-                    @foreach (['submitted', 'under_review', 'needs_correction', 'approved', 'rejected', 'suspended', 'revoked'] as $option)
+                    @foreach (['draft', 'submitted', 'under_review', 'needs_correction', 'approved', 'rejected', 'suspended', 'revoked'] as $option)
                         <option value="{{ $option }}" @selected($status === $option)>{{ str_replace('_', ' ', ucfirst($option)) }}</option>
                     @endforeach
                 </select>
@@ -42,12 +42,12 @@
                     @forelse ($profiles as $profile)
                         <tr>
                             <td>
-                                <a class="fw-semibold text-decoration-none" href="{{ route('admin.verifications.show', $profile) }}">{{ $profile->display_name }}</a>
+                                <a class="fw-semibold text-decoration-none" href="{{ route('admin.lawyers.show', $profile) }}">{{ $profile->display_name }}</a>
                                 <div class="small text-muted">{{ $profile->user?->email }}</div>
                             </td>
                             <td>{{ $profile->bar_registration_number ?? '—' }}</td>
                             <td>{{ $profile->verificationDocuments->count() }}</td>
-                            <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $profile->verification_status) }}</span></td>
+                            <td><span class="badge badge-admin badge-info">{{ $profile->verification_status === 'draft' ? 'Pending documents' : str_replace('_', ' ', $profile->verification_status) }}</span></td>
                             <td>{{ $profile->created_at?->format('d M Y') }}</td>
                             <td class="text-end">
                                 <a href="{{ route('admin.verifications.show', $profile) }}" class="btn btn-sm btn-gold">Review</a>

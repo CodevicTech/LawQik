@@ -32,9 +32,9 @@
                 <tbody>
                     @forelse ($payments as $payment)
                         <tr>
-                            <td><span class="fw-semibold">{{ $payment->public_id }}</span></td>
-                            <td>{{ $payment->customer?->name ?? '—' }}</td>
-                            <td>{{ $payment->consultation?->public_id ?? '—' }}</td>
+                            <td><a href="{{ route('admin.payments.show', $payment) }}">{{ $payment->public_id }}</a></td>
+                            <td>@include('admin.partials.person', ['personName' => $payment->customer?->name ?? '—', 'clientId' => $payment->customer?->id, 'profileId' => null])</td>
+                            <td>@if($payment->consultation)<a href="{{ route('admin.consultations.show',$payment->consultation) }}">{{ $payment->consultation->public_id }}</a>@elseif($payment->service_order_id && auth()->user()->hasRole('admin'))<a href="{{ route('admin.orders.service',$payment->service_order_id) }}">Service order</a>@else — @endif</td>
                             <td>{{ ucfirst($payment->method ?? '—') }}</td>
                             <td>₹{{ number_format($payment->total_minor / 100, 2) }}</td>
                             <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $payment->status) }}</span></td>

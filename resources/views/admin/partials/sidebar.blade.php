@@ -2,7 +2,7 @@
     <div class="brand">
         <div class="brand-mark">L</div>
         <div class="brand-text">
-            <strong>LegalAdvice</strong>
+            <strong>LawQik</strong>
             <small>Operations Console</small>
         </div>
     </div>
@@ -28,6 +28,9 @@
         </a>
         <a class="nav-link {{ request()->is('admin/verifications*') ? 'active' : '' }}" href="{{ url('/admin/verifications') }}">
             <i class="bi bi-shield-check"></i><span>Verification queue</span>
+            @if($attention = \App\Models\LawyerProfile::whereIn('verification_status',['draft','submitted','under_review'])->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
         </a>
         <a class="nav-link {{ request()->is('admin/admin-users*') ? 'active' : '' }}" href="{{ url('/admin/admin-users') }}">
             <i class="bi bi-person-lock"></i><span>Admin users &amp; roles</span>
@@ -60,6 +63,9 @@
         @if(auth()->user()->hasRole('admin'))
             <a class="nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">
                 <i class="bi bi-list-ul"></i><span>All orders</span>
+            @if($attention = \App\Models\Consultation::whereIn('status',['awaiting_assignment','offer_sent','waiting_customer_decision','disputed','assignment_failed'])->count() + \App\Models\ServiceOrder::where('status','paid')->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
             </a>
             <a class="nav-link {{ request()->routeIs('admin.paid-orders.*') ? 'active' : '' }}" href="{{ route('admin.paid-orders.index') }}">
                 <i class="bi bi-receipt-cutoff"></i><span>Paid orders</span>
@@ -105,6 +111,9 @@
         </a>
         <a class="nav-link {{ request()->is('admin/withdrawals*') ? 'active' : '' }}" href="{{ url('/admin/withdrawals') }}">
             <i class="bi bi-bank"></i><span>Withdrawal requests</span>
+            @if($attention = \App\Models\WithdrawalRequest::where('status','pending')->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
         </a>
         <a class="nav-link {{ request()->is('admin/reconciliations*') ? 'active' : '' }}" href="{{ url('/admin/reconciliations') }}">
             <i class="bi bi-clipboard-check"></i><span>Reconciliation</span>
@@ -113,9 +122,15 @@
         <div class="nav-label">Support &amp; content</div>
         <a class="nav-link {{ request()->is('admin/complaints*') ? 'active' : '' }}" href="{{ url('/admin/complaints') }}">
             <i class="bi bi-exclamation-octagon"></i><span>Complaints</span>
+            @if($attention = \App\Models\Dispute::whereIn('status',['open','pending','under_review'])->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
         </a>
         <a class="nav-link {{ request()->is('admin/tickets*') ? 'active' : '' }}" href="{{ url('/admin/tickets') }}">
             <i class="bi bi-life-preserver"></i><span>Support tickets</span>
+            @if($attention = \App\Models\Ticket::whereIn('status',['open','pending'])->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
         </a>
         <a class="nav-link {{ request()->is('admin/notifications*') ? 'active' : '' }}" href="{{ url('/admin/notifications') }}">
             <i class="bi bi-bell"></i><span>Notifications</span>
@@ -128,7 +143,10 @@
         </a>
         @if(auth()->user()->hasRole('admin'))
         <a class="nav-link {{ request()->routeIs('admin.free-questions.*') ? 'active' : '' }}" href="{{ route('admin.free-questions.index') }}">
-            <i class="bi bi-chat-left-text"></i><span>Free questions</span>
+            <i class="bi bi-chat-left-text"></i><span>Free Q&A</span>
+            @if($attention = \Illuminate\Support\Facades\DB::table('community_reports')->whereNull('resolved_at')->distinct()->count('post_id'))
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
         </a>
         <a class="nav-link" href="{{ route('admin.publications.index') }}"><i class="bi bi-newspaper"></i><span>Legal publications</span></a>
         @endif
@@ -168,6 +186,9 @@
         </a>
         <a class="nav-link {{ request()->is('admin/lawyer-price-requests*') ? 'active' : '' }}" href="{{ route('admin.lawyer-price-requests.index') }}">
             <i class="bi bi-cash-stack"></i><span>Lawyer price requests</span>
+            @if($attention = \App\Models\LawyerPriceChangeRequest::where('status','pending')->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
         </a>
         @if (auth()->user()->hasRole('admin'))
             <a class="nav-link {{ request()->routeIs('admin.active-sessions.index') ? 'active' : '' }}" href="{{ route('admin.active-sessions.index') }}">
@@ -175,6 +196,9 @@
             </a>
             <a class="nav-link {{ request()->is('admin/lawyer-service-requests*') ? 'active' : '' }}" href="{{ route('admin.lawyer-service-requests.index') }}">
                 <i class="bi bi-list-check"></i><span>Lawyer service requests</span>
+            @if($attention = \App\Models\LawyerServiceRequest::where('status','pending')->count())
+                <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
+            @endif
             </a>
         @endif
         <a class="nav-link {{ request()->is('admin/pricing/minimum*') ? 'active' : '' }}" href="{{ route('admin.pricing.minimum') }}">

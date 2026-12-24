@@ -300,6 +300,7 @@ class PricingController extends Controller
      */
     private function normalize(array $data): array
     {
+        unset($data['lawyer_share']);
         if (array_key_exists('scope_id', $data) && $data['scope_id'] === '') {
             $data['scope_id'] = null;
         }

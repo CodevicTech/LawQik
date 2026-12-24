@@ -49,12 +49,12 @@
                 <tbody>
                     @forelse ($consultations as $consultation)
                         <tr>
-                            <td><span class="fw-semibold">{{ $consultation->public_id }}</span></td>
+                            <td><a href="{{ route('admin.consultations.show', $consultation) }}">{{ $consultation->public_id }}</a></td>
                             <td>
-                                {{ $consultation->customer?->name ?? '—' }}
+                                @include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->id, 'profileId' => null])
                                 <div class="small text-muted">{{ $consultation->customer?->email }}</div>
                             </td>
-                            <td>{{ $consultation->lawyerProfile?->display_name ?? 'Unassigned' }}</td>
+                            <td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td>
                             <td>
                                 {{ ucfirst($consultation->mode) }}
                                 <div class="small text-muted">{{ $consultation->consultationType?->name ?? '—' }}</div>

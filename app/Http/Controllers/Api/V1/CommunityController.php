@@ -25,12 +25,34 @@ class CommunityController extends Controller
         'legal-awareness' => 'Legal awareness',
     ];
 
+    public function report(Request $request, int $post): JsonResponse
+    {
+        $data = $request->validate([
+            'answer_id' => ['nullable', 'integer', 'min:1'],
+            'reason' => ['required', 'in:Spam,Abusive language,Misleading,Other'],
+        ]);
+        $answer = (int) ($data['answer_id'] ?? 0);
+        DB::transaction(function () use ($request, $post, $answer, $data) {
+            abort_unless(DB::table('community_posts')->where('section', 'advice')
+                ->whereNull('hidden_at')->lockForUpdate()->find($post), 404);
+            if ($answer) {
+                abort_unless(DB::table('community_responses')->where('post_id', $post)
+                    ->whereNull('hidden_at')->find($answer), 404);
+            }
+            DB::table('community_reports')->updateOrInsert([
+                'post_id' => $post, 'answer_id' => $answer, 'reporter_id' => $request->user()->id,
+            ], ['reason' => $data['reason'], 'created_at' => now(), 'resolved_at' => null, 'resolved_by' => null]);
+        });
+
+        return ApiResponse::success([], 'Report received.');
+    }
+
     public function counts(Request $request): JsonResponse
     {
         $visible = DB::table('community_posts as p')->whereNull('p.hidden_at');
         $unanswered = (clone $visible)->where('p.section', 'advice')
             ->whereNotExists(fn ($answers) => $answers->selectRaw('1')
-                ->from('community_responses as r')->join('users as u', 'u.id', '=', 'r.user_id')
+                ->from('community_responses as r')->whereNull('r.hidden_at')->join('users as u', 'u.id', '=', 'r.user_id')
                 ->whereColumn('r.post_id', 'p.id')->where('u.account_type', 'lawyer'))->count();
         $unread = $visible->whereIn('p.section', ['news', 'learning'])
             ->whereNotExists(fn ($reads) => $reads->selectRaw('1')->from('community_post_reads as r')
@@ -77,7 +99,7 @@ class CommunityController extends Controller
         $data = $request->validate(['section' => ['required', Rule::in([...self::SECTIONS, 'advice'])], 'q' => ['nullable', 'string', 'max:200'], 'status' => ['nullable', Rule::in(['Answered', 'Unanswered'])], 'category' => ['nullable', Rule::in(array_keys(self::NEWS_CATEGORIES))]]);
         $mine = $data['section'] === 'advice' && $request->boolean('mine');
         $userId = $request->user()->id;
-        $answers = DB::table('community_responses as answer')
+        $answers = DB::table('community_responses as answer')->whereNull('answer.hidden_at')
             ->join('users as advocate', 'advocate.id', '=', 'answer.user_id')
             ->whereColumn('answer.post_id', 'p.id')
             ->when($data['section'] === 'advice', fn ($query) => $query->where('advocate.account_type', 'lawyer'));
@@ -150,7 +172,7 @@ class CommunityController extends Controller
         abort_unless($entry && ($entry->hidden_at === null || (
             $entry->section === 'advice' && (int) $entry->user_id === (int) $request->user()->id
         )), 404);
-        $items = DB::table('community_responses as r')->join('users as u', 'u.id', '=', 'r.user_id')
+        $items = DB::table('community_responses as r')->whereNull('r.hidden_at')->join('users as u', 'u.id', '=', 'r.user_id')
             ->leftJoin('lawyer_profiles as lawyer', 'lawyer.user_id', '=', 'u.id')
             ->leftJoin('attachments as avatar', function ($join): void {
                 $join->on('avatar.id', '=', 'u.avatar_attachment_id')->where('avatar.is_private', false);
@@ -257,7 +279,7 @@ class CommunityController extends Controller
 
     private function publicAnswersQuery(): Builder
     {
-        return DB::table('community_responses as a')
+        return DB::table('community_responses as a')->whereNull('a.hidden_at')
             ->join('lawyer_profiles as p', 'p.user_id', '=', 'a.user_id')
             ->where('p.verification_status', 'approved')
             ->where('p.is_active', true);

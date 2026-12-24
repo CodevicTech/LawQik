@@ -29,8 +29,8 @@
                     @forelse ($reviews as $review)
                         <tr>
                             <td>{{ $review->consultation?->public_id ?? '—' }}</td>
-                            <td>{{ $review->customer?->name ?? '—' }}</td>
-                            <td>{{ $review->lawyerProfile?->display_name ?? '—' }}</td>
+                            <td>@include('admin.partials.person', ['personName' => $review->customer?->name ?? '—', 'clientId' => $review->customer?->id, 'profileId' => null])</td>
+                            <td>@include('admin.partials.person', ['personName' => $review->lawyerProfile?->display_name ?? '—', 'profileId' => $review->lawyerProfile?->id])</td>
                             <td><span class="badge badge-admin badge-warning">{{ $review->rating }}/5</span></td>
                             <td>{{ \Illuminate\Support\Str::limit($review->comment, 60) }}</td>
                             <td><span class="badge badge-admin badge-info">{{ ucfirst($review->status) }}</span></td>

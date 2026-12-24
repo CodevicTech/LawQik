@@ -11,7 +11,7 @@
     @forelse ($requests as $row)
         <div class="admin-card p-3 mb-3">
             <h2 class="h6">{{ $services[$row->service_key]['title'] ?? 'Unavailable service' }}</h2>
-            <p>{{ $row->lawyerProfile->display_name }} · {{ ucfirst($row->status) }} · {{ $row->updated_at }}</p>
+            <p>@include('admin.partials.person', ['personName' => $row->lawyerProfile->display_name, 'profileId' => $row->lawyerProfile?->id]) · {{ ucfirst($row->status) }} · {{ $row->updated_at }}</p>
             @if ($row->reason)
                 <p>{{ $row->reason }}</p>
             @endif

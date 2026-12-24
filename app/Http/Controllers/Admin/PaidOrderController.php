@@ -59,6 +59,8 @@ class PaidOrderController extends Controller
         $types = (clone $query)->distinct()->orderBy('service')->pluck('service');
         $rows = $query->leftJoin('users as customer', 'customer.id', '=', 'orders.customer_id')
             ->select('orders.*', 'customer.name as customer_name')
+            ->when($request->boolean('attention'), fn ($query) => $query->whereIn('orders.status',
+                ['paid','awaiting_assignment','offer_sent','waiting_customer_decision','disputed','assignment_failed']))
             ->when($filters['service'] ?? null, fn ($q, $type) => $q->where('orders.service', $type))
             ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('orders.created_at', '>=', \Carbon\CarbonImmutable::parse($date, 'Asia/Kolkata')->toIso8601String()))
             ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('orders.created_at', '<', \Carbon\CarbonImmutable::parse($date, 'Asia/Kolkata')->addMinute()->toIso8601String()))

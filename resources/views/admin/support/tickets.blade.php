@@ -30,7 +30,7 @@
                         <tr>
                             <td><span class="fw-semibold">{{ $ticket->public_id }}</span></td>
                             <td>{{ $ticket->subject }}</td>
-                            <td>{{ $ticket->user?->name ?? '—' }}</td>
+                            <td>@include('admin.partials.person', ['personName' => $ticket->user?->name ?? '—', 'profileId' => $ticket->user?->lawyerProfile?->id, 'clientId' => $ticket->user?->account_type === 'customer' ? $ticket->user?->id : null])</td>
                             <td>{{ $ticket->assignee?->name ?? 'Unassigned' }}</td>
                             <td><span class="badge badge-admin badge-info">{{ ucfirst($ticket->priority) }}</span></td>
                             <td><span class="badge badge-admin badge-active">{{ ucfirst($ticket->status) }}</span></td>

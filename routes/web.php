@@ -74,6 +74,7 @@ Route::middleware(['auth', 'role:admin|staff|finance'])
     ->name('admin.')
     ->group(function (): void {
         Route::middleware('role:admin')->group(function (): void {
+            Route::post('/free-questions/{post}/moderate', [CommunityPublicationController::class, 'moderate'])->whereNumber('post')->name('free-questions.moderate');
             Route::get('/free-questions', [CommunityPublicationController::class, 'questions'])->name('free-questions.index');
             Route::get('/free-questions/{post}', [CommunityPublicationController::class, 'question'])->whereNumber('post')->name('free-questions.show');
             Route::get('/paid-orders', [PaidOrderController::class, 'index'])->name('paid-orders.index');

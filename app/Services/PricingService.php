@@ -125,6 +125,7 @@ class PricingService
             null,
             $subcategory->id,
             null,
+            $lawyerProfileId,
         );
 
         $commissionMinor = 0;
@@ -159,6 +160,9 @@ class PricingService
             $taxMinor = $customService->tax_minor;
             $snapshot['commission_minor'] = $customService->platform_commission_minor;
             $snapshot['custom_service'] = $customService->catalogueEntry();
+        }
+        if ($commissionRule?->scope_type === 'lawyer') {
+            $snapshot['commission_minor'] = min($baseMinor, $commissionRule->fixed_minor + (int) round($baseMinor * $commissionRule->rate_bps / 10000), $commissionRule->cap_minor ?? $baseMinor);
         }
         if ($freeChat) {
             $snapshot['commission_minor'] = 0;

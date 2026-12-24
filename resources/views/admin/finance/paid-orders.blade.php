@@ -27,9 +27,9 @@
                         ?? $order?->documentAnalysisOrder?->lawyer?->name;
                 @endphp
                 <tr>
-                    <td>{{ $consultation?->consultationType?->name ?? Str::headline($order?->service_type ?? 'Order') }}<small class="d-block text-muted">{{ $consultation?->public_id ?? $order?->public_id }}</small></td>
-                    <td>{{ $payment->customer?->name ?? '—' }}</td>
-                    <td>{{ $lawyer ?? '—' }}</td>
+                    <td>{{ $consultation?->consultationType?->name ?? Str::headline($order?->service_type ?? 'Order') }}<small class="d-block text-muted"><a href="{{ route('admin.paid-orders.show',$payment) }}">{{ $consultation?->public_id ?? $order?->public_id }}</a></small></td>
+                    <td>@include('admin.partials.person', ['personName' => $payment->customer?->name ?? '—', 'clientId' => $payment->customer?->id, 'profileId' => null])</td>
+                    <td>@include('admin.partials.person', ['personName' => $lawyer ?? '—', 'profileId' => $consultation?->lawyerProfile?->id ?? $order?->writtenAdviceOrder?->lawyerProfile?->id ?? $order?->draftingOrder?->lawyer?->lawyerProfile?->id ?? $order?->documentAnalysisOrder?->lawyer?->lawyerProfile?->id])</td>
                     <td>{{ data_get($consultation?->metadata, 'business_callback_pending') ? 'Business callback pending' : Str::headline($consultation?->status ?? $order?->status ?? 'Unknown') }}</td>
                     <td>{{ $payment->currency }} {{ number_format($payment->total_minor / 100, 2) }}<small class="d-block text-muted">{{ Str::headline($payment->status) }}</small></td>
                     <td><a class="btn btn-sm btn-outline-navy" href="{{ route('admin.paid-orders.show', $payment) }}">Manage</a></td>

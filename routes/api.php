@@ -47,6 +47,7 @@ Route::get('/', $apiIndex);
 
 Route::prefix($apiVersion)->group(function () use ($apiIndex): void {
     Route::get('/', $apiIndex);
+    Route::get('/home-visuals', [\App\Http\Controllers\WebsiteController::class, 'visuals']);
     Route::get('/health', fn () => ApiResponse::success([
         'status' => 'ok',
         'version' => config('api.version'),
@@ -72,6 +73,7 @@ Route::prefix(config('api.version', 'v1'))
 
         Route::middleware(['auth:sanctum', 'role:customer|lawyer'])->prefix('community')->controller(CommunityController::class)->group(function (): void {
             Route::get('/posts', 'index');
+            Route::post('/posts/{post}/report', 'report')->whereNumber('post')->middleware('throttle:12,1');
             Route::get('/counts', 'counts')->middleware('role:lawyer');
             Route::post('/posts/{post}/view', 'viewPost')->whereNumber('post');
             Route::post('/posts/{post}/bookmark', 'bookmark')->whereNumber('post');

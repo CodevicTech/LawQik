@@ -189,7 +189,7 @@ class AdminService
         return [
             'users' => User::query()->count(),
             'lawyers' => LawyerProfile::query()->count(),
-            'pending_verifications' => LawyerProfile::query()->where('verification_status', 'submitted')->count(),
+            'pending_verifications' => LawyerProfile::query()->whereIn('verification_status', ['draft','submitted','under_review'])->count(),
             'consultations' => Consultation::query()->count(),
             'active_consultations' => Consultation::query()->where('status', 'active')->count(),
             'captured_payments_minor' => (int) Payment::query()->where('status', 'captured')->sum('total_minor'),

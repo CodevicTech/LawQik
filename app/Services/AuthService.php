@@ -76,6 +76,10 @@ class AuthService
                     'high_court' => in_array('high', $data['practice_courts'] ?? [], true) ? ($data['high_court'] ?? null) : null,
                     'court_district_id' => in_array('district', $data['practice_courts'] ?? [], true) ? ($data['court_district_id'] ?? null) : null,
                     'verification_status' => 'draft',
+                    'offered_service_ids' => array_values(array_map(
+                        fn ($type) => 'disabled:'.CatalogService::documentPreference($type['name'], (int) $type['subcategory_id']),
+                        app(CatalogService::class)->documentTypes()
+                    )),
                     'is_active' => false,
                 ]);
             }

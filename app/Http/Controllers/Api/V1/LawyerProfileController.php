@@ -37,6 +37,7 @@ class LawyerProfileController extends Controller
     {
         $profile = $this->profileService->ownLawyerProfile($request->user());
         $services = ServiceFee::query()->customCatalogue()->with('subcategory')->orderBy('sort_order')->orderBy('id')->get();
+        $approved = $this->approvedServices($profile);
         $expertise = $profile->expertise()->where('is_active', true)->pluck('subcategory_id')->all();
 
         return ApiResponse::success([
@@ -44,7 +45,7 @@ class LawyerProfileController extends Controller
                 ->get(['service_key', 'status', 'reason']),
             'services' => $services->map(fn (ServiceFee $fee) => [
                 ...$fee->catalogueEntry(),
-                'eligible' => in_array($fee->subcategory_id, $expertise),
+                'eligible' => in_array($fee->subcategory_id, $expertise) && (in_array($fee->public_id, $approved, true) || in_array($fee->id, $profile->offered_service_ids ?? [], true)),
                 'offered' => in_array($fee->id, $profile->offered_service_ids ?? [], true),
             ]),
             'standard_services' => $this->standardServices($profile),
@@ -62,7 +63,7 @@ class LawyerProfileController extends Controller
 
         DB::transaction(function () use ($profile, $data, $service): void {
             LawyerProfile::query()->lockForUpdate()->findOrFail($profile->id);
-            if ($profile->expertise()->where('subcategory_id', $service['area'])->where('is_active', true)->exists()) {
+            if (in_array($data['service_key'], $this->approvedServices($profile), true) && $profile->expertise()->where('subcategory_id', $service['area'])->where('is_active', true)->exists()) {
                 throw ApiException::validation('You can enable this service in your preferences.');
             }
             $row = LawyerServiceRequest::query()->updateOrCreate(
@@ -79,6 +80,12 @@ class LawyerProfileController extends Controller
         return ApiResponse::success([], 'Service request sent.');
     }
 
+    private function approvedServices(LawyerProfile $profile): array
+    {
+        return LawyerServiceRequest::where('lawyer_profile_id', $profile->id)
+            ->where('status', 'approved')->pluck('service_key')->all();
+    }
+
     private function standardServices(LawyerProfile $profile): array
     {
         $options = [];
@@ -89,11 +96,12 @@ class LawyerProfileController extends Controller
         foreach (['free_chat' => 'Free chat', 'free_questions' => 'Free community questions', 'written_advice' => 'Written advice'] as $id => $title) {
             $options[] = ['public_id' => $id, 'title' => $title, 'expertise' => 'Client requests', 'eligible' => true, 'offered' => $profile->offers($id)];
         }
+        $approved = $this->approvedServices($profile);
         $areas = $profile->expertise->where('is_active', true)->pluck('subcategory_id')->all();
         foreach (app(CatalogService::class)->documentTypes() as $type) {
             $id = CatalogService::documentPreference($type['name'], (int) $type['subcategory_id']);
             $options[] = ['public_id' => $id, 'title' => $type['name'], 'expertise' => 'Document review',
-                'eligible' => in_array((int) $type['subcategory_id'], $areas), 'offered' => $profile->offers($id)];
+                'eligible' => in_array((int) $type['subcategory_id'], $areas) && ($profile->offers($id) || in_array($id, $approved, true)), 'offered' => $profile->offers($id)];
         }
 
         return $options;
@@ -106,7 +114,10 @@ class LawyerProfileController extends Controller
             'services' => ['present', 'array'], 'services.*' => ['required', 'ulid', 'distinct'],
             'standard_services' => ['sometimes', 'array'], 'standard_services.*' => ['required', 'string', 'distinct'],
         ]);
-        $ids = ServiceFee::query()->customCatalogue()->whereIn('public_id', $data['services'])
+        $approved = $this->approvedServices($profile);
+        $ids = ServiceFee::query()->customCatalogue()
+            ->where(fn ($query) => $query->whereIn('public_id', $approved)
+                ->orWhereIn('id', array_filter($profile->offered_service_ids ?? [], 'is_int')))->whereIn('public_id', $data['services'])
             ->whereIn('subcategory_id', $profile->expertise()->where('is_active', true)->select('subcategory_id'))
             ->pluck('id')->all();
         if (count($ids) !== count($data['services'])) {
@@ -121,7 +132,9 @@ class LawyerProfileController extends Controller
             }
             $modes = ['chat', 'voice', 'video'];
             $attributes['consultation_modes'] = array_values(array_intersect($modes, $data['standard_services']));
-            $preferences = array_map(fn ($id) => 'disabled:'.$id, array_diff($options, $modes, $data['standard_services']));
+            $preferences = array_map(fn ($id) => 'disabled:'.$id, array_diff(
+                array_column($this->standardServices($profile), 'public_id'), $modes, $data['standard_services']
+            ));
         }
         $profile->update([...$attributes, 'offered_service_ids' => [...$ids, ...$preferences]]);
 

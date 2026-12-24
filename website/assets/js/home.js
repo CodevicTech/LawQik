@@ -258,3 +258,29 @@
     loadAppContacts();
   });
 })();
+
+// Retain the bundled hero when the catalogue is unavailable.
+fetch('/api/v1/home-visuals').then(response => response.json()).then(({hero, banners}) => {
+  const section = document.querySelector('.hero-home');
+  if (!section) return;
+  if (hero) {
+    const image = section.querySelector('.hero-banner-image');
+    image.src = hero.image_url;
+    image.alt = hero.title;
+    if (hero.title !== 'Legal help is one step away.') section.querySelector('h1').textContent = hero.title;
+    section.querySelector('.hero-lead').textContent = hero.subtitle || '';
+  }
+  const strip = document.createElement('div');
+  strip.className = 'container';
+  for (const banner of banners || []) {
+    const img = new Image();
+    img.src = banner.image_url;
+    img.alt = banner.title;
+    img.style.cssText = 'width:100%;display:block;margin:20px auto;border-radius:16px';
+    const link = document.createElement('a');
+    if (/^(https:\/\/|\/(?!\/))/i.test(banner.link_url || '')) link.href = banner.link_url;
+    link.append(img);
+    strip.append(link);
+  }
+  if (strip.childElementCount) section.after(strip);
+}).catch(() => {});

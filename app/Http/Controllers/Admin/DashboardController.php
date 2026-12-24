@@ -46,7 +46,7 @@ class DashboardController extends Controller
 
         $pendingVerifications = LawyerProfile::query()
             ->with('user')
-            ->where('verification_status', 'submitted')
+            ->whereIn('verification_status', ['draft','submitted','under_review'])
             ->latest()
             ->limit(5)
             ->get();

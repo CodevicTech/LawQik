@@ -13,6 +13,13 @@ use Illuminate\Validation\Validator;
 
 class PricingRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->route('resource') === 'commission' && is_numeric($this->input('lawyer_share'))) {
+            $this->merge(['rate_bps' => 10000 - (int) round(100 * (float) $this->input('lawyer_share'))]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -78,6 +85,8 @@ class PricingRequest extends FormRequest
                 'is_active' => ['sometimes', 'boolean'],
             ]),
             'commission' => array_merge($this->scopeRules(), [
+                'lawyer_share' => ['sometimes', 'numeric', 'between:0,100'],
+                'scope_id' => $this->input('scope_type') === 'lawyer' ? ['required','integer','exists:lawyer_profiles,id'] : ['nullable','integer'],
                 'rate_bps' => ['required', 'integer', 'min:0', 'max:10000'],
                 'fixed_minor' => ['sometimes', 'integer', 'min:0'],
                 'cap_minor' => ['sometimes', 'nullable', 'integer', 'min:0'],

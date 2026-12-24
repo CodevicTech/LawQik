@@ -46,6 +46,19 @@ use Illuminate\Validation\ValidationException;
 
 class WebsiteController extends Controller
 {
+    public function visuals(): JsonResponse
+    {
+        $images = HomepageBanner::query()->whereIn('placement', ['website_hero', 'website_banner'])
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
+            ->orderBy('sort_order')->orderBy('id')->get(['placement', 'title', 'subtitle', 'image_url', 'link_url'])
+            ->filter(fn ($image) => self::publicAssetUrl($image->image_url) !== null);
+
+        return response()->json(['hero' => $images->firstWhere('placement', 'website_hero'),
+            'banners' => $images->where('placement', 'website_banner')->values()]);
+    }
+
     public function home(ProfileService $profiles, CatalogService $catalog): View
     {
         $images = HomepageBanner::query()
@@ -187,7 +200,7 @@ class WebsiteController extends Controller
 
     private function publicAnswers(): Builder
     {
-        return DB::table('community_responses as a')->join('lawyer_profiles as p', 'p.user_id', '=', 'a.user_id')
+        return DB::table('community_responses as a')->whereNull('a.hidden_at')->join('lawyer_profiles as p', 'p.user_id', '=', 'a.user_id')
             ->where('p.verification_status', 'approved')->where('p.is_active', true);
     }
 

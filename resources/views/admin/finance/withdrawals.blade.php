@@ -29,7 +29,7 @@
                     @forelse ($withdrawals as $withdrawal)
                         <tr>
                             <td><span class="fw-semibold">{{ $withdrawal->public_id }}</span></td>
-                            <td>{{ $withdrawal->lawyerProfile?->display_name ?? '—' }}</td>
+                            <td>@include('admin.partials.person', ['personName' => $withdrawal->lawyerProfile?->display_name ?? '—', 'profileId' => $withdrawal->lawyerProfile?->id])</td>
                             <td>₹{{ number_format($withdrawal->amount_minor / 100, 2) }}</td>
                             <td>₹{{ number_format($withdrawal->fee_minor / 100, 2) }}</td>
                             <td>₹{{ number_format($withdrawal->net_minor / 100, 2) }}</td>

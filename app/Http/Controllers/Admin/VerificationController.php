@@ -30,7 +30,7 @@ class VerificationController extends Controller
 
         $profiles = LawyerProfile::query()
             ->with(['user', 'verificationDocuments'])
-            ->whereIn('verification_status', ['submitted', 'under_review', 'needs_correction', 'approved', 'suspended', 'rejected', 'revoked'])
+            ->whereIn('verification_status', ['draft', 'submitted', 'under_review', 'needs_correction', 'approved', 'suspended', 'rejected', 'revoked'])
             ->when($status !== '', fn ($query) => $query->where('verification_status', $status))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
                 $query->where('display_name', 'ilike', '%'.$search.'%')

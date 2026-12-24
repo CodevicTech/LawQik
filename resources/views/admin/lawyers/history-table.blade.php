@@ -9,6 +9,7 @@
                         @foreach ($cells as $cell)
                             <td class="text-break">
                                 @if ($loop->first && $url)<a href="{{ $url }}">{{ $cell }}</a>
+                                @elseif(is_array($cell))<a href="{{ $cell[0] }}">{{ $cell[1] }}</a>
                                 @else{{ $cell }}@endif
                             </td>
                         @endforeach

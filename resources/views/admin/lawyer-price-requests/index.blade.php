@@ -36,7 +36,7 @@
                 <tbody>
                     @forelse ($requests as $priceRequest)
                         <tr>
-                            <td class="fw-semibold">{{ $priceRequest->lawyerProfile?->display_name ?? '—' }}</td>
+                            <td class="fw-semibold">@include('admin.partials.person', ['personName' => $priceRequest->lawyerProfile?->display_name ?? '—', 'profileId' => $priceRequest->lawyerProfile?->id])</td>
                             <td>{{ $priceRequest->consultationType?->name ?? $priceRequest->consultation_type_id }}</td>
                             <td>{{ $priceRequest->duration_minutes }}</td>
                             <td>{{ $priceRequest->current_amount_minor === null ? '—' : '₹'.number_format($priceRequest->current_amount_minor / 100, 2) }}</td>

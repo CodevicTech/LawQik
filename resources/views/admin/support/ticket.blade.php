@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
             <h1 class="page-title h3 mb-1">{{ $ticket->subject }}</h1>
-            <p class="page-subtitle mb-0">{{ $ticket->public_id }} · {{ ucfirst($ticket->status) }} · {{ $ticket->user?->name }}</p>
+            <p class="page-subtitle mb-0">{{ $ticket->public_id }} · {{ ucfirst($ticket->status) }} · @include('admin.partials.person', ['personName' => $ticket->user?->name, 'profileId' => $ticket->user?->lawyerProfile?->id, 'clientId' => $ticket->user?->account_type === 'customer' ? $ticket->user?->id : null])</p>
         </div>
         <a href="{{ route('admin.tickets.index') }}" class="btn btn-light border">Back</a>
     </div>

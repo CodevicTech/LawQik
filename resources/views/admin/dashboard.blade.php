@@ -87,9 +87,9 @@
                         <tbody>
                             @forelse ($recentConsultations as $consultation)
                                 <tr>
-                                    <td><span class="fw-semibold">{{ $consultation->public_id }}</span></td>
-                                    <td>{{ $consultation->customer?->name ?? '—' }}</td>
-                                    <td>{{ $consultation->lawyerProfile?->display_name ?? 'Unassigned' }}</td>
+                                    <td><a href="{{ route('admin.consultations.show', $consultation) }}">{{ $consultation->public_id }}</a></td>
+                                    <td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->id, 'profileId' => null])</td>
+                                    <td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td>
                                     <td>{{ ucfirst($consultation->mode ?? '—') }}</td>
                                     <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $consultation->status) }}</span></td>
                                     <td>{{ $consultation->created_at?->format('d M, H:i') ?? '—' }}</td>
@@ -112,9 +112,9 @@
                 <div class="list-group list-group-flush">
                     @forelse ($pendingVerifications as $profile)
                         <div class="list-group-item">
-                            <div class="fw-semibold">{{ $profile->display_name }}</div>
+                            <div class="fw-semibold"><a href="{{ route('admin.lawyers.show',$profile) }}">{{ $profile->display_name }}</a></div>
                             <div class="small text-muted">{{ $profile->user?->email }}</div>
-                            <span class="badge badge-admin badge-warning mt-2">Submitted {{ $profile->created_at?->diffForHumans() }}</span>
+                            <span class="badge badge-admin badge-warning mt-2">{{ $profile->verification_status === 'draft' ? 'Pending documents' : 'Pending review' }} · {{ $profile->created_at?->diffForHumans() }}</span>
                         </div>
                     @empty
                         <div class="admin-empty">No pending verification submissions.</div>

@@ -43,7 +43,7 @@
                             <td><span class="fw-semibold">{{ $order->public_id }}</span></td>
                             <td>{{ $order->user?->name ?? '—' }}<div class="small text-muted">{{ $order->user?->email }}</div></td>
                             <td>{{ str_replace('_', ' ', $order->draft_type) }}</td>
-                            <td>{{ $order->lawyer?->name ?? 'Unassigned' }}</td>
+                            <td>@include('admin.partials.person', ['personName' => $order->lawyer?->name ?? 'Unassigned', 'profileId' => $order->lawyer?->lawyerProfile?->id, 'clientId' => $order->lawyer?->account_type === 'customer' ? $order->lawyer?->id : null])</td>
                             <td>
                                 @if ($latest)
                                     v{{ $latest->version_number }} · {{ ucfirst($latest->author_role) }}

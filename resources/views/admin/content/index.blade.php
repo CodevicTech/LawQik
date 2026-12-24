@@ -13,6 +13,16 @@
         </a>
     </div>
 
+    @if($config['resource'] === 'banners')
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            @foreach(['home'=>'Client carousel','lawyer_home'=>'Lawyer home','website_hero'=>'Website main image','website_banner'=>'Website promotions'] as $key=>$title)
+                <a class="btn btn-sm {{ request('placement') === $key ? 'btn-gold' : 'btn-outline-navy' }}" href="?placement={{ $key }}">{{ $title }}</a>
+            @endforeach
+        </div>
+        @if(request('placement') === 'website_hero')
+            <p>The first active image by sort order is shown with its title and subtitle. The original homepage appears if none are active.</p>
+        @endif
+    @endif
     <div class="admin-card">
         <form class="admin-filter-bar" method="GET" action="{{ route('admin.'.$config['resource'].'.index') }}">
             @if(request()->filled('placement'))<input type="hidden" name="placement" value="{{ request('placement') }}">@endif
@@ -49,7 +59,12 @@
                                         $value = $value->format('d M Y, H:i');
                                     }
                                 @endphp
-                                <td>{{ $value ?? '—' }}</td>
+                                <td>
+                                    @if($key === 'title' && $config['resource'] === 'banners')
+                                        <a href="{{ route('admin.banners.edit', $record) }}"><img src="{{ $record->image_url }}" width="120" height="64" style="object-fit:cover;border-radius:8px" alt="Edit banner"></a>
+                                    @endif
+                                    {{ $value ?? '—' }}
+                                </td>
                             @endforeach
                             <td class="text-end">
                                 <a href="{{ route('admin.'.$config['resource'].'.edit', $record) }}" class="btn btn-sm btn-outline-navy"><i class="bi bi-pencil"></i></a>

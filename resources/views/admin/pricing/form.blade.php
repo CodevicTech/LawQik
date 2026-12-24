@@ -132,10 +132,16 @@
                             <label class="form-label" for="{{ $field }}">{{ str_replace('_', ' ', ucfirst($field)) }}</label>
                             <input class="form-control" type="datetime-local" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}" @required($field === 'effective_from')>
                         </div>
+                    @elseif ($config['resource'] === 'commission' && $field === 'rate_bps')
+                        <div class="col-md-6">
+                            <label class="form-label" for="share">Lawyer share (%) before fixed fees and caps</label>
+                            <input id="share" class="form-control" type="number" name="lawyer_share" value="{{ old('lawyer_share',100 - ($value ?? 2000)/100) }}" min="0" max="100" step="0.01" required>
+                            <small>Choose Lawyer and select a profile for direct bookings. Set fixed fee to 0 and leave cap blank for a percentage only.</small>
+                        </div>
                     @elseif (in_array($field, ['amount_minor', 'fixed_minor', 'cap_minor', 'fee_minor', 'rate_bps', 'refund_rate_bps', 'duration_minutes', 'default_duration_minutes', 'initial_minutes', 'increment_minutes', 'grace_minutes', 'sort_order', 'hours_before'], true))
                         <div class="col-md-6">
                             <label class="form-label" for="{{ $field }}">{{ str_replace(['_minor', '_bps', '_'], [' (paise)', ' (basis points)', ' '], ucfirst($field)) }}</label>
-                            <input class="form-control" type="number" min="0" step="1" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}" @required(! in_array($field, ['followup_limit'], true))>
+                            <input class="form-control" type="number" min="0" step="1" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}" @required(! in_array($field, ['followup_limit','cap_minor'], true))>
                         </div>
                     @else
                         <div class="col-md-6">

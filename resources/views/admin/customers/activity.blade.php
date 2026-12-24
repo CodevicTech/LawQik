@@ -4,7 +4,7 @@
         'title' => 'Consultations and service orders', 'headers' => ['Reference', 'Service', 'Assigned advocate', 'Status', 'Created'],
         'rows' => $orders->map(fn ($row) => [
             $row->kind === 'consultation' ? route('admin.consultations.show', $row->id) : ($admin ? route('admin.orders.service', $row->id) : null),
-            [$row->public_id, $row->kind === 'consultation' ? $row->service : $label($row->service), $row->advocate ?? '—', $label($row->status), $ist($row->created_at)],
+            [$row->public_id, $row->kind === 'consultation' ? $row->service : $label($row->service), $row->advocate_id ? [route('admin.lawyers.show', $row->advocate_id), $row->advocate] : '—', $label($row->status), $ist($row->created_at)],
         ]),
         'page' => $orders,
     ])
@@ -17,7 +17,7 @@
         'title' => 'Paid consultation history', 'headers' => ['Reference', 'Type', 'Advocate', 'Status', 'Created'],
         'rows' => $paidConsultations->map(fn ($row) => [
             route('admin.consultations.show', $row).($admin ? '#chat-history' : ''),
-            [$row->public_id, $row->consultationType?->name ?? 'Consultation', $row->lawyerProfile?->display_name ?? 'Unassigned', $label($row->status), $ist($row->created_at)],
+            [$row->public_id, $row->consultationType?->name ?? 'Consultation', $row->lawyerProfile ? [route('admin.lawyers.show', $row->lawyerProfile), $row->lawyerProfile->display_name] : 'Unassigned', $label($row->status), $ist($row->created_at)],
         ]),
         'page' => $paidConsultations,
     ])

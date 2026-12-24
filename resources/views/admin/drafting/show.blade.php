@@ -22,7 +22,7 @@
                     <table class="admin-table">
                         <tbody>
                             <tr><th class="text-muted">Customer</th><td>{{ $order->user?->name ?? '—' }} ({{ $order->user?->email ?? '—' }})</td></tr>
-                            <tr><th class="text-muted">Assigned advocate</th><td>{{ $order->lawyer?->name ?? 'Unassigned' }}</td></tr>
+                            <tr><th class="text-muted">Assigned advocate</th><td>@include('admin.partials.person', ['personName' => $order->lawyer?->name ?? 'Unassigned', 'profileId' => $order->lawyer?->lawyerProfile?->id, 'clientId' => $order->lawyer?->account_type === 'customer' ? $order->lawyer?->id : null])</td></tr>
                             <tr><th class="text-muted">Service order</th><td>{{ $order->serviceOrder?->public_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Language</th><td>{{ strtoupper((string) $order->language) }}</td></tr>
                             <tr><th class="text-muted">Approved at</th><td>{{ $order->approved_at?->format('d M Y, H:i') ?? '—' }}</td></tr>

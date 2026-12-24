@@ -21,8 +21,8 @@
                 <div class="table-responsive">
                     <table class="admin-table">
                         <tbody>
-                            <tr><th class="text-muted">Customer</th><td>{{ $consultation->customer?->name ?? '—' }} ({{ $consultation->customer?->email ?? '—' }})</td></tr>
-                            <tr><th class="text-muted">Lawyer</th><td>{{ $consultation->lawyerProfile?->display_name ?? 'Unassigned' }}</td></tr>
+                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->id, 'profileId' => null]) ({{ $consultation->customer?->email ?? '—' }})</td></tr>
+                            <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Expertise</th><td>{{ $consultation->category?->name ?? '—' }} / {{ $consultation->subcategory?->name ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Requested</th><td>{{ $consultation->created_at?->format('d M Y, H:i') }}</td></tr>
                             <tr><th class="text-muted">Scheduled</th><td>{{ $consultation->scheduled_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
@@ -67,7 +67,7 @@
                                 @forelse ($consultation->offers as $offer)
                                     <tr>
                                         <td>#{{ $offer->attempt_no }}</td>
-                                        <td>{{ $offer->lawyerProfile?->display_name ?? '—' }}</td>
+                                        <td>@include('admin.partials.person', ['personName' => $offer->lawyerProfile?->display_name ?? '—', 'profileId' => $offer->lawyerProfile?->id])</td>
                                         <td><span class="badge badge-admin badge-info">{{ ucfirst($offer->status) }}</span></td>
                                         <td>{{ $offer->score ?? '—' }}</td>
                                         <td>{{ $offer->created_at?->format('d M, H:i') }}</td>

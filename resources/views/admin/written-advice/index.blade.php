@@ -48,10 +48,10 @@
                         <tr>
                             <td><span class="fw-semibold">{{ $order->public_id }}</span></td>
                             <td>
-                                {{ $order->customer?->name ?? '—' }}
+                                @include('admin.partials.person', ['personName' => $order->customer?->name ?? '—', 'clientId' => $order->customer?->id, 'profileId' => null])
                                 <div class="small text-muted">{{ $order->customer?->email }}</div>
                             </td>
-                            <td>{{ $order->lawyerProfile?->display_name ?? 'Unassigned' }}</td>
+                            <td>@include('admin.partials.person', ['personName' => $order->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $order->lawyerProfile?->id])</td>
                             <td>{{ $order->subject }}</td>
                             <td>₹{{ number_format((int) ($order->serviceOrder?->total_minor ?? 0) / 100, 2) }}</td>
                             <td>{{ $order->followups_used }} / {{ $order->followup_limit }}</td>

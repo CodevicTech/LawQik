@@ -35,7 +35,7 @@
                     @forelse ($wallets as $wallet)
                         @php($breakdown = $breakdowns[$wallet->lawyer_profile_id] ?? [])
                         <tr>
-                            <td class="fw-semibold">{{ $wallet->lawyerProfile?->display_name ?? '—' }}</td>
+                            <td class="fw-semibold">@include('admin.partials.person', ['personName' => $wallet->lawyerProfile?->display_name ?? '—', 'profileId' => $wallet->lawyerProfile?->id])</td>
                             <td>₹{{ number_format(($breakdown['gross_minor'] ?? 0) / 100, 2) }}</td>
                             <td>₹{{ number_format(($breakdown['platform_commission_minor'] ?? 0) / 100, 2) }}</td>
                             <td>₹{{ number_format((($breakdown['gateway_fee_minor'] ?? 0) + ($breakdown['tax_minor'] ?? 0) + ($breakdown['refunded_minor'] ?? 0)) / 100, 2) }}</td>

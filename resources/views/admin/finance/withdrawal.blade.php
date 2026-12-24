@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
             <h1 class="page-title h3 mb-1">{{ $withdrawal->public_id }}</h1>
-            <p class="page-subtitle mb-0">{{ $withdrawal->lawyerProfile?->display_name }} · {{ ucfirst($withdrawal->status) }}</p>
+            <p class="page-subtitle mb-0">@include('admin.partials.person', ['personName' => $withdrawal->lawyerProfile?->display_name, 'profileId' => $withdrawal->lawyerProfile?->id]) · {{ ucfirst($withdrawal->status) }}</p>
         </div>
         <a href="{{ route('admin.withdrawals.index') }}" class="btn btn-light border">Back</a>
     </div>
@@ -18,7 +18,7 @@
                 <div class="table-responsive">
                     <table class="admin-table">
                         <tbody>
-                            <tr><th class="text-muted">Lawyer</th><td>{{ $withdrawal->lawyerProfile?->display_name ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $withdrawal->lawyerProfile?->display_name ?? '—', 'profileId' => $withdrawal->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Payout account</th><td>{{ $withdrawal->payoutAccount ? ucfirst($withdrawal->payoutAccount->type).' · '.$withdrawal->payoutAccount->holder_name : '—' }}</td></tr>
                             <tr><th class="text-muted">Amount / fee / net</th><td>₹{{ number_format($withdrawal->amount_minor / 100, 2) }} / ₹{{ number_format($withdrawal->fee_minor / 100, 2) }} / ₹{{ number_format($withdrawal->net_minor / 100, 2) }}</td></tr>
                             <tr><th class="text-muted">Requested</th><td>{{ $withdrawal->requested_at?->format('d M Y, H:i') ?? '—' }}</td></tr>

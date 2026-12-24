@@ -32,7 +32,9 @@ class CommunityPublicationController extends Controller
                 ->orWhere('author.name', 'ilike', '%'.$search.'%')))
             ->select('post.*', 'author.name as author')
             ->selectSub(DB::table('community_responses')->whereColumn('post_id', 'post.id')->selectRaw('count(*)'), 'answer_count')
-            ->latest('post.id')->paginate(25)->withQueryString();
+            ->selectSub(DB::table('community_reports')->whereNull('resolved_at')->whereColumn('post_id', 'post.id')->selectRaw('count(*)'), 'flags')
+            ->when($request->boolean('flagged'), fn ($query) => $query->whereExists(DB::table('community_reports')->whereNull('resolved_at')->whereColumn('post_id', 'post.id')))
+            ->orderByDesc('flags')->latest('post.id')->paginate(25)->withQueryString();
 
         return view('admin.community.questions', compact('questions', 'search'));
     }
@@ -54,7 +56,31 @@ class CommunityPublicationController extends Controller
             ->selectRaw('case when lawyer.deleted_at is null then lawyer.id end as lawyer_id')
             ->paginate(30);
 
-        return view('admin.community.question', compact('question', 'answers'));
+        $reports = DB::table('community_reports')->where('post_id', $post)->whereNull('resolved_at')->get()->groupBy('answer_id');
+
+        return view('admin.community.question', compact('question', 'answers', 'reports'));
+    }
+
+    public function moderate(Request $request, int $post): RedirectResponse
+    {
+        $data = $request->validate(['action' => 'required|in:remove,restore,dismiss', 'answer' => 'required|integer|min:0']);
+        $answer = (int) $data['answer'];
+        DB::transaction(function () use ($request, $post, $answer, $data) {
+            $question = DB::table('community_posts')->where('section', 'advice')->where('id', $post);
+            abort_unless((clone $question)->lockForUpdate()->first(), 404);
+            $target = $answer ? DB::table('community_responses')->where('post_id', $post)->where('id', $answer) : $question;
+            abort_unless($target->exists(), 404);
+            if ($data['action'] !== 'dismiss') {
+                $target->update(['hidden_at' => $data['action'] === 'remove' ? now() : null]);
+            }
+            DB::table('community_reports')->where('post_id', $post)->whereNull('resolved_at')
+                ->when($answer || $data['action'] !== 'remove', fn ($q) => $q->where('answer_id', $answer))
+                ->update(['resolved_by' => $request->user()->id, 'resolved_at' => now()]);
+            app(\App\Services\AuditService::class)->record('community.'.$data['action'], 'community_posts', $post, null,
+                ['answer_id' => $answer], $request->user());
+        });
+
+        return back()->with('success', 'Moderation decision saved.');
     }
 
     public function importPdf(Request $request, LegalActPdfImport $importer): RedirectResponse
