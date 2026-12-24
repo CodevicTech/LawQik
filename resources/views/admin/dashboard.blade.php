@@ -13,6 +13,43 @@
         </a>
     </div>
 
+    <section id="attention" class="admin-card p-3 p-md-4 mb-4" aria-label="Work queues">
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+            <h2 class="h5 mb-0">Needs attention</h2>
+            <small class="text-muted">{{ now('Asia/Kolkata')->format('d M · g:i A') }} IST · <a href="{{ url('/admin') }}">Refresh</a></small>
+        </div>
+        <div class="row g-2">
+            @foreach($queues as [$label,$path,$count,$icon])
+                <div class="col-md-6 col-xl-4">
+                    <a class="d-flex gap-2 p-3 border rounded-3 text-decoration-none align-items-center {{ $count ? 'text-dark bg-white' : 'text-muted' }}" href="{{ url('/admin/'.$path) }}">
+                        <i class="bi bi-{{ $icon }}"></i><span>{{ $label }}</span>
+                        <span class="badge rounded-pill ms-auto {{ $count ? 'bg-danger' : 'bg-light text-muted' }}">{{ $count }}</span>
+                    </a>
+                </div>
+            @endforeach
+        </div>
+        <div class="d-flex gap-3 flex-wrap mt-3 small">
+            @if(cache()->has('operations.heartbeat'))
+                <span class="text-success">● Assignment checks running</span>
+            @else
+                <strong class="text-danger">Assignment checks delayed</strong>
+            @endif
+            <a href="{{ url('/admin/settings/assignment') }}">Assignment rules</a>
+            <a href="{{ url('/admin/operations/risk') }}">Risk review</a>
+            <a href="{{ url('/admin/roles') }}">Team permissions</a>
+        </div>
+    </section>
+    <script>
+        setInterval(async () => {
+            if (document.hidden || document.querySelector('#attention :focus')) return;
+            try {
+                const response = await fetch(window.location.href, {cache:'no-store'});
+                if (!response.ok || response.redirected) return;
+                const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('attention');
+                if (next) document.getElementById('attention').replaceWith(next);
+            } catch (_) { /* The timestamp shows when counts were last updated. */ }
+        }, 60000);
+    </script>
     <div class="row g-3 mb-4">
         @php
             $cards = [

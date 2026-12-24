@@ -86,7 +86,7 @@ class AdministrationController extends Controller
         return view('admin.administration.notifications', [
             'notifications' => $notifications,
             'status' => $status,
-            'recipients' => User::query()->orderBy('name')->limit(200)->get(['id', 'name', 'email']),
+            'recipients' => User::query()->when($request->filled('recipient'), fn ($q) => $q->whereAny(['name','email','phone_e164'],'ilike','%'.$request->string('recipient')->limit(100).'%'))->orderBy('name')->limit(200)->get(['id', 'name', 'email']),
         ]);
     }
 
@@ -97,14 +97,20 @@ class AdministrationController extends Controller
             'title' => ['required', 'string', 'max:150'],
             'body' => ['required', 'string', 'max:2000'],
             'event_type' => ['required', 'string', 'max:80'],
-            'channel' => ['sometimes', 'in:push,in_app'],
+            'channel' => ['sometimes', 'in:push,in_app,email'],
         ]);
 
         $user = User::query()->findOrFail((int) $data['user_id']);
-        $this->notificationService->notify($user, $data['event_type'], $data['title'], $data['body'], [
+        if (($data['channel'] ?? '') === 'email' && (! $user->email_verified_at || ! $user->email || in_array(config('mail.default'), ['log','array']))) {
+            return back()->withErrors(['channel'=>'Use a verified address and configure email delivery first.']);
+        }
+        $notification = $this->notificationService->notify($user, $data['event_type'], $data['title'], $data['body'], [
             'sent_by_admin' => true,
         ], $data['channel'] ?? 'in_app');
 
+        if (! $notification) {
+            return back()->withErrors(['channel'=>'Delivery is disabled or the recipient opted out.']);
+        }
         $this->auditService->record('notification.sent', User::class, $user->id, null,
             ['title' => $data['title'], 'event_type' => $data['event_type']], auth()->user());
 

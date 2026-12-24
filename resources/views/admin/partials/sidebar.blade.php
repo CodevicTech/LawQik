@@ -8,10 +8,18 @@
     </div>
 
     <nav>
+        @if(!auth()->user()->hasRole('admin'))
+            @include('admin.partials.staff')
+        @else
         <div class="nav-label">Overview</div>
         <a class="nav-link {{ request()->is('admin') ? 'active' : '' }}" href="{{ url('/admin') }}">
-            <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+            <i class="bi bi-speedometer2"></i><span>Action dashboard</span>
         </a>
+        @foreach(['search'=>['Global search','search'],'overdue'=>['Overdue work','alarm'],'finance'=>['Financial overview','graph-up'],'risk'=>['Risk review','shield-exclamation'],'growth'=>['Business analytics','bar-chart'],'communications'=>['Communication centre','send'],'website'=>['Website content','window']] as $panelKey=>[$panelName,$panelIcon])
+            <a class="nav-link {{ request()->is('admin/operations/'.$panelKey) ? 'active' : '' }}" href="{{ route('admin.operations',$panelKey) }}">
+                <i class="bi bi-{{ $panelIcon }}"></i><span>{{ $panelName }}</span>
+            </a>
+        @endforeach
         <a class="nav-link {{ request()->is('admin/reports*') ? 'active' : '' }}" href="{{ url('/admin/reports') }}">
             <i class="bi bi-file-earmark-bar-graph"></i><span>Reports &amp; exports</span>
         </a>
@@ -111,7 +119,7 @@
         </a>
         <a class="nav-link {{ request()->is('admin/withdrawals*') ? 'active' : '' }}" href="{{ url('/admin/withdrawals') }}">
             <i class="bi bi-bank"></i><span>Withdrawal requests</span>
-            @if($attention = \App\Models\WithdrawalRequest::where('status','pending')->count())
+            @if($attention = \App\Models\WithdrawalRequest::whereIn('status',['requested','reviewing','approved'])->count())
                 <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
             @endif
         </a>
@@ -122,7 +130,7 @@
         <div class="nav-label">Support &amp; content</div>
         <a class="nav-link {{ request()->is('admin/complaints*') ? 'active' : '' }}" href="{{ url('/admin/complaints') }}">
             <i class="bi bi-exclamation-octagon"></i><span>Complaints</span>
-            @if($attention = \App\Models\Dispute::whereIn('status',['open','pending','under_review'])->count())
+            @if($attention = \App\Models\Dispute::whereIn('status',['open','investigating'])->count())
                 <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>
             @endif
         </a>
@@ -204,5 +212,6 @@
         <a class="nav-link {{ request()->is('admin/pricing/minimum*') ? 'active' : '' }}" href="{{ route('admin.pricing.minimum') }}">
             <i class="bi bi-cash-coin"></i><span>Chat minimum price</span>
         </a>
+        @endif
     </nav>
 </aside>

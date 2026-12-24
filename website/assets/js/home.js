@@ -260,7 +260,30 @@
 })();
 
 // Retain the bundled hero when the catalogue is unavailable.
-fetch('/api/v1/home-visuals').then(response => response.json()).then(({hero, banners}) => {
+(window.lawqikVisuals || fetch('/api/v1/home-visuals').then(r => r.json())).then(({hero, banners, editor = {}}) => {
+  for (const [id, text] of Object.entries(editor.sections || {})) {
+    const section = document.getElementById(id);
+    const title = section?.querySelector('h2');
+    if (title) title.textContent = text;
+    if (section && editor.hidden?.[id]) section.style.display = 'none';
+  }
+  if (editor.notice) {
+    const bar = document.createElement('div');
+    bar.style.cssText = 'background:#ffe6a6;color:#062448;text-align:center;padding:12px;font-weight:600;overflow-wrap:anywhere';
+    bar.textContent = editor.notice;
+    document.querySelector('.hero-home')?.before(bar);
+  }
+  if (editor.quote && editor.attribution) {
+    const quote = document.createElement('blockquote');
+    quote.className = 'container';
+    quote.style.cssText = 'max-width:760px;margin:36px auto;text-align:center;font-size:1.3rem;overflow-wrap:anywhere';
+    quote.textContent = '“' + editor.quote + '”';
+    const credit = document.createElement('footer');
+    credit.style.cssText = 'margin-top:12px;font-size:1rem;font-weight:600';
+    credit.textContent = editor.attribution;
+    quote.append(credit);
+    document.querySelector('#common-questions')?.before(quote);
+  }
   const section = document.querySelector('.hero-home');
   if (!section) return;
   if (hero) {

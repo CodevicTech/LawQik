@@ -1284,6 +1284,7 @@
       const active = header.dataset.active || '';
       document.body.classList.remove('mobile-menu-open');
       header.innerHTML = headerMarkup(active);
+      applyMenu(header);
       bindHeader();
     });
   }
@@ -1413,6 +1414,22 @@
     }
   }
 
+  const visuals = fetch('/api/v1/home-visuals')
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+  window.lawqikVisuals = visuals;
+  function applyMenu(header) {
+    visuals.then(data => {
+      const labels = data?.editor?.menu;
+      if (!labels) return;
+      const links = {'/lawyers/':'lawyers','/qa/':'qa','/#how-it-works':'process','/services/':'guides'};
+      header.querySelectorAll('a.nav-link, #mobileNav a').forEach(link => {
+        const label = labels[links[link.getAttribute('href')]];
+        const node = Array.from(link.childNodes).find(n => n.nodeType === 3 && n.textContent.trim());
+        if (node && label) node.textContent = ' ' + label;
+      });
+    });
+  }
+
   function mountChrome({ active = '' } = {}) {
     const header = $('#site-header');
     const footer = $('#site-footer');
@@ -1420,6 +1437,7 @@
       header.dataset.active = active;
       document.body.classList.remove('mobile-menu-open');
       header.innerHTML = headerMarkup(active);
+      applyMenu(header);
     }
     if (footer) footer.innerHTML = footerMarkup();
     hydrateIcons(document);

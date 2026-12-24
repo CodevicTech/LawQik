@@ -10,6 +10,10 @@
 
     <div class="admin-card p-4 mb-4">
         <h5 class="mb-3">Send a notification</h5>
+        <form method="get" class="input-group mb-3">
+            <input class="form-control" name="recipient" placeholder="Find a recipient by name, email or phone" value="{{ request('recipient') }}" maxlength="100">
+            <button class="btn btn-outline-navy">Filter recipients</button>
+        </form>
         <form method="POST" action="{{ route('admin.notifications.send') }}" class="row g-3">
             @csrf
             <div class="col-md-3">
@@ -36,6 +40,7 @@
             <div class="col-12"><label class="form-label" for="notification-channel">Delivery channel</label>
                 <select class="form-select mb-3" name="channel" id="notification-channel">
                     <option value="in_app">In-app notification</option>
+                    <option value="email">Email · verified addresses only</option>
                     <option value="push">Google push notification</option>
                 </select>
                 <button class="btn btn-gold">Send notification</button></div>

@@ -17,6 +17,10 @@ class DashboardController extends Controller
 
     public function __invoke(): View
     {
+        if (! auth()->user()->hasRole('admin')) {
+            return view('admin.staff');
+        }
+
         $summary = $this->adminService->dashboard();
 
         $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
@@ -53,6 +57,7 @@ class DashboardController extends Controller
 
         return view('admin.dashboard', [
             'summary' => $summary,
+            'queues' => app(OperationsController::class)->queues(),
             'chartLabels' => $months->map(fn ($month) => $month->format('M Y'))->all(),
             'revenueSeries' => $revenueSeries->all(),
             'consultationSeries' => $consultationSeries->all(),

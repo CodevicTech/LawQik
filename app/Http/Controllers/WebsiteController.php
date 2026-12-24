@@ -55,7 +55,7 @@ class WebsiteController extends Controller
             ->orderBy('sort_order')->orderBy('id')->get(['placement', 'title', 'subtitle', 'image_url', 'link_url'])
             ->filter(fn ($image) => self::publicAssetUrl($image->image_url) !== null);
 
-        return response()->json(['hero' => $images->firstWhere('placement', 'website_hero'),
+        return response()->json(['editor' => SystemSetting::find('website.editor')?->value ?? [], 'hero' => $images->firstWhere('placement', 'website_hero'),
             'banners' => $images->where('placement', 'website_banner')->values()]);
     }
 

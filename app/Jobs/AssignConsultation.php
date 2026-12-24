@@ -27,7 +27,12 @@ class AssignConsultation implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 120;
 
-    public function __construct(public readonly int $consultationId) {}
+    public function __construct(public readonly int $consultationId)
+    {
+        if (getenv('RAILWAY_ENVIRONMENT_ID')) {
+            $this->onQueue('lawqik-assignments');
+        }
+    }
 
     public function uniqueId(): string
     {

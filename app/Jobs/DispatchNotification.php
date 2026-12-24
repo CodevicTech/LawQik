@@ -30,7 +30,12 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 120;
 
-    public function __construct(public readonly int $notificationId) {}
+    public function __construct(public readonly int $notificationId)
+    {
+        if (getenv('RAILWAY_ENVIRONMENT_ID')) {
+            $this->onQueue('lawqik-delivery');
+        }
+    }
 
     public function uniqueId(): string
     {
@@ -47,7 +52,7 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
     {
         $notification = Notification::query()->find($this->notificationId);
 
-        if ($notification === null || $notification->status === 'read') {
+        if ($notification === null || $notification->status !== 'queued') {
             return;
         }
 
@@ -66,7 +71,13 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
             $recipient = User::query()->findOrFail($notification->user_id);
             $message = 'You have a new LawQik update. Open LawQik to view it.';
             if ($notification->channel === 'email') {
-                Mail::raw($message, fn ($mail) => $mail->to($recipient->email)->subject('LawQik update'));
+                if (! $recipient->email_verified_at || ! $recipient->email) {
+                    $notification->update(['status'=>'failed']);
+                    return;
+                }
+                $announcement = ($notification->data['sent_by_admin'] ?? false) && ! ($notification->data['mirrored_delivery'] ?? false);
+                Mail::raw($announcement ? $notification->body : $message,
+                    fn ($mail) => $mail->to($recipient->email)->subject($announcement ? $notification->title : 'LawQik update'));
             } else {
                 Http::withToken((string) config('services.otp.sms_api_key'))->withoutRedirecting()->timeout(10)
                     ->post(config('services.otp.sms_endpoint'), ['to' => $recipient->phone_e164, 'message' => $message])->throw();

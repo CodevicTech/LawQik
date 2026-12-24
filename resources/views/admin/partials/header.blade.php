@@ -3,9 +3,11 @@
         <i class="bi bi-list"></i>
     </button>
 
-    <form class="search-box d-none d-md-flex" method="GET" action="{{ url('/admin') }}">
-        <input class="form-control" type="search" name="q" value="{{ request('q') }}" placeholder="Search the console…" aria-label="Search">
+    @if(auth()->user()->hasRole("admin"))
+    <form class="search-box d-none d-md-flex" method="GET" action="{{ route('admin.operations', 'search') }}">
+        <input class="form-control" type="search" name="term" value="{{ request('term') }}" placeholder="Name, phone, email or reference" aria-label="Search">
     </form>
+    @endif
 
     <div class="ms-auto d-flex align-items-center gap-3">
         <span class="badge badge-admin badge-info d-none d-sm-inline">{{ strtoupper(Auth::user()?->roles()->pluck('name')->join(', ') ?: 'admin') }}</span>
