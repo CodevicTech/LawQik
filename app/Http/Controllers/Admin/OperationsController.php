@@ -16,7 +16,7 @@ class OperationsController extends Controller
         'advocates'=>'Find an advocate', 'community'=>'Free legal Q&A',
         'get-the-app'=>'Get the LawQik app', 'common-questions'=>'Common questions',
     ];
-    public const MENU = ['lawyers'=>'Find Lawyers','qa'=>'Free Q&A','process'=>'How it works','guides'=>'Service guides'];
+    public const MENU = ['services'=>'Services','lawyers'=>'Find Lawyers','qa'=>'Free Q&A','process'=>'How it works','guides'=>'Service guides'];
 
     private function late()
     {
@@ -35,10 +35,16 @@ class OperationsController extends Controller
         return DB::query()->fromSub($calls->unionAll($orders),'late');
     }
 
+    public function overdueCount(): int
+    {
+        return request()->attributes->get('overdueCount') ?? tap($this->late()->count(),
+            fn ($count) => request()->attributes->set('overdueCount', $count));
+    }
+
     public function queues(): array
     {
         return [
-            ['Overdue or blocked','operations/overdue',$this->late()->count(),'alarm'],
+            ['Overdue or blocked','operations/overdue',$this->overdueCount(),'alarm'],
             ['Open tickets','tickets',Ticket::whereIn('status',['open','pending'])->count(),'life-preserver'],
             ['Orders to review','orders?attention=1',Consultation::whereIn('status',['awaiting_assignment','offer_sent','waiting_customer_decision','disputed','assignment_failed'])->count()+ServiceOrder::where('status','paid')->count(),'receipt'],
             ['Lawyer applications','verifications',LawyerProfile::whereIn('verification_status',['draft','submitted','under_review'])->count(),'person-check'],
@@ -142,7 +148,7 @@ class OperationsController extends Controller
                 'Email'=>in_array(config('mail.default'),['log','array'])?'Setup required':'Transport configured',
                 'Failed deliveries'=>DB::table('notifications')->where('status','failed')->count()];
         }
-        $content=SystemSetting::find('website.editor')?->value ?? [];
+        $content=$panel==='website' ? (SystemSetting::find('website.editor')?->value ?? []) : [];
         return view('admin.operations',compact('panel','days','rows','cards','pages','content','expenses'));
     }
 

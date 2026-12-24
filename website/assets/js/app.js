@@ -1421,9 +1421,11 @@
     visuals.then(data => {
       const labels = data?.editor?.menu;
       if (!labels) return;
+      const nav = header.querySelector('.main-nav');
+      if (nav) nav.style.flexWrap = 'wrap';
       const links = {'/lawyers/':'lawyers','/qa/':'qa','/#how-it-works':'process','/services/':'guides'};
-      header.querySelectorAll('a.nav-link, #mobileNav a').forEach(link => {
-        const label = labels[links[link.getAttribute('href')]];
+      header.querySelectorAll('a.nav-link, #mobileNav a, #servicesNav button.nav-drop-btn, .mobile-services summary').forEach(link => {
+        const label = labels[link.matches('button,summary') ? 'services' : links[link.getAttribute('href')]];
         const node = Array.from(link.childNodes).find(n => n.nodeType === 3 && n.textContent.trim());
         if (node && label) node.textContent = ' ' + label;
       });

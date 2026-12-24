@@ -68,7 +68,7 @@
     </div>
     <form class="admin-card p-4" method="post" action="{{ route('admin.operations.save') }}">
         @csrf
-        <h2 class="h5">Menu labels</h2>
+        <h2 class="h5">Menu labels</h2><p class="small text-muted">Keep labels short for smaller screens.</p>
         <div class="row g-3 mb-4">
         @foreach(\App\Http\Controllers\Admin\OperationsController::MENU as $key=>$default)
             <label class="col-md-6">{{ $default }}<input class="form-control" name="menu[{{ $key }}]" required maxlength="32" value="{{ old('menu.'.$key,$content['menu'][$key] ?? $default) }}"></label>

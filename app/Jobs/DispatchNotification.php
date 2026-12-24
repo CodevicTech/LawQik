@@ -68,14 +68,16 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
             $push->send($notification);
         }
         if (in_array($notification->channel, ['email', 'sms'], true)) {
+            app(\App\Services\ApiServiceSettingsService::class)->applyRuntimeOverrides();
             $recipient = User::query()->findOrFail($notification->user_id);
             $message = 'You have a new LawQik update. Open LawQik to view it.';
             if ($notification->channel === 'email') {
-                if (! $recipient->email_verified_at || ! $recipient->email) {
+                if (! $recipient->email_verified_at || ! $recipient->email || in_array(config('mail.default'), ['log','array'], true)) {
                     $notification->update(['status'=>'failed']);
                     return;
                 }
                 $announcement = ($notification->data['sent_by_admin'] ?? false) && ! ($notification->data['mirrored_delivery'] ?? false);
+                Mail::purge(config('mail.default'));
                 Mail::raw($announcement ? $notification->body : $message,
                     fn ($mail) => $mail->to($recipient->email)->subject($announcement ? $notification->title : 'LawQik update'));
             } else {

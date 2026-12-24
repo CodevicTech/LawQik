@@ -18,6 +18,9 @@
         @foreach(['search'=>['Global search','search'],'overdue'=>['Overdue work','alarm'],'finance'=>['Financial overview','graph-up'],'risk'=>['Risk review','shield-exclamation'],'growth'=>['Business analytics','bar-chart'],'communications'=>['Communication centre','send'],'website'=>['Website content','window']] as $panelKey=>[$panelName,$panelIcon])
             <a class="nav-link {{ request()->is('admin/operations/'.$panelKey) ? 'active' : '' }}" href="{{ route('admin.operations',$panelKey) }}">
                 <i class="bi bi-{{ $panelIcon }}"></i><span>{{ $panelName }}</span>
+                @if($panelKey === 'overdue' && ($lateCount = app(\App\Http\Controllers\Admin\OperationsController::class)->overdueCount()))
+                    <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $lateCount }}</b>
+                @endif
             </a>
         @endforeach
         <a class="nav-link {{ request()->is('admin/reports*') ? 'active' : '' }}" href="{{ url('/admin/reports') }}">

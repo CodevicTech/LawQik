@@ -94,9 +94,9 @@ class AdministrationController extends Controller
     {
         $data = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
-            'title' => ['required', 'string', 'max:150'],
+            'title' => ['required', 'string', 'max:150','not_regex:/[\r\n]/'],
             'body' => ['required', 'string', 'max:2000'],
-            'event_type' => ['required', 'string', 'max:80'],
+            'event_type' => ['required', 'string', 'max:80','regex:/^admin\.[a-z0-9_.-]+$/'],
             'channel' => ['sometimes', 'in:push,in_app,email'],
         ]);
 
