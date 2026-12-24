@@ -2,9 +2,12 @@
 @section('title', 'Free question')
 @section('content')
 <a class="btn btn-light border mb-3" href="{{ route('admin.free-questions.index') }}">Back to free questions</a>
+@if ($question->user_id)
+    <a class="btn btn-light border mb-3" href="{{ route('admin.customers.show', $question->user_id) }}#questions">View author’s account</a>
+@endif
 <article class="admin-card p-4 mb-3">
     <h1 class="page-title h3">{{ $question->title }}</h1>
-    <p class="text-muted small">{{ $question->author ?? 'Unknown' }} · {{ $question->category ?: 'General' }} · {{ \Illuminate\Support\Carbon::parse($question->created_at)->format('d M Y, H:i') }} @if($question->hidden_at) · Hidden @endif</p>
+    <p class="text-muted small">{{ $question->author ?? 'Unknown' }} · {{ $question->category ?: 'General' }} · {{ \Illuminate\Support\Carbon::parse($question->created_at)->setTimezone('Asia/Kolkata')->format('d M Y, g:i A').' IST' }} @if($question->hidden_at) · Hidden @endif</p>
     <p class="mb-0 text-break" style="white-space: pre-wrap">{{ $question->body }}</p>
 </article>
 <section class="admin-card p-4">
@@ -17,7 +20,7 @@
                 @else
                     <strong>{{ $answer->author ?? 'Unknown' }}</strong>
                 @endif
-                <time class="text-muted small">{{ \Illuminate\Support\Carbon::parse($answer->created_at)->format('d M Y, H:i') }}</time>
+                <time class="text-muted small">{{ \Illuminate\Support\Carbon::parse($answer->created_at)->setTimezone('Asia/Kolkata')->format('d M Y, g:i A').' IST' }}</time>
             </div>
             <p class="mb-0 text-break" style="white-space: pre-wrap">{{ $answer->body }}</p>
         </article>

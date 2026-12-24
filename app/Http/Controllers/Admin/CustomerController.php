@@ -103,10 +103,37 @@ class CustomerController extends Controller
 
     public function show(User $customer): View
     {
-        $customer->load(['customerProfile.preferredState', 'customerProfile.preferredCity', 'roles'])
+        $customer->load(['customerProfile.preferredState', 'customerProfile.preferredCity', 'roles', 'avatar'])
             ->loadCount(['consultationRequests', 'payments']);
 
-        return view('admin.customers.show', ['customer' => $customer]);
+        $consultations = DB::table('consultations as c')
+            ->leftJoin('consultation_types as type', 'type.id', '=', 'c.consultation_type_id')
+            ->leftJoin('lawyer_profiles as lawyer', 'lawyer.id', '=', 'c.lawyer_profile_id')
+            ->where('c.customer_id', $customer->id)
+            ->selectRaw("'consultation' as kind, c.id, c.public_id, c.status, c.created_at,
+                coalesce(c.price_snapshot->'rules'->'custom_service'->>'title',
+                    c.price_snapshot->'rules'->'document_review'->>'type', type.name, 'Consultation') as service,
+                lawyer.display_name as advocate");
+        $services = DB::table('service_orders as s')->where('s.customer_id', $customer->id)
+            ->selectRaw("'service' as kind, s.id, s.public_id, s.status, s.created_at, s.service_type as service, null::text as advocate");
+        $orders = DB::query()->fromSub($consultations->unionAll($services), 'customer_orders')
+            ->latest('created_at')->orderBy('kind')->orderByDesc('id')
+            ->paginate(15, pageName: 'orders')->withQueryString()->fragment('orders');
+
+        $paidConsultations = $customer->consultationRequests()->with(['consultationType', 'lawyerProfile'])
+            ->whereHas('payments', fn ($query) => $query->whereIn('status', ['captured', 'partially_refunded', 'refunded', 'chargeback']))
+            ->latest('id')->paginate(10, pageName: 'consultations')->withQueryString()->fragment('consultations');
+        $payments = $customer->payments()->latest('id')->paginate(10, pageName: 'payments')
+            ->withQueryString()->fragment('payments');
+
+        $questions = request()->user()->hasRole('admin')
+            ? DB::table('community_posts as post')->where('post.section', 'advice')->where('post.user_id', $customer->id)
+                ->select('post.*')->selectSub(DB::table('community_responses')
+                    ->whereColumn('post_id', 'post.id')->selectRaw('count(*)'), 'answer_count')
+                ->latest('post.id')->paginate(10, pageName: 'questions')->withQueryString()->fragment('questions')
+            : null;
+
+        return view('admin.customers.show', compact('customer', 'orders', 'paidConsultations', 'payments', 'questions'));
     }
 
     public function edit(User $customer): View

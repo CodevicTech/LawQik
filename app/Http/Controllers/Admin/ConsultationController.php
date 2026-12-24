@@ -112,7 +112,7 @@ class ConsultationController extends Controller
         ]);
 
         $messages = request()->user()->hasRole('admin')
-            ? $consultation->messages()->with('sender')->latest('id')->paginate(25, pageName: 'chat_page')
+            ? $consultation->messages()->with('sender')->orderBy('id')->paginate(25, pageName: 'chat_page')->fragment('chat-history')
             : null;
         if ($messages !== null) {
             $this->auditService->record('consultation.chat_reviewed', Consultation::class, $consultation->id);

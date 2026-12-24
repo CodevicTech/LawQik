@@ -69,7 +69,7 @@ class LawyerController extends Controller
     public function show(LawyerProfile $lawyer, CatalogService $catalog, LawyerServiceApproval $approval): View
     {
         $lawyer->load([
-            'user',
+            'user.avatar',
             'practiceState',
             'practiceCity',
             'expertise.subcategory',

@@ -11,9 +11,12 @@
             'Document analysis' => 'admin.document-analysis.show', 'Drafting' => 'admin.drafting.show'];
     @endphp
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-        <div>
-            <h1 class="page-title h3 mb-1">{{ $lawyer->display_name }}</h1>
-            <p class="page-subtitle mb-0">{{ $lawyer->user?->email }} · {{ $lawyer->user?->phone_e164 ?? 'No phone' }}</p>
+        <div class="d-flex align-items-center gap-3">
+            @include('admin.partials.profile-avatar', ['account' => $lawyer->user, 'name' => $lawyer->display_name])
+            <div>
+                <h1 class="page-title h3 mb-1">{{ $lawyer->display_name }}</h1>
+                <p class="page-subtitle mb-0">{{ $lawyer->user?->email }} · {{ $lawyer->user?->phone_e164 ?? 'No phone' }}</p>
+            </div>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('admin.lawyers.edit', $lawyer) }}" class="btn btn-outline-navy"><i class="bi bi-pencil me-1"></i> Edit profile</a>

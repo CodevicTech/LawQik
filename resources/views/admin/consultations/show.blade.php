@@ -131,19 +131,19 @@
         </section>
     @endif
     @if ($messages !== null)
-        <section class="admin-card p-3 mt-3">
+        <section class="admin-card p-3 mt-3" id="chat-history">
             <h2 class="h6">Consultation chat history</h2>
             @forelse ($messages as $message)
                 <div class="border-bottom py-2">
                     <strong>{{ $message->sender?->name ?? ucfirst($message->sender_type) }}</strong>
-                    <small class="text-muted">{{ $message->created_at?->format('d M Y, H:i') }}</small>
+                    <small class="text-muted">{{ $message->created_at?->setTimezone('Asia/Kolkata')->format('d M Y, g:i A').' IST' }}</small>
                     <div style="white-space: pre-wrap; overflow-wrap: anywhere">{{ $message->body }}</div>
                     @if ($message->attachment_id)<small>Attachment recorded</small>@endif
                 </div>
             @empty
                 <p class="text-muted mb-0">No consultation messages.</p>
             @endforelse
-            {{ $messages->links() }}
+            @include('admin.partials.pagination', ['paginator' => $messages])
         </section>
     @endif
 @endsection

@@ -3,10 +3,18 @@
 @section('title', 'Customer detail')
 
 @section('content')
+    @php
+        $ist = fn ($date) => $date ? \Illuminate\Support\Carbon::parse($date)->setTimezone('Asia/Kolkata')->format('d M Y, g:i A').' IST' : '—';
+        $label = fn ($value) => str($value ?? 'Unknown')->replace('_', ' ')->headline();
+        $admin = auth()->user()->hasRole('admin');
+    @endphp
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-        <div>
-            <h1 class="page-title h3 mb-1">{{ $customer->name }}</h1>
-            <p class="page-subtitle mb-0">{{ $customer->email }} · {{ $customer->public_id }}</p>
+        <div class="d-flex align-items-center gap-3">
+            @include('admin.partials.profile-avatar', ['account' => $customer, 'name' => $customer->name])
+            <div>
+                <h1 class="page-title h3 mb-1">{{ $customer->name }}</h1>
+                <p class="page-subtitle mb-0">{{ $customer->email }} · {{ $customer->public_id }}</p>
+            </div>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('admin.customers.edit', $customer) }}" class="btn btn-outline-navy"><i class="bi bi-pencil me-1"></i> Edit</a>
@@ -14,7 +22,14 @@
         </div>
     </div>
 
-    <div class="row g-3">
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Customer activity">
+        <a class="btn btn-light border" href="#orders">All orders</a>
+        <a class="btn btn-light border" href="#consultations">Paid consultations</a>
+        <a class="btn btn-light border" href="#payments">Payments</a>
+        @if ($questions !== null)<a class="btn btn-light border" href="#questions">Free questions</a>@endif
+    </nav>
+
+    <div class="row g-3 mb-4">
         <div class="col-lg-8">
             <div class="admin-card mb-3">
                 <div class="admin-card-header"><h5>Account profile</h5></div>
@@ -22,6 +37,12 @@
                     <table class="admin-table">
                         <tbody>
                             <tr><th class="text-muted">Status</th><td><span class="badge badge-admin badge-info">{{ ucfirst($customer->status) }}</span></td></tr>
+                            <tr><th>Username</th><td>{{ $customer->username ?? '—' }}</td></tr>
+                            <tr><th>Joined</th><td>{{ $ist($customer->created_at) }}</td></tr>
+                            <tr><th>Last active</th><td>{{ $ist($customer->last_active_at) }}</td></tr>
+                            <tr><th>Last login</th><td>{{ $ist($customer->last_login_at) }}</td></tr>
+                            <tr><th>Email verified</th><td>{{ $ist($customer->email_verified_at) }}</td></tr>
+                            <tr><th>Phone verified</th><td>{{ $ist($customer->phone_verified_at) }}</td></tr>
                             <tr><th class="text-muted">Phone</th><td>{{ $customer->phone_e164 ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Roles</th><td>{{ $customer->roles->pluck('name')->join(', ') ?: '—' }}</td></tr>
                             <tr><th class="text-muted">Language</th><td>{{ $customer->preferred_language }}</td></tr>
@@ -74,4 +95,5 @@
             </div>
         </div>
     </div>
+    @include('admin.customers.activity')
 @endsection
