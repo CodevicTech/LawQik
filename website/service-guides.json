@@ -1,0 +1,182 @@
+{
+  "company-registration": {
+    "title": "Company Registration",
+    "intro": "Describe your proposed company so a specialist can help you compare structures and organise registration documents.",
+    "topic": "Who will run the company?",
+    "details": "List the founders, what each person will do and where the business will operate. If you have already picked a structure, explain why and what you still need to decide.",
+    "example": "We are two founders in Pune starting a software studio. One of us will manage sales and the other will build the product. We want to compare structures before choosing a company name.",
+    "question": "Does this include registering our brand?",
+    "answer": "Mention whether you need the business name, product branding or both reviewed. The trademark service has a separate form for the name, logo and goods you want to discuss.",
+    "related": [
+      "trademark-registration",
+      "gst-registration",
+      "udyam-registration"
+    ],
+    "publicId": "01K0000000B000000000000001"
+  },
+  "gst-registration": {
+    "title": "GST Registration",
+    "intro": "Prepare a GST registration request with details about what you sell, where you operate and how you reach customers.",
+    "topic": "Describe a typical sale",
+    "details": "Include your business structure, state, products or services and whether you sell through a shop, your own website or a marketplace. Identify existing registrations so the reviewer understands what is changing.",
+    "example": "I sell handmade bags from Jaipur through a shop and plan to add marketplace orders. I want help organising the business and address details for registration.",
+    "question": "Already have a GST number?",
+    "answer": "If you need help preparing a return for a particular period, use GST filing. For a change of business address or a second location, describe the change before you pay so you can confirm the scope.",
+    "related": [
+      "gst-filing",
+      "company-registration",
+      "udyam-registration"
+    ],
+    "publicId": "01K0000000B000000000000002"
+  },
+  "gst-filing": {
+    "title": "GST Filing",
+    "intro": "Organise sales, purchases and corrections for the GST return period you want help with.",
+    "topic": "Which period needs attention?",
+    "details": "Write down the month or quarter and year. Keep sales invoices, purchase records, credit notes and the last return available. Highlight discrepancies between your records and any summary you have received.",
+    "example": "For April to June, two invoices appear twice in our spreadsheet and one customer received a credit note. I need help reconciling these items before the return is prepared.",
+    "question": "What if there were no sales?",
+    "answer": "Say that explicitly and note whether there were purchases, refunds or adjustments. Ask the specialist which records they need for the period. Avoid sharing portal passwords or one-time codes.",
+    "related": [
+      "gst-registration",
+      "udyam-registration",
+      "company-registration"
+    ],
+    "publicId": "01K0000000B000000000000003"
+  },
+  "food-licence": {
+    "title": "Food Licence",
+    "intro": "Explain your food business, premises and sales channels to get help preparing a food licence application.",
+    "topic": "Describe how food reaches the customer",
+    "details": "Tell the reviewer where food is prepared, stored, packed and sold. Identify each kitchen or outlet and mention delivery platforms. For an existing operation, include the type of licence you already have and your reason for requesting help.",
+    "example": "I bake cakes from a home kitchen in Kochi and deliver orders locally. I plan to supply a café and want to know which details to collect for my application.",
+    "question": "Opening another kitchen?",
+    "answer": "List the two locations separately and describe which activities happen at each. Ask whether the quoted work covers both sites before starting a second request.",
+    "related": [
+      "company-registration",
+      "gst-registration",
+      "trademark-registration"
+    ],
+    "publicId": "01K0000000B000000000000004"
+  },
+  "trademark-registration": {
+    "title": "Trademark Registration",
+    "intro": "Get help preparing a trademark request for a brand name, logo or both, with a clear description of your goods and services.",
+    "topic": "What should the reviewer see?",
+    "details": "Write the name exactly as you use it, including spacing and spelling. Describe the logo separately. List the products carrying the brand, the intended applicant and where the mark has appeared so far.",
+    "example": "We sell coffee under a word mark on our packaging and use a different illustrated logo online. We want to discuss which version to submit and how to describe our products.",
+    "question": "What if the design is changing?",
+    "answer": "Identify the current version and the planned changes. Keep dated packaging examples or screenshots available. Ask which version the quoted work covers and whether a separate search is included.",
+    "related": [
+      "company-registration",
+      "food-licence",
+      "legal-notice-draft"
+    ],
+    "publicId": "01K0000000B000000000000005"
+  },
+  "udyam-registration": {
+    "title": "Udyam Registration Certificate",
+    "intro": "Request help with Udyam registration for your MSME and explain whether you are starting a new application or checking an existing record.",
+    "topic": "Start with your current status",
+    "details": "Describe the enterprise, its main activity and the state where it operates. Mention any earlier application or certificate and the specific point where you need help. You can summarise an error without pasting a full identity number.",
+    "example": "Our workshop repairs and makes furniture. We have an earlier registration record and want help checking the activity description before requesting a certificate.",
+    "question": "What does the displayed price cover?",
+    "answer": "The amount shown is for LawQik assistance. If you only want a copy of a certificate, explain that before booking and confirm whether the service fits your request.",
+    "related": [
+      "company-registration",
+      "gst-registration",
+      "gst-filing"
+    ],
+    "publicId": "01K0000000B000000000000006"
+  },
+  "rti-application-draft": {
+    "title": "RTI Application Draft",
+    "intro": "Turn a request for public records into a focused draft by identifying the office, records and dates you have in mind.",
+    "topic": "Narrow the request to specific records",
+    "details": "Name the office you contacted, the location and the date range. Separate each record you want into its own point. If you have a prior acknowledgement, note its date and describe what it relates to.",
+    "example": "I want copies of the inspection report and work completion record for the road outside our school for January to March. I know the ward and project location.",
+    "question": "What if I only know the project name?",
+    "answer": "Include the project name, landmark and the department you have already contacted. Flag uncertainty about who keeps the record so the drafter can address it before you submit the application.",
+    "related": [
+      "legal-notice-draft",
+      "written-advice",
+      "instant-legal-advice"
+    ],
+    "publicId": "01K0000000D000000000000001"
+  },
+  "high-court-case-draft": {
+    "title": "High Court Case Draft",
+    "intro": "Prepare instructions for a High Court draft with the court name, earlier proceedings, orders and the outcome you want to discuss.",
+    "topic": "Build a short case timeline",
+    "details": "Start with the latest order or communication. Record its date, where it came from and what it says. Then summarise earlier proceedings, the parties involved and the specific points you want the advocate to review.",
+    "example": "I received an order last week after two earlier hearings. I have the order and my earlier submissions. I need a draft addressing the parts of the order I have marked.",
+    "question": "What if a hearing is approaching?",
+    "answer": "Include the hearing date at the top of your brief and confirm availability directly with an advocate. A draft order on LawQik does not arrange a court appearance or submit papers to the court.",
+    "related": [
+      "district-court-case-draft",
+      "instant-legal-advice",
+      "written-advice"
+    ],
+    "publicId": "01K0000000D000000000000002"
+  },
+  "district-court-case-draft": {
+    "title": "District Court Case Draft",
+    "intro": "Organise the facts of a district court matter and request a draft based on your timeline, supporting records and intended outcome.",
+    "topic": "Explain the dispute in date order",
+    "details": "Identify the district, the people or organisations involved and what each side agreed to do. Describe the first problem, later communications and the current status. If proceedings have started, mention the most recent direction.",
+    "example": "A supplier delivered only part of our order. I have the purchase order, delivery receipts and emails requesting a refund. I want the draft to reflect what we received and what remains unpaid.",
+    "question": "Do I need a new draft or a review?",
+    "answer": "If you already have a complete draft and want comments on its wording, consider document review. If you are unsure what to file or where, speak to an advocate before ordering a draft.",
+    "related": [
+      "legal-notice-draft",
+      "document-review",
+      "high-court-case-draft"
+    ],
+    "publicId": "01K0000000D000000000000003"
+  },
+  "sale-deed-draft": {
+    "title": "Sale Deed Format Draft",
+    "intro": "Request a sale deed draft that reflects the property description, agreed price, payment schedule and handover arrangements.",
+    "topic": "Identify the property and the agreed terms",
+    "details": "Describe the property type and location. Summarise who is buying and selling, how payments will be made and when possession is expected. Flag parking, fixtures or shared areas that need a clear description.",
+    "example": "We agreed to buy a flat with one parking space. Part of the price has been paid and the balance is due at handover. We want the draft to record both payments and the included fixtures.",
+    "question": "What if ownership documents need checking?",
+    "answer": "Ask separately about reviewing title records and earlier deeds. Drafting from your instructions does not verify ownership. Keep sensitive document copies out of public questions.",
+    "related": [
+      "document-review",
+      "rental-agreement-draft",
+      "written-advice"
+    ],
+    "publicId": "01K0000000D000000000000004"
+  },
+  "rental-agreement-draft": {
+    "title": "Rental Agreement Draft",
+    "intro": "Request a rental agreement tailored to the property, rent, deposit, notice period and responsibilities agreed by both parties.",
+    "topic": "Record the terms you have discussed",
+    "details": "Include the property location, intended use, start date, length of stay and rent due date. Explain which charges are included, who handles repairs and how you want to record the condition of furniture and appliances.",
+    "example": "We are renting a furnished flat for eleven months. The tenant pays electricity separately. We want the inventory, deposit refund process and notice arrangements written into the agreement.",
+    "question": "Already received a lease from the other party?",
+    "answer": "If the main task is to identify unclear clauses or compare the lease with your discussions, choose document review. For a fresh draft, highlight any terms that are still open for negotiation.",
+    "related": [
+      "document-review",
+      "legal-notice-draft",
+      "sale-deed-draft"
+    ],
+    "publicId": "01K0000000D000000000000005"
+  },
+  "legal-notice-draft": {
+    "title": "Legal Notice Draft",
+    "intro": "Prepare a legal notice draft with a clear sequence of events, the correspondence so far and the response you want from the recipient.",
+    "topic": "State what happened and what you want next",
+    "details": "Identify the relationship between the parties, the promise or agreement, the important dates and the outstanding issue. For a payment dispute, separate the original amount, payments received and the balance you want addressed.",
+    "example": "A customer paid part of an invoice after delivery. I have the signed delivery note and two reminders. I want the notice to request the remaining amount and acknowledge the part payment.",
+    "question": "Does ordering a draft send the notice?",
+    "answer": "This request is for preparation of the wording. Confirm how the final notice will be reviewed, sent and tracked before relying on delivery. For a notice you have received, mention any response date when seeking advice.",
+    "related": [
+      "written-advice",
+      "document-review",
+      "district-court-case-draft"
+    ],
+    "publicId": "01K0000000D000000000000006"
+  }
+}

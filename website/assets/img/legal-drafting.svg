@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Legal drafting illustration">
+  <defs>
+    <linearGradient id="bgDraft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B2C5C"/>
+      <stop offset="1" stop-color="#123F78"/>
+    </linearGradient>
+    <linearGradient id="parchment" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF6"/>
+      <stop offset="1" stop-color="#F7EACB"/>
+    </linearGradient>
+    <linearGradient id="goldDraft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="1" stop-color="#F0A000"/>
+    </linearGradient>
+    <filter id="dropR" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#000A1A" flood-opacity="0.45"/>
+    </filter>
+    <pattern id="gridDraft" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#5B8CC4" stroke-width="1" opacity="0.22"/>
+    </pattern>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bgDraft)"/>
+  <rect width="800" height="560" fill="url(#gridDraft)"/>
+
+  <!-- Blueprint annotations -->
+  <g stroke="#FFD15C" stroke-width="2.4" fill="none" opacity="0.55">
+    <path d="M60 70 H 210 M60 58 V 82 M210 58 V 82"/>
+    <path d="M60 70 l14 -6 v12 Z" fill="#FFD15C" stroke="none"/>
+    <circle cx="720" cy="86" r="34"/>
+    <path d="M720 64 V 108 M698 86 H 742"/>
+  </g>
+  <text x="60" y="54" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2" fill="#9CC0E8">DRAFTING TABLE</text>
+
+  <!-- Ruler along the left -->
+  <g filter="url(#dropR)">
+    <rect x="46" y="160" width="42" height="330" rx="12" fill="#F4C24F"/>
+    <g stroke="#7A5200" stroke-width="2.4">
+      <path d="M58 176 H 76 M58 194 H 70 M58 212 H 78 M58 230 H 68 M58 248 H 75 M58 266 H 70 M58 284 H 78 M58 302 H 68 M58 320 H 75 M58 338 H 70 M58 356 H 78 M58 374 H 68 M58 392 H 75 M58 410 H 70 M58 428 H 78 M58 446 H 68 M58 464 H 75"/>
+    </g>
+  </g>
+
+  <!-- Parchment scroll -->
+  <g filter="url(#dropR)">
+    <rect x="196" y="92" width="388" height="388" rx="16" fill="url(#parchment)"/>
+    <!-- Rolled top and bottom -->
+    <rect x="170" y="72" width="440" height="38" rx="19" fill="#EAD4A2"/>
+    <rect x="170" y="462" width="440" height="38" rx="19" fill="#EAD4A2"/>
+    <circle cx="188" cy="91" r="10" fill="#C9A55E"/>
+    <circle cx="592" cy="91" r="10" fill="#C9A55E"/>
+    <circle cx="188" cy="481" r="10" fill="#C9A55E"/>
+    <circle cx="592" cy="481" r="10" fill="#C9A55E"/>
+
+    <!-- Title and body lines -->
+    <rect x="238" y="138" width="168" height="18" rx="9" fill="#011F42"/>
+    <rect x="238" y="166" width="104" height="9" rx="4.5" fill="#C9972F"/>
+    <rect x="238" y="196" width="304" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="216" width="268" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="236" width="290" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="264" width="72" height="10" rx="5" fill="#011F42"/>
+    <rect x="238" y="288" width="300" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="308" width="244" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="328" width="280" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="356" width="84" height="10" rx="5" fill="#011F42"/>
+    <rect x="238" y="380" width="260" height="9" rx="4.5" fill="#D8CBAE"/>
+    <rect x="238" y="400" width="288" height="9" rx="4.5" fill="#D8CBAE"/>
+
+    <!-- Signature line -->
+    <path d="M238 442 C 254 422 264 454 278 438 C 290 424 300 452 318 438 C 328 430 338 438 352 434" fill="none" stroke="#174775" stroke-width="4" stroke-linecap="round"/>
+    <rect x="238" y="452" width="120" height="5" rx="2.5" fill="#C9B68C"/>
+
+    <!-- Gold ribbon bookmark -->
+    <path d="M528 72 H 566 V 176 L 547 158 L 528 176 Z" fill="url(#goldDraft)"/>
+  </g>
+
+  <!-- Quill pen -->
+  <g filter="url(#dropR)" transform="rotate(18 650 250)">
+    <path d="M650 120 C 692 158 706 222 676 286 C 662 250 648 210 640 168 C 638 148 642 132 650 120 Z" fill="#F3F7FC"/>
+    <path d="M650 120 C 668 166 668 230 652 300" fill="none" stroke="#B9C8DA" stroke-width="3"/>
+    <g stroke="#B9C8DA" stroke-width="2.4">
+      <path d="M660 160 L 688 172 M662 190 L 694 204 M662 220 L 688 236 M658 250 L 680 264"/>
+    </g>
+    <path d="M650 120 L 644 300" stroke="#FFD15C" stroke-width="7" stroke-linecap="round"/>
+    <path d="M644 300 L 641 338" stroke="#011F42" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Ink bottle -->
+  <g filter="url(#dropR)">
+    <rect x="640" y="394" width="78" height="64" rx="14" fill="#0A2247" stroke="#3D6B9E" stroke-width="3"/>
+    <rect x="658" y="376" width="42" height="24" rx="7" fill="url(#goldDraft)"/>
+    <rect x="650" y="420" width="58" height="24" rx="8" fill="#174775"/>
+    <text x="679" y="437" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="800" fill="#FFD15C">DRAFT</text>
+  </g>
+
+  <!-- Approved stamp badge -->
+  <g filter="url(#dropR)" transform="rotate(-10 150 420)">
+    <rect x="78" y="386" width="148" height="68" rx="14" fill="#FFFFFF"/>
+    <circle cx="112" cy="420" r="17" fill="#E6F6EE"/>
+    <path d="M104 420 l6 6 l11 -12" fill="none" stroke="#13783E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="414" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" fill="#011F42">READY TO</text>
+    <text x="138" y="430" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" fill="#011F42">REVIEW</text>
+  </g>
+</svg>

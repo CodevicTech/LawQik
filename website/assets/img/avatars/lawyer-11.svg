@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Advocate portrait">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E4377"/><stop offset="1" stop-color="#001731"/></linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17426E"/><stop offset="1" stop-color="#051C36"/></linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <circle cx="198" cy="48" r="56" fill="#FDB101" opacity="0.15"/>
+  <circle cx="40" cy="206" r="56" fill="#2E67A8" opacity="0.26"/>
+  <path d="M26 240 C30 192 62 170 96 162 L120 190 L144 162 C178 170 210 192 214 240 Z" fill="url(#coat)"/>
+  <path d="M96 162 L120 204 L144 162 L134 156 L120 180 L106 156 Z" fill="#FFFFFF"/>
+  <path d="M120 182 L112 240 L128 240 Z" fill="#FDB101"/>
+  <path d="M112 180 L120 200 L128 180 L122 176 L120 182 L118 176 Z" fill="#0E2C4F"/>
+  <path d="M104 136 h32 v28 c0 8 -8 12 -16 12 s-16 -4 -16 -12 z" fill="#B77A50"/>
+  <ellipse cx="120" cy="102" rx="38" ry="44" fill="#D4956A"/>
+  <path d="M82 98 C78 62 96 44 122 44 C150 44 164 64 160 100 C152 82 140 74 120 74 C102 74 90 82 82 98 Z" fill="#14141A"/>
+  <!-- neat beard & moustache -->
+  <path d="M88 116 C92 142 104 154 120 154 C136 154 148 142 152 116 C146 130 136 136 120 136 C104 136 94 130 88 116 Z" fill="#18181F" opacity="0.9"/>
+  <path d="M108 128 q12 7 24 0 q-4 6 -12 6 q-8 0 -12 -6 z" fill="#18181F"/>
+  <path d="M102 98 q7 -4 14 0" fill="none" stroke="#2E211A" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M124 98 q7 -4 14 0" fill="none" stroke="#2E211A" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="109" cy="107" r="2.6" fill="#221610"/><circle cx="131" cy="107" r="2.6" fill="#221610"/>
+  <path d="M120 110 q-3 8 2 11" fill="none" stroke="#9A5F3C" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

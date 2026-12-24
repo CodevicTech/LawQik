@@ -1,0 +1,237 @@
+/* LawQik website — login & registration pages. */
+(() => {
+  'use strict';
+
+  const { api, Auth, $, toast, setBusy, showFormError, clearFormError, errorText, fieldValue, queryParam, safeNext, bindPasswordToggles } = window.App;
+
+  function isLocalHost() {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  }
+
+  function nextTarget() {
+    return safeNext(queryParam('next'), '/dashboard/');
+  }
+
+  function initLogin() {
+    const form = $('#loginForm');
+    if (!form) return;
+
+    if (Auth.isLoggedIn()) {
+      window.location.replace(nextTarget());
+      return;
+    }
+
+    const errorBox = $('#loginError');
+    const submit = $('#loginSubmit');
+    const identifier = $('#identifier');
+    if (identifier) identifier.focus();
+
+    const registerLink = $('#registerLink');
+    if (registerLink && queryParam('next')) {
+      registerLink.href = `/register/?next=${encodeURIComponent(nextTarget())}`;
+    }
+
+    /* Local-only demo helper. Production hosts never see or prefill credentials. */
+    const demoBox = $('#demoBox');
+    if (demoBox && isLocalHost()) {
+      demoBox.hidden = false;
+      const fill = $('#demoFill');
+      if (fill) {
+        fill.addEventListener('click', () => {
+          $('#identifier').value = 'customer@example.test';
+          $('#password').value = 'Customer123!';
+          $('#password').focus();
+        });
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFormError(errorBox);
+      const ident = fieldValue(form, 'identifier');
+      const password = fieldValue(form, 'password');
+      if (!ident || !password) {
+        showFormError(errorBox, 'Enter your email or phone number and your password.');
+        return;
+      }
+      setBusy(submit, true, 'Signing in…');
+      try {
+        const result = await api.post(
+          '/auth/login',
+          { identifier: ident, password, expected_account_type: 'customer' },
+          { auth: false },
+        );
+        Auth.setSession(result.token, result.user);
+        toast('Welcome back!', 'success');
+        const next = nextTarget();
+        window.location.href = next === '/login/' ? '/dashboard/' : next;
+      } catch (error) {
+        setBusy(submit, false);
+        showFormError(errorBox, errorText(error, 'Could not sign you in.'));
+      }
+    });
+  }
+
+  function initRegister() {
+    const form = $('#registerForm');
+    if (!form) return;
+
+    if (Auth.isLoggedIn()) {
+      window.location.replace(nextTarget());
+      return;
+    }
+
+    const errorBox = $('#registerError');
+    const submit = $('#registerSubmit');
+    const loginLink = $('#loginLink');
+    if (loginLink && queryParam('next')) {
+      loginLink.href = `/login/?next=${encodeURIComponent(nextTarget())}`;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFormError(errorBox);
+
+      const name = fieldValue(form, 'name');
+      const email = fieldValue(form, 'email');
+      const phone = fieldValue(form, 'phone').replace(/\D/g, '');
+      const password = fieldValue(form, 'password');
+      const confirmation = fieldValue(form, 'password_confirmation');
+      const language = fieldValue(form, 'preferred_language') || 'en';
+
+      if (name.length < 2) {
+        showFormError(errorBox, 'Please enter your full name.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showFormError(errorBox, 'Please enter a valid email address.');
+        return;
+      }
+      if (phone && !/^[6-9]\d{9}$/.test(phone)) {
+        showFormError(errorBox, 'Enter a valid 10-digit Indian mobile number, or leave the phone field empty.');
+        return;
+      }
+      if (password.length < 8) {
+        showFormError(errorBox, 'Your password must be at least 8 characters long.');
+        return;
+      }
+      if (password !== confirmation) {
+        showFormError(errorBox, 'The passwords do not match.');
+        return;
+      }
+
+      const payload = {
+        name,
+        email,
+        password,
+        password_confirmation: confirmation,
+        preferred_language: language,
+      };
+      if (phone) payload.phone_e164 = `+91${phone}`;
+
+      setBusy(submit, true, 'Creating your account…');
+      try {
+        const result = await api.post('/auth/register/customer', payload, { auth: false });
+        Auth.setSession(result.token, result.user);
+        toast('Your LawQik account is ready.', 'success');
+        window.location.href = nextTarget();
+      } catch (error) {
+        setBusy(submit, false);
+        showFormError(errorBox, errorText(error, 'Could not create your account.'));
+      }
+    });
+  }
+
+  function initRegisterLawyer() {
+    const form = $('#lawyerRegisterForm');
+    if (!form) return;
+
+    const errorBox = $('#lawyerRegisterError');
+    const successBox = $('#lawyerRegisterSuccess');
+    const submit = $('#lawyerRegisterSubmit');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFormError(errorBox);
+
+      const name = fieldValue(form, 'name');
+      const displayName = fieldValue(form, 'display_name');
+      const username = fieldValue(form, 'username').toLowerCase();
+      const email = fieldValue(form, 'email');
+      const phoneRaw = fieldValue(form, 'phone_e164').replace(/[\s()-]/g, '');
+      const barNumber = fieldValue(form, 'bar_registration_number');
+      const barCouncil = fieldValue(form, 'bar_council');
+      const password = fieldValue(form, 'password');
+      const confirmation = fieldValue(form, 'password_confirmation');
+      const language = fieldValue(form, 'preferred_language') || 'en';
+
+      let phone = phoneRaw;
+      if (/^[6-9]\d{9}$/.test(phoneRaw)) phone = `+91${phoneRaw}`;
+      else if (/^0[6-9]\d{9}$/.test(phoneRaw)) phone = `+91${phoneRaw.slice(1)}`;
+
+      if (name.length < 2) {
+        showFormError(errorBox, 'Please enter your full name.');
+        return;
+      }
+      if (displayName.length < 2) {
+        showFormError(errorBox, 'Please enter the name you want clients to see.');
+        return;
+      }
+      if (!/^[a-z][a-z0-9._]{2,29}$/.test(username)) {
+        showFormError(errorBox, 'Choose a username of 3–30 characters, starting with a letter (letters, numbers, dots or underscores).');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showFormError(errorBox, 'Please enter a valid email address.');
+        return;
+      }
+      if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+        showFormError(errorBox, 'Enter your phone number with the country code, for example +919810000000.');
+        return;
+      }
+      if (password.length < 8) {
+        showFormError(errorBox, 'Your password must be at least 8 characters long.');
+        return;
+      }
+      if (password !== confirmation) {
+        showFormError(errorBox, 'The passwords do not match.');
+        return;
+      }
+
+      const payload = {
+        name,
+        display_name: displayName,
+        username,
+        email,
+        phone_e164: phone,
+        password,
+        password_confirmation: confirmation,
+        preferred_language: language,
+      };
+      if (barNumber) payload.bar_registration_number = barNumber;
+      if (barCouncil) payload.bar_council = barCouncil;
+
+      setBusy(submit, true, 'Creating your lawyer account…');
+      try {
+        await api.post('/auth/register/lawyer', payload, { auth: false });
+        form.classList.add('hide');
+        if (successBox) {
+          successBox.classList.remove('hide');
+          successBox.focus();
+        }
+        toast('Your lawyer account was created.', 'success');
+      } catch (error) {
+        setBusy(submit, false);
+        showFormError(errorBox, errorText(error, 'Could not create your lawyer account.'));
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    window.App.mountChrome({ active: '' });
+    bindPasswordToggles();
+    initLogin();
+    initRegister();
+    initRegisterLawyer();
+  });
+})();

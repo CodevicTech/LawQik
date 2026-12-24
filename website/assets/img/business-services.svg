@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Business and compliance services illustration">
+  <defs>
+    <linearGradient id="bgBiz" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E7F7EF"/>
+      <stop offset="1" stop-color="#C9EBDD"/>
+    </linearGradient>
+    <linearGradient id="goldBiz" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="1" stop-color="#F0A000"/>
+    </linearGradient>
+    <filter id="dropB" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#06402B" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bgBiz)"/>
+
+  <!-- Ground line and clouds -->
+  <path d="M0 470 C 140 452 240 480 400 470 C 560 460 660 486 800 466 V560 H0 Z" fill="#A9DCC7"/>
+  <g fill="#FFFFFF" opacity="0.7">
+    <rect x="70" y="70" width="128" height="34" rx="17"/>
+    <circle cx="112" cy="72" r="24"/>
+    <circle cx="146" cy="78" r="18"/>
+    <rect x="650" y="98" width="96" height="28" rx="14"/>
+    <circle cx="684" cy="98" r="18"/>
+  </g>
+
+  <!-- Left: storefront -->
+  <g filter="url(#dropB)">
+    <rect x="78" y="212" width="236" height="234" rx="12" fill="#FFFFFF"/>
+    <!-- Awning -->
+    <path d="M62 200 H 330 L 344 250 H 48 Z" fill="#011F42"/>
+    <path d="M84 200 L 76 250 H 116 L 120 200 Z M164 200 L 160 250 H 200 L 198 200 Z M242 200 L 244 250 H 284 L 280 200 Z" fill="url(#goldBiz)"/>
+    <!-- Sign -->
+    <rect x="122" y="158" width="148" height="42" rx="11" fill="#0E3B6C"/>
+    <circle cx="144" cy="179" r="10" fill="url(#goldBiz)"/>
+    <rect x="162" y="174" width="88" height="10" rx="5" fill="#FFD15C"/>
+    <!-- Windows and door -->
+    <rect x="100" y="278" width="84" height="86" rx="10" fill="#BFE3F5"/>
+    <rect x="208" y="278" width="84" height="86" rx="10" fill="#BFE3F5"/>
+    <path d="M100 321 H 184 M142 278 V 364 M208 321 H 292 M250 278 V 364" stroke="#FFFFFF" stroke-width="5"/>
+    <rect x="102" y="384" width="76" height="62" rx="8" fill="#174775"/>
+    <circle cx="164" cy="416" r="4.5" fill="#FFD15C"/>
+    <rect x="206" y="388" width="86" height="20" rx="8" fill="#E8F1FA"/>
+    <rect x="216" y="396" width="52" height="5" rx="2.5" fill="#8FAED0"/>
+  </g>
+
+  <!-- Right: office tower + checklist clipboard -->
+  <g filter="url(#dropB)">
+    <rect x="392" y="112" width="158" height="334" rx="14" fill="#0F3A6B"/>
+    <rect x="412" y="138" width="38" height="30" rx="6" fill="#BFE3F5"/>
+    <rect x="462" y="138" width="38" height="30" rx="6" fill="#FFD15C"/>
+    <rect x="412" y="184" width="38" height="30" rx="6" fill="#FFD15C"/>
+    <rect x="462" y="184" width="38" height="30" rx="6" fill="#BFE3F5"/>
+    <rect x="412" y="230" width="38" height="30" rx="6" fill="#BFE3F5"/>
+    <rect x="462" y="230" width="38" height="30" rx="6" fill="#6FA8E8"/>
+    <rect x="412" y="276" width="38" height="30" rx="6" fill="#6FA8E8"/>
+    <rect x="462" y="276" width="38" height="30" rx="6" fill="#BFE3F5"/>
+    <rect x="412" y="322" width="38" height="30" rx="6" fill="#BFE3F5"/>
+    <rect x="462" y="322" width="38" height="30" rx="6" fill="#FFD15C"/>
+    <rect x="442" y="384" width="62" height="62" rx="8" fill="#0A2749"/>
+    <rect x="468" y="410" width="8" height="24" rx="4" fill="#FFD15C"/>
+    <path d="M392 112 H 550 L 530 84 H 412 Z" fill="url(#goldBiz)"/>
+  </g>
+
+  <!-- Compliance clipboard -->
+  <g filter="url(#dropB)" transform="rotate(6 648 300)">
+    <rect x="566" y="124" width="172" height="232" rx="18" fill="#FFFFFF"/>
+    <rect x="614" y="108" width="76" height="32" rx="12" fill="#011F42"/>
+    <circle cx="652" cy="124" r="7" fill="#FFD15C"/>
+    <rect x="590" y="168" width="96" height="11" rx="5.5" fill="#011F42"/>
+    <g>
+      <circle cx="600" cy="210" r="11" fill="#DDF3E8"/>
+      <path d="M595 210 l4 4 l7 -8" fill="none" stroke="#13783E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="622" y="204" width="92" height="10" rx="5" fill="#C9DBE9"/>
+    </g>
+    <g>
+      <circle cx="600" cy="248" r="11" fill="#DDF3E8"/>
+      <path d="M595 248 l4 4 l7 -8" fill="none" stroke="#13783E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="622" y="242" width="78" height="10" rx="5" fill="#C9DBE9"/>
+    </g>
+    <g>
+      <circle cx="600" cy="286" r="11" fill="#DDF3E8"/>
+      <path d="M595 286 l4 4 l7 -8" fill="none" stroke="#13783E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="622" y="280" width="86" height="10" rx="5" fill="#C9DBE9"/>
+    </g>
+    <g>
+      <circle cx="600" cy="324" r="11" fill="#FFF1CC"/>
+      <path d="M600 317 v8 M600 329 v2" stroke="#D79B00" stroke-width="3" stroke-linecap="round"/>
+      <rect x="622" y="318" width="64" height="10" rx="5" fill="#C9DBE9"/>
+    </g>
+  </g>
+
+  <!-- Growth card in front -->
+  <g filter="url(#dropB)">
+    <rect x="256" y="382" width="196" height="128" rx="18" fill="#FFFFFF"/>
+    <text x="278" y="414" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="#011F42">Business growth</text>
+    <rect x="278" y="452" width="24" height="34" rx="6" fill="#9CC9E8"/>
+    <rect x="312" y="436" width="24" height="50" rx="6" fill="#5E9BD4"/>
+    <rect x="346" y="418" width="24" height="68" rx="6" fill="#174775"/>
+    <rect x="380" y="398" width="24" height="88" rx="6" fill="url(#goldBiz)"/>
+    <path d="M282 436 L 322 412 L 352 398 L 402 382" fill="none" stroke="#011F42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M390 378 L 404 380 L 398 393" fill="none" stroke="#011F42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Small badge: licence approved -->
+  <g filter="url(#dropB)">
+    <rect x="540" y="404" width="194" height="58" rx="29" fill="#011F42"/>
+    <circle cx="570" cy="433" r="17" fill="url(#goldBiz)"/>
+    <path d="M562 433 l6 6 l11 -12" fill="none" stroke="#011F42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="596" y="438" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#FFFFFF">Registrations</text>
+  </g>
+</svg>

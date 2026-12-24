@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of a document being reviewed clause by clause">
+  <defs>
+    <linearGradient id="bgDoc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF0E4"/>
+      <stop offset="1" stop-color="#FBD9C0"/>
+    </linearGradient>
+    <linearGradient id="goldDoc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="1" stop-color="#F5A300"/>
+    </linearGradient>
+    <linearGradient id="glassDoc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#D6ECFF" stop-opacity="0.85"/>
+    </linearGradient>
+    <filter id="dropD" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#6B2E00" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bgDoc)"/>
+
+  <!-- Background: tabbed folder edge -->
+  <path d="M0 0 H 300 V 70 H 0 Z" fill="#011F42"/>
+  <text x="42" y="44" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="2" fill="#FFD15C">CLAUSE CHECK</text>
+  <circle cx="726" cy="78" r="44" fill="#FDB101" opacity="0.35"/>
+  <circle cx="98" cy="500" r="34" fill="none" stroke="#011F42" stroke-width="5" opacity="0.12"/>
+
+  <!-- Stacked pages behind -->
+  <g filter="url(#dropD)">
+    <rect x="194" y="86" width="320" height="420" rx="18" fill="#F2C9A6" transform="rotate(-6 354 296)"/>
+    <rect x="212" y="78" width="320" height="420" rx="18" fill="#FFF7EF" transform="rotate(-2 372 288)"/>
+    <!-- Main page -->
+    <rect x="236" y="72" width="322" height="424" rx="18" fill="#FFFFFF"/>
+    <!-- Header block -->
+    <rect x="268" y="106" width="118" height="16" rx="8" fill="#011F42"/>
+    <rect x="268" y="132" width="76" height="9" rx="4.5" fill="#FDB101"/>
+    <rect x="480" y="104" width="46" height="46" rx="12" fill="#E9F1FA"/>
+    <path d="M492 127 h22 M503 116 v22" stroke="#174775" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Paragraph lines with one highlighted clause -->
+    <rect x="268" y="174" width="256" height="10" rx="5" fill="#DCE6F2"/>
+    <rect x="268" y="196" width="236" height="10" rx="5" fill="#DCE6F2"/>
+    <rect x="268" y="218" width="252" height="10" rx="5" fill="#DCE6F2"/>
+    <rect x="268" y="240" width="180" height="10" rx="5" fill="#DCE6F2"/>
+
+    <rect x="258" y="272" width="278" height="66" rx="12" fill="#FFF1CC" stroke="#FDB101" stroke-width="2.5" stroke-dasharray="7 6"/>
+    <rect x="276" y="290" width="232" height="10" rx="5" fill="#D79B00"/>
+    <rect x="276" y="310" width="190" height="10" rx="5" fill="#E8BD62"/>
+
+    <rect x="268" y="360" width="248" height="10" rx="5" fill="#DCE6F2"/>
+    <rect x="268" y="382" width="212" height="10" rx="5" fill="#DCE6F2"/>
+    <rect x="268" y="404" width="240" height="10" rx="5" fill="#DCE6F2"/>
+    <rect x="268" y="426" width="134" height="10" rx="5" fill="#DCE6F2"/>
+
+    <!-- Comment tags in the margin -->
+    <g>
+      <circle cx="586" cy="300" r="22" fill="#011F42"/>
+      <path d="M578 300 h16 M586 292 v16" stroke="#FFD15C" stroke-width="4" stroke-linecap="round"/>
+      <path d="M566 300 H 540" stroke="#011F42" stroke-width="3" stroke-dasharray="4 4"/>
+    </g>
+  </g>
+
+  <!-- Magnifying glass over the highlighted clause -->
+  <g filter="url(#dropD)">
+    <circle cx="478" cy="300" r="86" fill="url(#glassDoc)" stroke="#011F42" stroke-width="16"/>
+    <circle cx="478" cy="300" r="68" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.7"/>
+    <!-- Enlarged text inside lens -->
+    <rect x="432" y="272" width="94" height="12" rx="6" fill="#174775"/>
+    <rect x="432" y="296" width="74" height="12" rx="6" fill="#FDB101"/>
+    <rect x="432" y="320" width="86" height="12" rx="6" fill="#174775" opacity="0.55"/>
+    <path d="M448 352 l10 10 l20 -22" fill="none" stroke="#13783E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M544 366 L 622 444" stroke="#011F42" stroke-width="26" stroke-linecap="round"/>
+    <path d="M548 370 L 618 440" stroke="#FDB101" stroke-width="9" stroke-linecap="round"/>
+  </g>
+
+  <!-- Risk callouts -->
+  <g filter="url(#dropD)">
+    <rect x="612" y="126" width="152" height="50" rx="25" fill="#FFFFFF"/>
+    <circle cx="639" cy="151" r="15" fill="#FDE8E8"/>
+    <path d="M639 142 v10 M639 158 v2" stroke="#C53030" stroke-width="4" stroke-linecap="round"/>
+    <text x="662" y="156" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#011F42">Check clause</text>
+  </g>
+  <g filter="url(#dropD)">
+    <rect x="82" y="356" width="146" height="50" rx="25" fill="#FFFFFF"/>
+    <circle cx="109" cy="381" r="15" fill="#E6F6EE"/>
+    <path d="M101 381 l6 6 l11 -12" fill="none" stroke="#13783E" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="132" y="386" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#011F42">Key terms</text>
+  </g>
+
+  <!-- File type badges -->
+  <g>
+    <rect x="598" y="464" width="58" height="58" rx="16" fill="#011F42"/>
+    <text x="627" y="491" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" fill="#FFD15C">PDF</text>
+    <rect x="611" y="498" width="32" height="6" rx="3" fill="#3D6B9E"/>
+    <rect x="646" y="486" width="58" height="36" rx="12" fill="url(#goldDoc)" opacity="0.95"/>
+    <text x="675" y="509" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" fill="#011F42">IMG</text>
+  </g>
+</svg>

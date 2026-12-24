@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="AI Lawyer illustration">
+  <defs>
+    <linearGradient id="bgAi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#241A66"/>
+      <stop offset="0.55" stop-color="#14296E"/>
+      <stop offset="1" stop-color="#0A3C78"/>
+    </linearGradient>
+    <linearGradient id="goldAi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE08A"/>
+      <stop offset="1" stop-color="#F5A300"/>
+    </linearGradient>
+    <linearGradient id="orbAi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE9A8"/>
+      <stop offset="1" stop-color="#FDB101"/>
+    </linearGradient>
+    <linearGradient id="phoneAi" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#103B72"/>
+      <stop offset="1" stop-color="#08234A"/>
+    </linearGradient>
+    <filter id="glowAi" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="dropAi" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#02061A" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bgAi)"/>
+
+  <!-- Circuit and sparkles backdrop -->
+  <g fill="none" stroke="#6FA8E8" stroke-width="2.4" opacity="0.32" stroke-linecap="round">
+    <path d="M40 110 H 150 L 188 148"/>
+    <path d="M760 120 H 660 L 620 160"/>
+    <path d="M64 450 H 160 L 200 410"/>
+    <path d="M744 460 H 648 L 612 424"/>
+    <circle cx="40" cy="110" r="6" fill="#6FA8E8"/>
+    <circle cx="760" cy="120" r="6" fill="#6FA8E8"/>
+    <circle cx="64" cy="450" r="6" fill="#6FA8E8"/>
+    <circle cx="744" cy="460" r="6" fill="#6FA8E8"/>
+  </g>
+  <g fill="#FFD15C">
+    <path d="M120 220 l7 18 l18 7 l-18 7 l-7 18 l-7 -18 l-18 -7 l18 -7 Z" opacity="0.85"/>
+    <path d="M682 246 l5 13 l13 5 l-13 5 l-5 13 l-5 -13 l-13 -5 l13 -5 Z" opacity="0.7"/>
+    <circle cx="704" cy="176" r="5" opacity="0.8"/>
+    <circle cx="96" cy="336" r="4" opacity="0.7"/>
+    <circle cx="660" cy="404" r="6" opacity="0.5"/>
+  </g>
+
+  <!-- Tablet / chat panel -->
+  <g filter="url(#dropAi)">
+    <rect x="168" y="62" width="464" height="436" rx="32" fill="#061A3A"/>
+    <rect x="186" y="82" width="428" height="396" rx="22" fill="url(#phoneAi)"/>
+
+    <!-- Header bar -->
+    <rect x="186" y="82" width="428" height="66" rx="22" fill="#0B2C5C"/>
+    <rect x="186" y="126" width="428" height="22" fill="#0B2C5C"/>
+    <circle cx="226" cy="115" r="20" fill="url(#orbAi)"/>
+    <rect x="216" y="108" width="20" height="16" rx="8" fill="#011F42"/>
+    <circle cx="221" cy="116" r="2.6" fill="#FFD15C"/>
+    <circle cx="231" cy="116" r="2.6" fill="#FFD15C"/>
+    <text x="258" y="112" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">AI Legal Assistant</text>
+    <text x="258" y="130" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" fill="#9FC2EA">General legal information, not advocate advice</text>
+    <circle cx="586" cy="115" r="6" fill="#34D399"/>
+
+    <!-- User message -->
+    <rect x="366" y="172" width="222" height="58" rx="20" fill="url(#goldAi)"/>
+    <rect x="392" y="190" width="164" height="9" rx="4.5" fill="#011F42" opacity="0.8"/>
+    <rect x="392" y="207" width="110" height="9" rx="4.5" fill="#011F42" opacity="0.5"/>
+
+    <!-- AI reply bubble -->
+    <rect x="214" y="252" width="284" height="104" rx="20" fill="#FFFFFF"/>
+    <path d="M236 356 L 228 378 L 260 358 Z" fill="#FFFFFF"/>
+    <circle cx="248" cy="282" r="16" fill="url(#orbAi)"/>
+    <rect x="242" y="276" width="12" height="10" rx="5" fill="#011F42"/>
+    <rect x="276" y="272" width="184" height="9" rx="4.5" fill="#C9D8EA"/>
+    <rect x="276" y="290" width="200" height="9" rx="4.5" fill="#C9D8EA"/>
+    <rect x="276" y="308" width="150" height="9" rx="4.5" fill="#C9D8EA"/>
+    <rect x="236" y="328" width="104" height="18" rx="9" fill="#EAF2FB"/>
+    <rect x="246" y="335" width="84" height="5" rx="2.5" fill="#7C9AC0"/>
+
+    <!-- Suggestion chips -->
+    <g>
+      <rect x="214" y="406" width="122" height="38" rx="19" fill="#123E74" stroke="#3F79BC" stroke-width="2"/>
+      <rect x="232" y="420" width="86" height="9" rx="4.5" fill="#BBD5F2"/>
+      <rect x="346" y="406" width="118" height="38" rx="19" fill="#123E74" stroke="#3F79BC" stroke-width="2"/>
+      <rect x="364" y="420" width="82" height="9" rx="4.5" fill="#BBD5F2"/>
+      <circle cx="558" cy="425" r="20" fill="url(#goldAi)"/>
+      <path d="M548 425 H 568 M560 415 L 570 425 L 560 435" fill="none" stroke="#011F42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Floating AI orb mascot -->
+  <g filter="url(#dropAi)">
+    <circle cx="118" cy="164" r="64" fill="url(#orbAi)"/>
+    <circle cx="118" cy="164" r="52" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.5"/>
+    <rect x="84" y="142" width="68" height="46" rx="20" fill="#011F42"/>
+    <circle cx="104" cy="164" r="6.5" fill="#FFD15C"/>
+    <circle cx="132" cy="164" r="6.5" fill="#FFD15C"/>
+    <path d="M106 176 Q118 184 130 176" fill="none" stroke="#FFD15C" stroke-width="4" stroke-linecap="round"/>
+    <path d="M118 108 V 122" stroke="#011F42" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="118" cy="102" r="8" fill="#011F42"/>
+  </g>
+
+  <!-- Credit sparkle chip -->
+  <g filter="url(#dropAi)">
+    <rect x="596" y="438" width="170" height="60" rx="30" fill="#FFFFFF"/>
+    <circle cx="628" cy="468" r="18" fill="#FFF1CC"/>
+    <path d="M628 456 l4 8 l8 4 l-8 4 l-4 8 l-4 -8 l-8 -4 l8 -4 Z" fill="#D79B00"/>
+    <text x="656" y="464" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="800" fill="#011F42">AI credits</text>
+    <text x="656" y="480" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#4A5C73">for extra questions</text>
+  </g>
+
+  <!-- Decorative orbit ring -->
+  <g filter="url(#glowAi)" opacity="0.65">
+    <circle cx="702" cy="318" r="30" fill="none" stroke="#FFD15C" stroke-width="4" stroke-dasharray="8 8"/>
+  </g>
+</svg>

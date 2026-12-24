@@ -128,6 +128,22 @@ Route::prefix(config('api.version', 'v1'))
         Route::get('/policies/{slug}', [CatalogController::class, 'policy'])
             ->whereIn('slug', ['terms-and-conditions', 'privacy-policy', 'refund-and-cancellation-policy']);
 
+        // Public fixed-fee catalogues: visitors can see service fees and GST
+        // before creating an account. Orders, coupons and balances stay behind
+        // authentication.
+        Route::get('/written-advice/fees', [WrittenAdviceOrderController::class, 'fees']);
+        Route::get('/document-analysis/fees', [DocumentAnalysisController::class, 'fees']);
+        Route::get('/drafting/types', [DraftingController::class, 'types']);
+        Route::get('/ai/credits/packages', [AiCreditController::class, 'packages']);
+
+        // Public read-only community questions and answers (same visibility
+        // rules as the public website: no hidden posts, no preview content and
+        // only answers from approved, active advocates).
+        Route::prefix('community')->controller(CommunityController::class)->group(function (): void {
+            Route::get('/public-posts', 'publicPosts');
+            Route::get('/public-posts/{post}', 'publicPost')->whereNumber('post');
+        });
+
         Route::get('/lawyers/search', [DiscoveryController::class, 'search']);
         Route::get('/lawyers/{lawyer}', [DiscoveryController::class, 'show']);
         Route::get('/lawyers/{lawyer}/availability', [DiscoveryController::class, 'availability']);
@@ -152,7 +168,6 @@ Route::prefix(config('api.version', 'v1'))
                 Route::post('/conversations/{conversation}/close', [AiAssistantController::class, 'close'])
                     ->middleware('role:customer');
 
-                Route::get('/credits/packages', [AiCreditController::class, 'packages']);
                 Route::get('/credits/balance', [AiCreditController::class, 'balance']);
                 Route::get('/credits/history', [AiCreditController::class, 'history']);
                 Route::post('/credits/purchases', [AiCreditController::class, 'purchase'])
@@ -249,8 +264,6 @@ Route::prefix(config('api.version', 'v1'))
                 ->middleware('role:customer');
 
             Route::prefix('written-advice')->group(function (): void {
-                Route::get('/fees', [WrittenAdviceOrderController::class, 'fees']);
-
                 Route::post('/orders', [WrittenAdviceOrderController::class, 'store'])
                     ->middleware(['role:customer', 'idempotent', 'throttle:10,1']);
                 Route::get('/orders', [WrittenAdviceOrderController::class, 'index']);
@@ -277,7 +290,6 @@ Route::prefix(config('api.version', 'v1'))
             });
 
             Route::prefix('document-analysis')->group(function (): void {
-                Route::get('/fees', [DocumentAnalysisController::class, 'fees']);
                 Route::post('/documents', [DocumentAnalysisController::class, 'storeDocument'])
                     ->middleware(['role:customer', 'idempotent', 'throttle:10,1']);
                 Route::post('/orders', [DocumentAnalysisController::class, 'store'])
@@ -297,7 +309,6 @@ Route::prefix(config('api.version', 'v1'))
             });
 
             Route::prefix('drafting')->group(function (): void {
-                Route::get('/types', [DraftingController::class, 'types']);
                 Route::post('/orders', [DraftingController::class, 'store'])
                     ->middleware(['role:customer', 'idempotent', 'throttle:10,1']);
                 Route::get('/orders', [DraftingController::class, 'customerOrders']);

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advocate profile | LawQik</title>
+  <meta name="robots" content="noindex">
+  <meta name="description" content="View an advocate’s profile, practice areas, experience, client reviews and book a consultation on LawQik.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/checkout.js" defer></script>
+  <script src="/assets/js/lawyer-profile.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="profile-hero" id="profileHero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb" style="margin-bottom:26px">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <a href="/lawyers/">Find Lawyers</a>
+          <span data-icon="chevron-right"></span>
+          <span id="crumbName">Advocate profile</span>
+        </nav>
+        <div class="profile-head">
+          <div class="lawyer-avatar is-lg skeleton" id="heroAvatar" style="border-radius:28px"></div>
+          <div style="flex:1;min-width:240px">
+            <h1 id="heroName">Loading advocate profile…</h1>
+            <div class="profile-sub" id="heroSub"></div>
+          </div>
+          <div class="row" id="heroActions"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-body" id="profileBody">
+      <div class="container">
+        <div class="profile-layout" id="profileLayout">
+          <div class="profile-main">
+            <div class="booking-card" id="bookPanel">
+              <div class="loading-block"><span class="spinner"></span><span>Loading profile…</span></div>
+            </div>
+            <div class="panel" id="aboutPanel"></div>
+            <div class="panel" id="expertisePanel"></div>
+            <div class="panel" id="reviewsPanel"></div>
+          </div>
+          <aside class="profile-side" id="profileSide"></aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm hide" id="notFoundSection">
+      <div class="container">
+        <div class="panel">
+          <div class="empty-state">
+            <div class="es-ico" data-icon="user"></div>
+            <h3>We couldn’t find that advocate</h3>
+            <p>The profile link may be incomplete, or this advocate is no longer listed. Browse the directory to find a verified advocate for your matter.</p>
+            <a class="btn btn-navy" href="/lawyers/">Browse all advocates</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of a free public question being answered by an advocate">
+  <defs>
+    <linearGradient id="bgQa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF7DE"/>
+      <stop offset="1" stop-color="#FFE6A8"/>
+    </linearGradient>
+    <linearGradient id="goldQa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="1" stop-color="#F5A300"/>
+    </linearGradient>
+    <filter id="dropQ" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#6B4200" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bgQa)"/>
+
+  <!-- Background rays -->
+  <g opacity="0.35">
+    <path d="M400 280 L 0 0 V 120 Z" fill="#FFFFFF"/>
+    <path d="M400 280 L 800 0 V 120 Z" fill="#FFFFFF"/>
+    <path d="M400 280 L 800 560 V 450 Z" fill="#FFFFFF"/>
+    <path d="M400 280 L 0 560 V 450 Z" fill="#FFFFFF"/>
+  </g>
+  <circle cx="400" cy="286" r="248" fill="#FFFFFF" opacity="0.4"/>
+
+  <!-- Giant question bubble (left) -->
+  <g filter="url(#dropQ)">
+    <rect x="48" y="72" width="268" height="176" rx="40" fill="#011F42"/>
+    <path d="M126 246 L 104 296 L 176 250 Z" fill="#011F42"/>
+    <text x="182" y="196" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="118" font-weight="700" fill="url(#goldQa)">?</text>
+    <circle cx="80" cy="104" r="10" fill="#FDB101"/>
+    <circle cx="286" cy="104" r="10" fill="#FDB101" opacity="0.6"/>
+  </g>
+
+  <!-- Giant answer bubble (right) -->
+  <g filter="url(#dropQ)">
+    <rect x="486" y="118" width="264" height="160" rx="40" fill="url(#goldQa)"/>
+    <path d="M672 276 L 702 320 L 624 278 Z" fill="#F5A300"/>
+    <text x="618" y="232" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="104" font-weight="700" fill="#011F42">A</text>
+  </g>
+
+  <!-- Curved connection arrow from question to answer -->
+  <path d="M330 156 C 376 116 430 108 474 126" fill="none" stroke="#174775" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 16"/>
+  <path d="M460 112 L 486 130 L 456 142" fill="none" stroke="#174775" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Asker (left) -->
+  <g filter="url(#dropQ)">
+    <rect x="112" y="322" width="190" height="196" rx="64" fill="#FFFFFF"/>
+    <path d="M150 518 C 152 470 174 440 204 428 L 222 442 L 240 428 C 270 440 292 470 294 518 Z" fill="#2E7D6B"/>
+    <path d="M222 428 L 236 396 L 250 428 L 238 438 L 236 428 L 226 438 Z" fill="#F4F8FD"/>
+    <rect x="211" y="380" width="22" height="28" rx="8" fill="#D99C72"/>
+    <circle cx="222" cy="352" r="36" fill="#F4C9A4"/>
+    <path d="M186 348 C 184 316 206 302 224 302 C 248 302 262 320 260 348 C 252 330 238 324 222 324 C 206 324 194 332 186 348 Z" fill="#231B33"/>
+    <circle cx="209" cy="354" r="3.6" fill="#1F2937"/>
+    <circle cx="235" cy="354" r="3.6" fill="#1F2937"/>
+    <path d="M212 369 Q222 377 232 369" fill="none" stroke="#7A4A2B" stroke-width="3.6" stroke-linecap="round"/>
+    <!-- Phone in hand -->
+    <rect x="288" y="420" width="30" height="54" rx="8" fill="#011F42" transform="rotate(16 303 447)"/>
+    <rect x="294" y="428" width="18" height="34" rx="4" fill="#9CC9E8" transform="rotate(16 303 447)"/>
+  </g>
+
+  <!-- Advocate (right) -->
+  <g filter="url(#dropQ)">
+    <rect x="502" y="322" width="190" height="196" rx="64" fill="#0F3A6B"/>
+    <path d="M540 518 C 542 470 564 440 594 428 L 612 442 L 630 428 C 660 440 682 470 684 518 Z" fill="#0B2B52"/>
+    <path d="M594 428 L 612 396 L 630 428 L 618 438 L 612 428 L 600 438 Z" fill="#FFFFFF"/>
+    <path d="M618 438 L 640 454 L 628 476 L 606 462 Z" fill="#174775"/>
+    <path d="M594 428 L 568 448 L 580 468 L 602 452 Z" fill="#174775"/>
+    <circle cx="612" cy="462" r="5" fill="url(#goldQa)"/>
+    <rect x="601" y="380" width="22" height="28" rx="8" fill="#D99C72"/>
+    <circle cx="612" cy="352" r="36" fill="#F4C9A4"/>
+    <path d="M576 348 C 574 316 596 302 614 302 C 638 302 652 320 650 348 C 642 330 628 324 612 324 C 596 324 584 332 576 348 Z" fill="#231B33"/>
+    <circle cx="599" cy="354" r="8" fill="none" stroke="#12233B" stroke-width="2.6"/>
+    <circle cx="625" cy="354" r="8" fill="none" stroke="#12233B" stroke-width="2.6"/>
+    <path d="M607 354 H 617" stroke="#12233B" stroke-width="2.6"/>
+    <circle cx="599" cy="354" r="2.6" fill="#1F2937"/>
+    <circle cx="625" cy="354" r="2.6" fill="#1F2937"/>
+    <path d="M602 370 Q612 378 622 370" fill="none" stroke="#7A4A2B" stroke-width="3.6" stroke-linecap="round"/>
+    <!-- Scale badge on chest -->
+    <circle cx="612" cy="490" r="18" fill="url(#goldQa)"/>
+    <path d="M603 490 H 621 M612 482 V 490 M607 498 H 617" stroke="#011F42" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Center public thread card -->
+  <g filter="url(#dropQ)">
+    <rect x="316" y="316" width="168" height="196" rx="22" fill="#FFFFFF"/>
+    <rect x="334" y="338" width="88" height="12" rx="6" fill="#011F42"/>
+    <rect x="334" y="360" width="118" height="8" rx="4" fill="#DCE6F2"/>
+    <rect x="334" y="376" width="96" height="8" rx="4" fill="#DCE6F2"/>
+    <rect x="334" y="402" width="132" height="52" rx="14" fill="#FFF1CC"/>
+    <circle cx="354" cy="428" r="12" fill="url(#goldQa)"/>
+    <rect x="374" y="418" width="76" height="8" rx="4" fill="#D79B00"/>
+    <rect x="374" y="434" width="54" height="8" rx="4" fill="#E8BD62"/>
+    <rect x="334" y="470" width="66" height="22" rx="11" fill="#011F42"/>
+    <text x="367" y="486" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#FFD15C">Public</text>
+    <circle cx="440" cy="481" r="5" fill="#13783E"/>
+    <circle cx="458" cy="481" r="5" fill="#FDB101"/>
+    <circle cx="476" cy="481" r="5" fill="#9CC9E8"/>
+  </g>
+
+  <!-- Small floating hearts/likes -->
+  <g filter="url(#dropQ)">
+    <circle cx="684" cy="74" r="28" fill="#FFFFFF"/>
+    <path d="M684 82 c-10 -8 -14 -14 -14 -20 a8 8 0 0 1 14 -5 a8 8 0 0 1 14 5 c0 6 -4 12 -14 20 Z" fill="#E05A5A"/>
+    <circle cx="108" cy="356" r="22" fill="#011F42"/>
+    <path d="M100 356 l6 6 l11 -12" fill="none" stroke="#FFD15C" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

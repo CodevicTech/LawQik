@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instant Legal Advice — Talk to a verified advocate | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/services/instant-legal-advice/">
+  <meta name="description" content="Book a fixed 15, 30 or 45-minute consultation by chat, voice or video with a verified advocate. Transparent pricing confirmed before you pay.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/checkout.js" defer></script>
+  <script src="/assets/js/service-consult.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <a href="/#services">Services</a>
+          <span data-icon="chevron-right"></span>
+          <span>Instant Legal Advice</span>
+        </nav>
+        <div class="page-hero-grid">
+          <div>
+            <span class="eyebrow">Instant Legal Advice</span>
+            <h1>Talk to a verified advocate, when clarity can’t wait.</h1>
+            <p class="lead">Choose chat, voice or video and a fixed 15, 30 or 45-minute session. Tell us what happened, pay securely, and get matched with an advocate who handles your kind of matter.</p>
+            <ul class="page-hero-points">
+              <li><span data-icon="clock"></span> Fixed 15 / 30 / 45-minute sessions</li>
+              <li><span data-icon="chat"></span> Chat, voice or video</li>
+              <li><span data-icon="shield-check"></span> Price confirmed before payment</li>
+            </ul>
+          </div>
+          <div class="page-hero-media">
+            <img src="/assets/img/service-instant-photo.jpg" alt="An advocate speaks with a client on a laptop video call" width="900" height="600">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm" id="book">
+      <div class="container">
+        <div class="service-layout">
+          <div class="booking-card" id="bookingCard">
+            <div class="bc-head">
+              <div>
+                <h3>Book an instant consultation</h3>
+                <p>Three quick choices, then secure payment.</p>
+              </div>
+              <span class="badge badge-success"><span data-icon="dot"></span> Instant matching</span>
+            </div>
+
+            <div id="preferredBox"></div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">1</span> How would you like to talk?</div>
+              <div class="option-grid cols-3" id="typeTiles" role="radiogroup" aria-label="Consultation mode">
+                <div class="skeleton skeleton-line w-80" style="height:74px;border-radius:14px"></div>
+                <div class="skeleton skeleton-line w-80" style="height:74px;border-radius:14px"></div>
+                <div class="skeleton skeleton-line w-80" style="height:74px;border-radius:14px"></div>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">2</span> Choose your session length</div>
+              <div class="option-grid cols-3" id="durationTiles" role="radiogroup" aria-label="Session length"></div>
+              <p class="hint" style="margin:8px 0 0">Sessions are fixed at 15, 30 or 45 minutes — there is no open-ended per-minute billing.</p>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">3</span> What is this about?</div>
+              <div class="field" style="margin-bottom:0">
+                <label class="sr-only" for="issueSelect">Legal issue</label>
+                <select class="select" id="issueSelect" aria-label="Legal issue">
+                  <option value="">Loading legal issues…</option>
+                </select>
+                <span class="hint" id="issueHint">Pick the area closest to your matter so we can match the right advocate.</span>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">4</span> Brief the advocate <span class="badge badge-outline" style="margin-left:auto;font-weight:600">Optional</span></div>
+              <div class="field" style="margin-bottom:0">
+                <label class="sr-only" for="notesInput">Notes for the advocate</label>
+                <textarea class="textarea" id="notesInput" rows="3" maxlength="8000" placeholder="Share a short summary — key dates, what happened, and what you want to achieve. Never share passwords, OTPs or card details."></textarea>
+              </div>
+            </div>
+
+            <div class="price-box" id="priceBox" aria-live="polite">
+              <div class="price-line"><span>Loading fee…</span><span></span></div>
+            </div>
+
+            <div class="form-error" id="bookingError" role="alert"></div>
+
+            <button class="btn btn-gold btn-lg btn-block" type="button" id="bookButton">
+              <span data-icon="lock"></span> <span id="bookButtonLabel">Continue to payment</span>
+            </button>
+            <div class="secure-note"><span data-icon="shield-check"></span> You will review the complete fee, including taxes, before paying</div>
+          </div>
+
+          <aside class="stack" style="gap:20px">
+            <div class="panel">
+              <span class="eyebrow">What’s included</span>
+              <h3 style="margin:6px 0 14px;font-size:1.3rem">A focused conversation with a real advocate</h3>
+              <div class="feature-list">
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="user-check"></span></span>
+                  <div><h4>Verified advocate</h4><p>Every profile in the directory is reviewed before it goes live.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-navy"><span data-icon="clock"></span></span>
+                  <div><h4>Fixed session length</h4><p>Pick 15 minutes for a pointed question, or 30–45 minutes for fuller context.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-green"><span data-icon="shield-check"></span></span>
+                  <div><h4>Private by default</h4><p>Your notes and any documents you share are never posted publicly. They are shared with the advocate handling your matter, and authorised LawQik admin, staff and finance roles can access records for support and operations.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="receipt"></span></span>
+                  <div><h4>Pricing shown before you pay</h4><p>See the service fee, GST and any coupon discount before payment. The amount is locked when your order is created.</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel" style="background:linear-gradient(160deg,#0a2f5c,#011f42);border-color:rgba(255,255,255,.12);color:#c9d9ec">
+              <span class="eyebrow eyebrow-light">Want a specific advocate?</span>
+              <h3 style="color:#fff;margin:6px 0 8px;font-size:1.25rem">Choose from the directory</h3>
+              <p style="font-size:0.9rem;margin-bottom:16px">Browse profiles by practice area, city, language and experience — then book them directly.</p>
+              <a class="btn btn-gold btn-sm" href="/lawyers/">Find a lawyer <span data-icon="arrow-right"></span></a>
+            </div>
+
+            <div class="notice notice-navy" style="font-size:0.85rem">
+              <span data-icon="info"></span>
+              <span>For a written opinion you can keep, see <a href="/services/written-advice/"><strong>Written Legal Advice</strong></a>. For general information without an advocate, try <a href="/services/ai-lawyer/"><strong>AI Lawyer</strong></a>.</span>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="use-cases">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">When to use it</span>
+          <h2>A quick conversation can change your next move.</h2>
+          <p>If you are unsure about your rights, a deadline or a document you received, an advocate can help you understand the options before you act.</p>
+        </div>
+        <div class="grid grid-4">
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="building"></span></span><h3>Property &amp; tenancy</h3><p>Rent disputes, eviction notices, security deposit delays or a sale agreement you are about to sign.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="users"></span></span><h3>Family matters</h3><p>Divorce, maintenance, custody or a family settlement — understand the process before filing.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="gavel"></span></span><h3>Criminal &amp; police notices</h3><p>Received an FIR, summons or notice? Know your rights and what to do first.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="briefcase"></span></span><h3>Employment issues</h3><p>Wrongful termination, unpaid salary, notice period or a non-compete clause in your contract.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="receipt"></span></span><h3>Consumer complaints</h3><p>Defective products, failed services or refunds that never arrived — where and how to complain.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="file-text"></span></span><h3>Contracts &amp; agreements</h3><p>Unsure what a clause means or whether you should sign? Walk through it with an advocate.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="scale"></span></span><h3>Civil disputes</h3><p>Money recovery, breach of contract, defamation or neighbour disputes.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="globe"></span></span><h3>Business compliance</h3><p>Registrations, licences and filings — find out what applies to your business.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="container">
+        <div class="split">
+          <div class="split-media reveal">
+            <img src="/assets/img/consultation.svg?v=2" alt="Illustration of a private video consultation with an advocate" loading="lazy" width="800" height="560">
+          </div>
+          <div class="reveal">
+            <span class="eyebrow">How it works</span>
+            <h2>From “I need help” to a clear next step.</h2>
+            <div class="feature-list mt-3">
+              <div class="feature-item">
+                <span class="v-ico"><span data-icon="chat"></span></span>
+                <div><h4>1. Tell us the essentials</h4><p>Choose the mode, session length and legal issue, and add a short note for context.</p></div>
+              </div>
+              <div class="feature-item">
+                <span class="v-ico is-navy"><span data-icon="credit-card"></span></span>
+                <div><h4>2. Pay securely</h4><p>Review the fee and GST, apply an eligible coupon, and complete payment through the LawQik payment flow.</p></div>
+              </div>
+              <div class="feature-item">
+                <span class="v-ico is-green"><span data-icon="user-check"></span></span>
+                <div><h4>3. Get matched</h4><p>Once payment is verified, your request is offered to a verified advocate who handles your area of law.</p></div>
+              </div>
+              <div class="feature-item">
+                <span class="v-ico"><span data-icon="video"></span></span>
+                <div><h4>4. Talk it through</h4><p>Continue the conversation in the LawQik app and track the status from your dashboard at any time.</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="pricing">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">Transparent pricing</span>
+          <h2>Choose the format and time that fits.</h2>
+          <p>Every session is a fixed length with a fixed fee. Prices below are the service fee from the live LawQik catalogue — GST is added at checkout and shown before you pay.</p>
+        </div>
+        <div class="pkg-grid" id="modePricing">
+          <div class="pkg-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
+          <div class="pkg-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
+          <div class="pkg-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
+        </div>
+        <p class="tiny muted text-center mt-3">Coupons are checked for your account and applied before tax. The final payable amount is always shown on the payment step.</p>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container" style="max-width:860px">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">Common questions</span>
+          <h2>Instant Legal Advice FAQs</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary>Who will I be talking to? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>You are matched with a verified advocate on LawQik who handles your area of law. If you already know who you want to speak to, pick them from the <a href="/lawyers/">advocate directory</a> and book directly.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long is a session? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Sessions are fixed at 15, 30 or 45 minutes. You choose the length before paying, so you know exactly what you are booking.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the difference between chat, voice and video? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Chat is a text conversation, voice is an audio call, and video is a face-to-face call. Each format has its own fixed fee for 15, 30 and 45 minutes.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When is my consultation confirmed? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Your request is created first and confirmed only after your payment is verified. You can track the status of every consultation from your dashboard.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use a coupon? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Yes. Enter the coupon code on the checkout step. Eligibility is checked for your account, the discount is applied before tax, and the updated total is shown before you pay.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is this the same as AI Lawyer or community Q&amp;A? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>No. Instant Legal Advice is a paid consultation with a real advocate. <a href="/services/ai-lawyer/">AI Lawyer</a> gives general information from an AI system and is never labelled as advocate advice. <a href="/qa/">Community Q&amp;A</a> is a free, public forum and is separate from paid consultations.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <span class="eyebrow eyebrow-light">Still deciding?</span>
+            <h2>Compare your options before you spend a rupee.</h2>
+            <p>Prefer a written opinion you can keep? Need a document reviewed clause by clause? There is a fixed-price service for that too.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-gold btn-lg btn-block" href="/services/written-advice/">Explore written advice</a>
+            <a class="btn btn-outline-light btn-block" href="/services/document-review/">Review a document</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  <nav class="container next-links" aria-label="Related pages"><a href="/lawyers/">Find a lawyer</a><a href="/app/">LawQik app</a><a href="/refund-policy/">Cancellation and refunds</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

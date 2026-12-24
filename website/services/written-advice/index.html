@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Written Legal Advice — A considered opinion from an advocate | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/services/written-advice/">
+  <meta name="description" content="Get a written legal opinion from a verified advocate with follow-up clarifications. Fixed fee, clear timelines and private delivery in your LawQik dashboard.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/checkout.js" defer></script>
+  <script src="/assets/js/service-kit.js" defer></script>
+  <script src="/assets/js/service-written.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <a href="/#services">Services</a>
+          <span data-icon="chevron-right"></span>
+          <span>Written Legal Advice</span>
+        </nav>
+        <div class="page-hero-grid">
+          <div>
+            <span class="eyebrow">Written Legal Advice</span>
+            <h1>A considered legal opinion, in writing.</h1>
+            <p class="lead">Put your question to an advocate and receive a written opinion you can read, re-read and act on. A fixed fee, a clear response window and a set number of follow-up clarifications are included.</p>
+            <ul class="page-hero-points">
+              <li><span data-icon="pen"></span> Advocate-authored opinion</li>
+              <li><span data-icon="message-circle"></span> Follow-up clarifications included</li>
+              <li><span data-icon="lock"></span> Private &amp; confidential</li>
+            </ul>
+          </div>
+          <div class="page-hero-media">
+            <img src="/assets/img/service-written-photo.jpg" alt="An advocate writes a legal opinion beside a navy envelope" width="900" height="600">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm" id="request">
+      <div class="container">
+        <div class="service-layout">
+          <div class="booking-card" id="writtenCard">
+            <div class="bc-head">
+              <div>
+                <h3>Request written advice</h3>
+                <p>Tell the advocate what you need to understand.</p>
+              </div>
+              <span class="badge badge-gold">Fixed fee</span>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">1</span> Legal issue</div>
+              <div class="field" style="margin-bottom:0">
+                <label class="sr-only" for="issueSelect">Legal issue</label>
+                <select class="select" id="issueSelect" aria-label="Legal issue">
+                  <option value="">Loading legal issues…</option>
+                </select>
+                <span class="hint">Choose the area closest to your question so the right advocate is assigned.</span>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">2</span> Subject</div>
+              <div class="field" style="margin-bottom:0">
+                <label class="sr-only" for="subjectInput">Subject</label>
+                <input class="input" id="subjectInput" type="text" maxlength="200" placeholder="e.g. Notice for breach of rental agreement" autocomplete="off">
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">3</span> Your question</div>
+              <div class="field" style="margin-bottom:0">
+                <label class="sr-only" for="questionInput">Your question</label>
+                <textarea class="textarea" id="questionInput" rows="6" maxlength="5000" placeholder="Explain what happened, the key dates, what you have already tried and what outcome you want. Include the specific questions you want answered."></textarea>
+                <span class="hint"><span id="questionCount">0</span> / 5000 characters. Do not include passwords, OTPs or card details.</span>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">4</span> Language of the opinion</div>
+              <div class="option-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:0" role="radiogroup" aria-label="Language">
+                <label class="option-tile">
+                  <input type="radio" name="language" value="en" checked>
+                  <span class="ot-top"><span class="ot-title">English</span><span class="ot-check"><span data-icon="check"></span></span></span>
+                  <span class="ot-sub">Opinion written in English</span>
+                </label>
+                <label class="option-tile">
+                  <input type="radio" name="language" value="hi">
+                  <span class="ot-top"><span class="ot-title">हिंदी (Hindi)</span><span class="ot-check"><span data-icon="check"></span></span></span>
+                  <span class="ot-sub">Opinion written in Hindi</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="price-box" id="priceBox" aria-live="polite">
+              <div class="price-line"><span>Loading fee…</span><span></span></div>
+            </div>
+
+            <div class="form-error" id="writtenError" role="alert"></div>
+
+            <button class="btn btn-gold btn-lg btn-block" type="button" id="submitButton">
+              <span data-icon="lock"></span> <span id="submitLabel">Continue to payment</span>
+            </button>
+            <div class="secure-note"><span data-icon="shield-check"></span> Your request is sent to an advocate only after payment is verified</div>
+          </div>
+
+          <aside class="stack" style="gap:20px">
+            <div class="panel">
+              <span class="eyebrow">What you receive</span>
+              <h3 style="margin:6px 0 14px;font-size:1.3rem">Advice you can keep and come back to</h3>
+              <div class="feature-list">
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="file-text"></span></span>
+                  <div><h4>A written opinion</h4><p>An advocate studies your question and delivers a structured opinion in your dashboard.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-navy"><span data-icon="message-circle"></span></span>
+                  <div><h4>Follow-up clarifications</h4><p>Ask a fixed number of follow-up questions on the same matter — the included number is shown with your fee.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-green"><span data-icon="clock"></span></span>
+                  <div><h4>Clear timelines</h4><p>Where response and delivery windows are configured for the service, they are shown with your fee before you pay.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="lock"></span></span>
+                  <div><h4>Private delivery</h4><p>Your question and the opinion are delivered in your account and shared with the assigned advocate — never posted publicly.</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel" style="background:linear-gradient(160deg,#0a2f5c,#011f42);border-color:rgba(255,255,255,.12);color:#c9d9ec">
+              <span class="eyebrow eyebrow-light">Need an answer faster?</span>
+              <h3 style="color:#fff;margin:6px 0 8px;font-size:1.25rem">Talk it through instead</h3>
+              <p style="font-size:0.9rem;margin-bottom:16px">Book a fixed 15, 30 or 45-minute consultation by chat, voice or video with a verified advocate.</p>
+              <a class="btn btn-gold btn-sm" href="/services/instant-legal-advice/">Instant Legal Advice <span data-icon="arrow-right"></span></a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="use-cases">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">When written advice helps</span>
+          <h2>When you want the answer in front of you.</h2>
+          <p>A conversation is easy to forget. A written opinion gives you something to refer back to, share with family, or take to your accountant or company secretary.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="file-check"></span></span><h3>Before signing an agreement</h3><p>Understand the obligations, risks and exit options in a contract before you commit.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="gavel"></span></span><h3>After receiving a notice</h3><p>Got a legal notice or demand letter? Know what it means and what your response options are.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="users"></span></span><h3>Family and matrimonial matters</h3><p>Understand maintenance, custody or separation options with a reasoned opinion.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="home"></span></span><h3>Property transactions</h3><p>Planning to buy, sell or rent? Get a written view on title, tenancy and stamp duty questions.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="briefcase"></span></span><h3>Employment disputes</h3><p>Termination, unpaid dues or restrictive clauses — understand your position in writing.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="receipt"></span></span><h3>Consumer &amp; service disputes</h3><p>Know the forum, the limitation period and the relief you can realistically ask for.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">How it works</span>
+          <h2>From your question to a written opinion.</h2>
+        </div>
+        <div class="grid grid-4">
+          <div class="step-card reveal"><span class="step-num">01</span><span class="v-ico"><span data-icon="pen"></span></span><h3>Submit your question</h3><p>Choose the legal issue, add a clear subject and set out the facts and questions.</p></div>
+          <div class="step-card reveal"><span class="step-num">02</span><span class="v-ico is-navy"><span data-icon="credit-card"></span></span><h3>Pay the fixed fee</h3><p>Review the fee and GST, then pay securely through the LawQik payment flow.</p></div>
+          <div class="step-card reveal"><span class="step-num">03</span><span class="v-ico"><span data-icon="user-check"></span></span><h3>Advocate is assigned</h3><p>Once payment is verified, an advocate who handles your area of law takes up your request.</p></div>
+          <div class="step-card reveal"><span class="step-num">04</span><span class="v-ico is-navy"><span data-icon="file-check"></span></span><h3>Receive the opinion</h3><p>Read the written opinion in your dashboard and use your included follow-ups for clarifications.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-navy" id="why">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow eyebrow-light">Why written advice</span>
+          <h2>Clarity you can keep on record.</h2>
+          <p>Everything about the service is designed so you know what you are getting, when to expect it, and what it costs.</p>
+        </div>
+        <div class="tick-grid cols-3 reveal">
+          <div class="tick-card"><span data-icon="check-circle"></span> Read at your own pace and refer back any time</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Share it with family or your accountant</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Follow-up clarifications on the same matter</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Fixed fee agreed before the advocate starts</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Choose English or Hindi for the opinion</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Delivered privately in your LawQik dashboard</div>
+        </div>
+        <div class="notice mt-4 reveal" style="background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#d5e2f2;max-width:860px;margin-left:auto;margin-right:auto">
+          <span data-icon="info"></span>
+          <span><strong>Written advice is different from AI Lawyer.</strong> Your opinion is prepared by a verified advocate. <a href="/services/ai-lawyer/" style="color:var(--gold)">AI Lawyer</a> is a separate product that provides general legal information and is never presented as advocate advice.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container" style="max-width:860px">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">Common questions</span>
+          <h2>Written Legal Advice FAQs</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary>How is the fee decided? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Written advice has a fixed fee set by LawQik. The fee, GST and total are shown on this page. Where configured, the number of follow-up clarifications included and the response and delivery windows are shown with the fee.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How many follow-up questions can I ask? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>The number of follow-up clarifications included is shown with your fee before payment. Follow-ups apply to the same matter and are tracked in your dashboard.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I choose the advocate? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Written advice requests are assigned to a verified advocate who handles your area of law. If you want to speak with a specific advocate first, <a href="/lawyers/">find them in the directory</a> and book a consultation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I attach documents? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Describe the documents clearly in your question and mention their key details. If you need a document examined clause by clause, use <a href="/services/document-review/">Document Review</a>, which lets you upload the file privately.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is the opinion confidential? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Yes. Your question, the opinion and any follow-up messages are delivered privately in your account and shared with the assigned advocate. They are never posted to the public community Q&amp;A.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <span class="eyebrow eyebrow-light">Have a document instead?</span>
+            <h2>Let an advocate and AI check it clause by clause.</h2>
+            <p>Upload a contract, agreement or notice. Get a structured analysis, with an optional advocate review.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-gold btn-lg btn-block" href="/services/document-review/">Review a document</a>
+            <a class="btn btn-outline-light btn-block" href="/services/instant-legal-advice/">Talk to a lawyer</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  <nav class="container next-links" aria-label="Related pages"><a href="/services/instant-legal-advice/">Consult a lawyer</a><a href="/services/document-review/">Document review</a><a href="/qa/">Free legal questions</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

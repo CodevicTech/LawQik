@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 816" role="img" aria-label="Illustration of an advocate and a client discussing a legal matter at a desk">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#04264F"/>
+      <stop offset="0.58" stop-color="#0A3A6E"/>
+      <stop offset="1" stop-color="#0E4A86"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="1" stop-color="#F5A300"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D5898"/>
+      <stop offset="1" stop-color="#0D3A6B"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000B1C" flood-opacity="0.35"/>
+    </filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000B1C" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="816" fill="url(#bg)"/>
+
+  <!-- Arched window -->
+  <path d="M150 640 V340 A250 250 0 0 1 650 340 V640 Z" fill="url(#glass)"/>
+  <circle cx="400" cy="326" r="152" fill="#FDB101" opacity="0.16"/>
+  <path d="M150 640 V340 A250 250 0 0 1 650 340 V640" fill="none" stroke="#FFD15C" stroke-opacity="0.35" stroke-width="6"/>
+  <g fill="none" stroke="#BFD7F3" stroke-width="3" opacity="0.22">
+    <path d="M150 470 H650 M150 570 H650 M330 100 V640 M470 100 V640"/>
+  </g>
+
+  <!-- Decorative rings -->
+  <circle cx="108" cy="106" r="28" fill="none" stroke="#FDB101" stroke-width="5" opacity="0.55"/>
+  <circle cx="712" cy="118" r="9" fill="#FDB101" opacity="0.8"/>
+  <circle cx="74" cy="690" r="40" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.16"/>
+
+  <!-- Advocate -->
+  <g>
+    <circle cx="346" cy="300" r="23" fill="#231B33"/>
+    <path d="M170 640 C 172 560 204 502 248 472 L 282 486 L 290 520 L 298 486 L 330 472 C 374 502 408 560 410 640 Z" fill="#0F2E58"/>
+    <path d="M262 472 L290 420 L318 472 L302 486 L290 470 L278 486 Z" fill="#F4F8FD"/>
+    <path d="M248 472 L282 486 L290 520 L270 520 Z" fill="#174775"/>
+    <path d="M330 472 L298 486 L290 520 L310 520 Z" fill="#174775"/>
+    <circle cx="302" cy="500" r="6" fill="url(#gold)"/>
+    <rect x="272" y="382" width="36" height="42" rx="10" fill="#D99C72"/>
+    <circle cx="290" cy="340" r="52" fill="#F4C9A4"/>
+    <path d="M240 334 C 236 290 266 276 292 276 C 326 276 344 296 342 334 C 334 316 320 304 300 302 C 276 300 252 312 240 334 Z" fill="#231B33"/>
+    <circle cx="240" cy="354" r="5" fill="#FDB101"/>
+    <circle cx="271" cy="342" r="4.2" fill="#1F2937"/>
+    <circle cx="307" cy="342" r="4.2" fill="#1F2937"/>
+    <path d="M276 362 Q290 374 304 362" fill="none" stroke="#7A4A2B" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Client -->
+  <g>
+    <path d="M468 640 C 474 562 500 510 532 486 L 560 500 L 588 486 C 620 510 646 562 650 640 Z" fill="url(#gold)"/>
+    <path d="M532 472 L560 510 L588 472 L578 464 L560 494 L542 464 Z" fill="#FFF3D4"/>
+    <rect x="544" y="402" width="32" height="38" rx="9" fill="#B97A4E"/>
+    <circle cx="560" cy="356" r="48" fill="#CE9165"/>
+    <path d="M510 352 C 508 310 538 294 562 294 C 592 294 612 316 610 352 C 600 324 580 316 562 318 C 538 320 520 332 510 352 Z" fill="#1E1A18"/>
+    <circle cx="545" cy="356" r="12" fill="none" stroke="#12233B" stroke-width="3"/>
+    <circle cx="577" cy="356" r="12" fill="none" stroke="#12233B" stroke-width="3"/>
+    <path d="M557 356 H565" stroke="#12233B" stroke-width="3"/>
+    <circle cx="545" cy="356" r="3.4" fill="#1F2937"/>
+    <circle cx="577" cy="356" r="3.4" fill="#1F2937"/>
+    <path d="M548 376 Q561 387 574 376" fill="none" stroke="#6B3F24" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Chat bubble and call badge -->
+  <g filter="url(#soft)">
+    <rect x="88" y="148" width="172" height="80" rx="24" fill="#FFFFFF"/>
+    <path d="M128 224 L120 256 L158 228 Z" fill="#FFFFFF"/>
+    <circle cx="132" cy="188" r="9" fill="#FDB101"/>
+    <circle cx="164" cy="188" r="9" fill="#FDB101" opacity="0.75"/>
+    <circle cx="196" cy="188" r="9" fill="#FDB101" opacity="0.5"/>
+  </g>
+  <g filter="url(#soft)">
+    <circle cx="678" cy="196" r="44" fill="url(#gold)"/>
+    <rect x="654" y="182" width="30" height="28" rx="8" fill="#011F42"/>
+    <path d="M686 190 L704 179 V213 L686 202 Z" fill="#011F42"/>
+  </g>
+
+  <!-- Books on the desk -->
+  <g>
+    <rect x="92" y="568" width="124" height="24" rx="6" fill="#0B4179"/>
+    <rect x="102" y="575" width="60" height="4" rx="2" fill="#FFD15C" opacity="0.7"/>
+    <rect x="102" y="546" width="108" height="22" rx="6" fill="#F3F7FC"/>
+    <rect x="112" y="553" width="46" height="4" rx="2" fill="#9FB3CC"/>
+    <rect x="114" y="526" width="88" height="20" rx="6" fill="#174775"/>
+    <rect x="124" y="533" width="38" height="4" rx="2" fill="#FFE5A3" opacity="0.8"/>
+  </g>
+
+  <!-- Desk -->
+  <rect x="72" y="634" width="656" height="126" rx="22" fill="#082B55"/>
+  <rect x="52" y="592" width="696" height="42" rx="21" fill="url(#gold)"/>
+  <rect x="150" y="676" width="500" height="6" rx="3" fill="#1B4A82"/>
+  <rect x="286" y="698" width="86" height="20" rx="10" fill="#0B3A6B"/>
+  <rect x="428" y="698" width="86" height="20" rx="10" fill="#0B3A6B"/>
+  <circle cx="329" cy="708" r="5" fill="#FDB101"/>
+  <circle cx="471" cy="708" r="5" fill="#FDB101"/>
+
+  <!-- Laptop on the desk -->
+  <g filter="url(#soft)">
+    <rect x="318" y="478" width="164" height="114" rx="12" fill="#F3F7FC"/>
+    <rect x="330" y="490" width="140" height="90" rx="6" fill="#E7F0FA"/>
+    <circle cx="400" cy="535" r="19" fill="url(#gold)"/>
+    <path d="M391 535 l6 6 l12 -13" fill="none" stroke="#011F42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="290" y="588" width="220" height="14" rx="7" fill="#D7E0EB"/>
+    <rect x="380" y="591" width="40" height="5" rx="2.5" fill="#B9C6D8"/>
+  </g>
+
+  <!-- Coffee cup -->
+  <g>
+    <path d="M676 548 h16 a14 14 0 0 1 0 28 h-16" fill="none" stroke="#F3F7FC" stroke-width="7"/>
+    <rect x="640" y="542" width="44" height="50" rx="10" fill="#F3F7FC"/>
+    <rect x="640" y="566" width="44" height="10" fill="#FDB101" opacity="0.7"/>
+  </g>
+</svg>

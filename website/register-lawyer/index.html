@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register as a lawyer — LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/register-lawyer/">
+  <meta name="description" content="Register as an advocate on LawQik. Create your lawyer account, then sign in to the LawQik Lawyer app to complete your profile and submit verification documents.">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="auth-wrap">
+      <aside class="auth-aside" aria-label="Why register as a lawyer">
+        <a class="aside-brand" href="/">
+          <img src="/assets/img/lawqik_wordmark.png" alt="LawQik">
+        </a>
+        <div>
+          <span class="eyebrow eyebrow-light">For advocates</span>
+          <h2>Advocates, join LawQik.</h2>
+          <p>Create your lawyer account here, then sign in to the LawQik Lawyer app to complete your profile and submit your verification documents for review.</p>
+        </div>
+        <ul class="aside-points">
+          <li><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span> Get a verified profile in the advocate directory</li>
+          <li><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span> Receive fixed-length consultation requests</li>
+          <li><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span> Answer public community questions for free</li>
+          <li><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span> Manage written advice, document review and drafting orders</li>
+        </ul>
+      </aside>
+
+      <section class="auth-panel">
+        <div class="auth-card">
+          <span class="eyebrow">Lawyer registration</span>
+          <h1>Register as a lawyer</h1>
+          <p>Create your advocate account. Verification is completed in the LawQik Lawyer app.</p>
+
+          <div class="notice notice-navy hide" id="lawyerRegisterSuccess" role="status" tabindex="-1">
+            <span data-icon="check-circle"></span>
+            <span>
+              <strong>Your account was created.</strong> Sign in to the LawQik Lawyer app to complete your profile and submit your verification documents.
+              <span style="display:block;margin-top:8px"><a href="/">Back to LawQik home</a></span>
+            </span>
+          </div>
+
+          <div class="form-error" id="lawyerRegisterError" role="alert"></div>
+
+          <form id="lawyerRegisterForm" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="name">Full name</label>
+                <input class="input" id="name" name="name" type="text" autocomplete="name" placeholder="e.g. Ananya Rao" maxlength="150" required>
+              </div>
+              <div class="field">
+                <label for="display_name">Professional display name</label>
+                <input class="input" id="display_name" name="display_name" type="text" placeholder="e.g. Adv. Ananya Rao" maxlength="150" required>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="username">Username</label>
+                <input class="input" id="username" name="username" type="text" autocomplete="username" placeholder="ananya.rao" minlength="3" maxlength="30" pattern="[A-Za-z][A-Za-z0-9._]{2,29}" required>
+                <span class="hint">3–30 characters, starting with a letter.</span>
+              </div>
+              <div class="field">
+                <label for="email">Email address</label>
+                <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="190" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="phone_e164">Phone with country code</label>
+              <input class="input" id="phone_e164" name="phone_e164" type="tel" autocomplete="tel" placeholder="+919810000000" maxlength="20" required>
+              <span class="hint">Include the country code, for example +91 for India.</span>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="bar_registration_number">Bar registration number <span class="hint">optional</span></label>
+                <input class="input" id="bar_registration_number" name="bar_registration_number" type="text" maxlength="80" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="bar_council">Bar council <span class="hint">optional</span></label>
+                <input class="input" id="bar_council" name="bar_council" type="text" maxlength="150" autocomplete="off">
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="password">Password</label>
+                <input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required>
+              </div>
+              <div class="field">
+                <label for="password_confirmation">Confirm password</label>
+                <input class="input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" placeholder="Re-enter password" minlength="8" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="preferred_language">Preferred language</label>
+              <select class="select" id="preferred_language" name="preferred_language">
+                <option value="en">English</option>
+                <option value="hi">हिंदी (Hindi)</option>
+              </select>
+            </div>
+            <p class="small policy-entry">Before applying, review the <a href="/terms/" target="_blank" rel="noopener">advocate terms on profile accuracy, solicitation and fees</a> and <a href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</p>
+            <button class="btn btn-gold btn-lg btn-block" type="submit" id="lawyerRegisterSubmit">Create lawyer account</button>
+          </form>
+
+          <p class="auth-alt">Already registered? <a href="/login/">Log in to your customer account</a></p>
+          <p class="tiny muted text-center" style="margin-top:14px">Lawyer accounts are reviewed before a profile goes live. LawQik connects clients with independent advocates and is not a law firm.</p>
+        </div>
+      </section>
+    </div>
+  <section class="section-sm"><div class="container guide-copy"><h2>What happens after registration?</h2><p>Use the Lawyer app to complete your professional profile and submit your verification documents. Check the spelling of your display name and describe the types of matters you handle without identifying past clients.</p><p>A profile appears in the public directory after approval and activation. If you have trouble accessing the Lawyer app, contact support with your registration email and a description of the problem.</p></div></section>
+<nav class="container next-links" aria-label="Related pages"><a href="/lawyers/">Find a lawyer</a><a href="/privacy/">Privacy policy</a><a href="/contact/">Contact support</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

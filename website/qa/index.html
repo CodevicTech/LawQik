@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Free Legal Q&amp;A — Ask a question, read advocate answers | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/qa/">
+  <meta name="description" content="Ask a free legal question and read answers from verified advocates on LawQik. Community Q&amp;A is public, separate from paid consultations, written advice and AI Lawyer.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/qa.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <span>Free Q&amp;A</span>
+        </nav>
+        <div class="page-hero-grid">
+          <div>
+            <span class="eyebrow">Free Q&amp;A</span>
+            <h1>Ask a legal question. Read answers from real advocates.</h1>
+            <p class="lead">LawQik’s Community Q&amp;A is a free, public place to ask a general legal question and learn from answers written by verified advocates. It is separate from paid consultations, written advice and AI Lawyer.</p>
+            <ul class="page-hero-points">
+              <li><span data-icon="help-circle"></span> Free to ask and read</li>
+              <li><span data-icon="user-check"></span> Answers from verified advocates</li>
+              <li><span data-icon="globe"></span> Public — never post private details</li>
+            </ul>
+          </div>
+          <div class="page-hero-media is-contain">
+            <img src="/assets/img/community-qa.svg?v=2" alt="Illustration of a free public question being answered by an advocate" width="800" height="560">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container">
+
+        <!-- Guest view -->
+        <div id="qaGuest" class="hide">
+          <div class="section-head is-center reveal" style="margin-bottom:30px">
+            <span class="eyebrow">How Community Q&amp;A works</span>
+            <h2>A free answer starts with a clear question.</h2>
+            <p>Read public questions and answers below, or sign in to ask your own. Answers are written by verified advocates, but they are general information for everyone reading — not legal advice on your specific matter.</p>
+          </div>
+
+          <div class="qa-public reveal" id="qaPublic" aria-labelledby="qaPublicTitle">
+            <div class="qa-public-head">
+              <h3 id="qaPublicTitle">Free questions and answers</h3>
+              <span class="badge badge-outline">Public · read-only</span>
+            </div>
+            <p class="muted" style="margin:-4px 0 18px">Recent public questions from the community. Sign in to ask your own question or join the full discussion.</p>
+            <div id="qaPublicList" class="grid grid-2" aria-live="polite">
+              <div class="qa-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
+              <div class="qa-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
+            </div>
+            <div class="pagination" id="qaPublicPagination"></div>
+            <div class="notice notice-gold" style="margin-top:18px">
+              <span data-icon="lock"></span>
+              <span><strong>Sign in to ask a question.</strong> Public questions and answers are open to everyone. Sign in with a free account to post your own question or take part in the full community discussion.</span>
+            </div>
+            <div class="row mt-3">
+              <a class="btn btn-gold" href="/login/?next=%2Fqa%2F">Sign in to ask a question <span data-icon="arrow-right"></span></a>
+              <a class="btn btn-outline" href="/register/?next=%2Fqa%2F">Create a free account</a>
+            </div>
+          </div>
+
+          <div class="section-head is-center reveal mt-4" style="margin-bottom:30px">
+            <span class="eyebrow">Three simple steps</span>
+            <h2>How to ask a good free question.</h2>
+          </div>
+
+          <div class="grid grid-3">
+            <div class="step-card reveal">
+              <span class="step-num">01</span>
+              <span class="v-ico"><span data-icon="pen"></span></span>
+              <h3>Ask in plain language</h3>
+              <p>Describe the situation in general terms. Leave out names, phone numbers, addresses, case numbers and anything confidential.</p>
+            </div>
+            <div class="step-card reveal">
+              <span class="step-num">02</span>
+              <span class="v-ico is-navy"><span data-icon="user-check"></span></span>
+              <h3>Verified advocates answer</h3>
+              <p>Advocates who practise in that area can post a public answer. Other people with the same question can learn from it too.</p>
+            </div>
+            <div class="step-card reveal">
+              <span class="step-num">03</span>
+              <span class="v-ico"><span data-icon="message-circle"></span></span>
+              <h3>Read and follow along</h3>
+              <p>Browse answers by topic or search for a question like yours. If your matter is specific or urgent, book a private consultation.</p>
+            </div>
+          </div>
+
+          <div class="qa-guest-grid mt-4">
+            <div class="panel">
+              <div class="panel-head" style="margin-bottom:14px">
+                <h3>Popular topics</h3>
+                <span class="badge badge-outline">Free to read</span>
+              </div>
+              <div class="chip-row">
+                <span class="badge">Civil</span>
+                <span class="badge">Family Matter</span>
+                <span class="badge">Criminal</span>
+                <span class="badge">Property</span>
+                <span class="badge">Consumer</span>
+                <span class="badge">Employment</span>
+                <span class="badge">Taxation</span>
+                <span class="badge">Other</span>
+              </div>
+              <div class="notice notice-gold" style="margin-top:18px">
+                <span data-icon="lock"></span>
+                <span><strong>Sign in to ask and join the discussion.</strong> Public questions and answers are open to read; sign in with a free account to post your own question and see the full member discussion. Creating an account is free.</span>
+              </div>
+              <div class="row mt-3">
+                <a class="btn btn-gold" href="/login/?next=%2Fqa%2F">Sign in to ask a question <span data-icon="arrow-right"></span></a>
+                <a class="btn btn-outline" href="/register/?next=%2Fqa%2F">Create a free account</a>
+              </div>
+            </div>
+
+            <div class="panel qa-example">
+              <div class="panel-head" style="margin-bottom:14px">
+                <h3>What a good question looks like</h3>
+                <span class="badge badge-gold">Example</span>
+              </div>
+              <div class="qa-example-q">
+                <span class="badge badge-outline">Property</span>
+                <h4>My landlord has not returned my security deposit after I moved out. What can I do?</h4>
+                <p>I vacated a rented flat two months ago after the notice period. The agreement says the deposit is refundable after deducting unpaid bills. The landlord has stopped responding. What is the usual process to recover it, and is there a time limit?</p>
+              </div>
+              <ul class="check-list mt-3" style="gap:10px">
+                <li><span data-icon="check-circle"></span> <span>States the facts and the document involved</span></li>
+                <li><span data-icon="check-circle"></span> <span>Asks one clear question</span></li>
+                <li><span data-icon="check-circle"></span> <span>Leaves out names, addresses and case numbers</span></li>
+              </ul>
+              <p class="tiny muted" style="margin:14px 0 0">This is an illustrative example, not a real member’s post.</p>
+            </div>
+          </div>
+
+          <div class="notice notice-navy mt-4 reveal" style="align-items:flex-start">
+            <span data-icon="info"></span>
+            <span>
+              <strong>Community Q&amp;A is not a consultation.</strong> Answers are public general information from advocates, not a paid consultation, written legal advice or AI output. If you need advice you can rely on for your own matter, <a href="/services/instant-legal-advice/"><strong>book a fixed-length consultation</strong></a>, request <a href="/services/written-advice/"><strong>written advice</strong></a>, or use <a href="/services/ai-lawyer/"><strong>AI Lawyer</strong></a> for general information.
+            </span>
+          </div>
+        </div>
+
+        <!-- Signed-in list view -->
+        <div id="qaAuthed" class="hide">
+          <div class="directory-layout">
+            <aside class="filter-card" aria-label="Search community questions">
+              <h3><span data-icon="search"></span> Find a question</h3>
+              <div class="field">
+                <label for="qaSearch">Search</label>
+                <input class="input" type="search" id="qaSearch" placeholder="Words from the question" maxlength="200" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="qaStatus">Answers</label>
+                <select class="select" id="qaStatus">
+                  <option value="">All questions</option>
+                  <option value="Answered">Answered</option>
+                  <option value="Unanswered">Unanswered</option>
+                </select>
+              </div>
+              <button class="btn btn-gold btn-block" type="button" id="askButton">
+                <span data-icon="pen"></span> Ask a free question
+              </button>
+              <div class="qa-side-note">
+                <div class="tiny muted" style="font-weight:800;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Before you post</div>
+                <ul class="check-list" style="gap:8px;font-size:.82rem">
+                  <li><span data-icon="check"></span> <span>Ask a general legal question</span></li>
+                  <li><span data-icon="check"></span> <span>Leave out names and contact details</span></li>
+                  <li><span data-icon="check"></span> <span>Never post OTPs or card details</span></li>
+                </ul>
+                <a class="tiny" href="/services/instant-legal-advice/" style="display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-weight:700">Need private advice? Book a consultation <span data-icon="arrow-right"></span></a>
+              </div>
+            </aside>
+
+            <div>
+              <div class="directory-toolbar">
+                <div class="result-count" id="qaCount" aria-live="polite">Loading questions…</div>
+                <div class="row" style="gap:10px">
+                  <a class="btn btn-outline btn-sm" href="/dashboard/#overview"><span data-icon="grid"></span> My dashboard</a>
+                  <button class="btn btn-navy btn-sm" type="button" id="askButtonTop"><span data-icon="pen"></span> Ask a question</button>
+                </div>
+              </div>
+
+              <div id="qaList" aria-live="polite">
+                <div class="skeleton skeleton-card" style="height:120px;margin-bottom:14px"></div>
+                <div class="skeleton skeleton-card" style="height:120px;margin-bottom:14px"></div>
+                <div class="skeleton skeleton-card" style="height:120px"></div>
+              </div>
+
+              <div class="pagination" id="qaPagination"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Question detail view -->
+        <div id="qaDetail" class="hide">
+          <button class="link-button" type="button" id="qaBack" style="margin-bottom:18px"><span data-icon="arrow-left"></span> Back to all questions</button>
+          <div id="qaDetailBody"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="section section-tint" id="qa-faq">
+      <div class="container" style="max-width:860px">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">Good to know</span>
+          <h2>Community Q&amp;A FAQs</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary>Is Community Q&amp;A free? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Yes. Asking a question and reading answers is free. Public questions and answers can be read by everyone; you need a free LawQik account and to be signed in to post a question or take part in the full discussion, so the conversation stays accountable and spam is reduced.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Who answers my question? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Answers are posted by advocates whose profiles are verified on LawQik. The answer is public and general, based only on what you share in the question.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is an answer the same as legal advice? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>No. A community answer is general information for anyone reading, not legal advice on your specific matter and not a consultation. For advice you can rely on, book a <a href="/services/instant-legal-advice/">private consultation</a> or request <a href="/services/written-advice/">written advice</a>.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What should I avoid posting? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Do not post names, phone numbers, email addresses, home addresses, case or FIR numbers, passwords, OTPs, card details or anything else you would not want to be public. Public questions and answers are visible to everyone.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I delete my question later? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Public questions cannot be deleted from your account. If you need a question hidden, contact LawQik using the options on our <a href="/contact/">Contact page</a> and the team will review the request. Because answers help other readers, removal is handled case by case.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How is this different from AI Lawyer? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Community answers are written by verified advocates in public. <a href="/services/ai-lawyer/">AI Lawyer</a> is a private, prepaid AI tool that generates general information and is never labelled as advocate advice. Neither one is a paid consultation.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <span class="eyebrow eyebrow-light">Your question is specific?</span>
+            <h2>Get private advice from a verified advocate.</h2>
+            <p>Community answers are general. For advice on your documents, deadlines or dispute, book a fixed-length consultation or request written advice.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-gold btn-lg btn-block" href="/services/instant-legal-advice/">Talk to a lawyer</a>
+            <a class="btn btn-outline-light btn-block" href="/services/written-advice/">Get written advice</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  <section class="section-sm"><div class="container guide-copy"><h2>Example of a public question</h2><p>“My draft rental agreement mentions a maintenance charge but gives no amount. What should I ask the landlord to clarify before signing?” This gives an advocate the issue and the decision you face without revealing anyone’s identity.</p><p>Keep names, addresses, case numbers and document images out of your post. Public questions and answers can appear in search engines. Use a private consultation for advice about a specific document.</p></div></section>
+<nav class="container next-links" aria-label="Related pages"><a href="/services/instant-legal-advice/">Consult a lawyer</a><a href="/services/written-advice/">Written legal advice</a><a href="/privacy/">Privacy policy</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

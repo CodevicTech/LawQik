@@ -174,12 +174,19 @@ class CatalogController extends Controller
     public function appContacts(string $app): JsonResponse
     {
         $contacts = SystemSetting::query()->find('app.'.$app.'.contacts')?->value ?? [];
+        $downloadUrl = $app === 'client'
+            ? ($contacts['download_url'] ?? config('app.customer_app_url'))
+            : null;
+        if (! is_string($downloadUrl) || ! filter_var($downloadUrl, FILTER_VALIDATE_URL) || parse_url($downloadUrl, PHP_URL_SCHEME) !== 'https') {
+            $downloadUrl = null;
+        }
 
         return ApiResponse::success([
             'service_cards' => $app === 'client' ? (SystemSetting::query()->find('app.client.service_cards')?->value ?? []) : [],
             'custom_services' => $app === 'client' ? ServiceFee::query()->customCatalogue()
                 ->with('subcategory')->orderBy('sort_order')->orderBy('id')->get()->map->catalogueEntry() : [],
             'document_types' => $app === 'client' ? $this->catalogService->documentTypes() : [],
+            'download_url' => $downloadUrl,
             'email' => $contacts['email'] ?? null,
             'whatsapp' => $contacts['whatsapp'] ?? null,
             'facebook' => $contacts['facebook'] ?? null,

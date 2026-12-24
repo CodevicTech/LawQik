@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Find a Lawyer — Verified advocates across India | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/lawyers/">
+  <meta name="description" content="Browse verified advocates on LawQik by practice area, city, language, experience and rating. View profiles, read reviews and book a consultation.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/lawyers.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="page-hero" style="padding-bottom:60px">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <span>Find Lawyers</span>
+        </nav>
+        <div style="max-width:720px">
+          <span class="eyebrow">Find Lawyers</span>
+          <h1>Find a lawyer by practice area, city or language.</h1>
+          <p class="lead" style="margin-bottom:18px">Search by practice area, location or language. Results initially appear in order of average rating. You can sort by years of experience instead. Check that the advocate handles your type of matter before booking.</p>
+          <ul class="page-hero-points">
+            <li><span data-icon="shield-check"></span> Verified profiles</li>
+            <li><span data-icon="star-filled"></span> Reviews from completed consultations</li>
+            <li><span data-icon="calendar"></span> Instant or scheduled consultations</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container">
+        <div class="directory-layout">
+          <aside class="filter-card" aria-label="Filter advocates">
+            <h3><span data-icon="filter"></span> Refine your search</h3>
+            <div class="field">
+              <label for="fSearch">Search</label>
+              <input class="input" type="search" id="fSearch" placeholder="Name, practice area or city" maxlength="120" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="fCategory">Practice area</label>
+              <select class="select" id="fCategory">
+                <option value="">All practice areas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fSubcategory">Specialisation</label>
+              <select class="select" id="fSubcategory" disabled>
+                <option value="">All specialisations</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fState">State</label>
+              <select class="select" id="fState">
+                <option value="">All states</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fCity">City</label>
+              <select class="select" id="fCity" disabled>
+                <option value="">All cities</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fLanguage">Language</label>
+              <select class="select" id="fLanguage">
+                <option value="">Any language</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fExperience">Minimum experience</label>
+              <select class="select" id="fExperience">
+                <option value="">Any experience</option>
+                <option value="3">3+ years</option>
+                <option value="5">5+ years</option>
+                <option value="8">8+ years</option>
+                <option value="10">10+ years</option>
+                <option value="15">15+ years</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fRating">Minimum rating</label>
+              <select class="select" id="fRating">
+                <option value="">Any rating</option>
+                <option value="4.5">4.5 &amp; above</option>
+                <option value="4">4.0 &amp; above</option>
+                <option value="3">3.0 &amp; above</option>
+              </select>
+            </div>
+            <button class="btn btn-outline btn-block btn-sm" type="button" id="clearFilters">Clear all filters</button>
+          </aside>
+
+          <div>
+            <div class="directory-toolbar">
+              <div class="result-count" id="resultCount" aria-live="polite">Loading advocates…</div>
+              <div class="row" style="gap:10px">
+                <label class="sr-only" for="fSort">Sort by</label>
+                <select class="select" id="fSort" aria-label="Sort advocates">
+                  <option value="rating">Sort: Highest rated</option>
+                  <option value="experience">Sort: Most experienced</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="lawyer-grid" id="lawyerGrid" aria-live="polite">
+              <div class="skeleton skeleton-card" style="height:250px"></div>
+              <div class="skeleton skeleton-card" style="height:250px"></div>
+              <div class="skeleton skeleton-card" style="height:250px"></div>
+              <div class="skeleton skeleton-card" style="height:250px"></div>
+            </div>
+
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <span class="eyebrow eyebrow-light">Not sure who to pick?</span>
+            <h2>Would you like to request a match?</h2>
+            <p>Choose chat, voice or video and a fixed 15, 30 or 45-minute session. Your request is offered to a verified advocate who handles your area of law.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-gold btn-lg btn-block" href="/services/instant-legal-advice/">Request a consultation</a>
+            <a class="btn btn-outline-light btn-block" href="/qa/">Browse free Q&amp;A</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  <section class="section-sm"><div class="container guide-copy"><h2>How to choose a lawyer for your issue</h2><p>Start with the kind of help you need. For example, a tenant comparing a proposed lease can look for an advocate who handles property agreements. A tenant who has received a notice may want someone with experience in disputes. Check the profile for relevant work, languages and appointment times.</p><p>Before the first conversation, write down what happened, the dates that matter and one outcome you want. If a document mentions a hearing or reply date, tell the advocate at the start and confirm whether they can help in time.</p></div></section>
+<nav class="container next-links" aria-label="Related pages"><a href="/services/instant-legal-advice/">Consult a lawyer</a><a href="/services/written-advice/">Written legal advice</a><a href="/register-lawyer/">Register as an advocate</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

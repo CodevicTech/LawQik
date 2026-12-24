@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Legal Drafting — Agreements, notices and petitions | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/services/legal-drafting/">
+  <meta name="description" content="Get rental agreements, employment contracts, legal notices, affidavits, wills and petitions drafted with AI assistance and approved by a verified advocate before delivery.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/checkout.js" defer></script>
+  <script src="/assets/js/service-kit.js" defer></script>
+  <script src="/assets/js/service-drafting.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <a href="/#services">Services</a>
+          <span data-icon="chevron-right"></span>
+          <span>Legal Drafting</span>
+        </nav>
+        <div class="page-hero-grid">
+          <div>
+            <span class="eyebrow">Legal Drafting</span>
+            <h1>The right words, drafted for your situation.</h1>
+            <p class="lead">From rental agreements and employment contracts to legal notices, affidavits and wills. Tell us the essentials, and a draft is prepared with AI assistance and approved by a verified advocate before it reaches you.</p>
+            <ul class="page-hero-points">
+              <li><span data-icon="pen"></span> Eight common document types</li>
+              <li><span data-icon="user-check"></span> Advocate-approved before delivery</li>
+              <li><span data-icon="file-text"></span> Delivered in English or Hindi</li>
+            </ul>
+          </div>
+          <div class="page-hero-media">
+            <img src="/assets/img/service-drafting-photo.jpg" alt="A legal agreement is drafted on a laptop beside a printed draft" width="900" height="600">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm" id="draft">
+      <div class="container">
+        <div class="service-layout">
+          <div class="booking-card" id="draftingCard">
+            <div class="bc-head">
+              <div>
+                <h3>Request a draft</h3>
+                <p>Pick the document, add the details and pay a fixed fee.</p>
+              </div>
+              <span class="badge badge-gold">Advocate approved</span>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">1</span> What do you need drafted?</div>
+              <div class="field" style="margin-bottom:0">
+                <label class="sr-only" for="draftType">Document type</label>
+                <select class="select" id="draftType" aria-label="Document type">
+                  <option value="">Loading document types…</option>
+                </select>
+                <span class="hint">Not sure which document fits? <a href="/services/instant-legal-advice/">Talk to an advocate first</a>.</span>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">2</span> Language of the draft</div>
+              <div class="option-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:0" role="radiogroup" aria-label="Language">
+                <label class="option-tile">
+                  <input type="radio" name="language" value="en" checked>
+                  <span class="ot-top"><span class="ot-title">English</span><span class="ot-check"><span data-icon="check"></span></span></span>
+                </label>
+                <label class="option-tile">
+                  <input type="radio" name="language" value="hi">
+                  <span class="ot-top"><span class="ot-title">हिंदी (Hindi)</span><span class="ot-check"><span data-icon="check"></span></span></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">3</span> Key details for the draft <span class="badge badge-outline" style="margin-left:auto;font-weight:600">Recommended</span></div>
+              <div class="field">
+                <label for="partiesInput">Parties involved</label>
+                <textarea class="textarea" id="partiesInput" rows="2" maxlength="2000" placeholder="Names of the people or businesses involved, and their roles (e.g. landlord and tenant, employer and employee)."></textarea>
+              </div>
+              <div class="field">
+                <label for="termsInput">Key terms, dates and amounts</label>
+                <textarea class="textarea" id="termsInput" rows="3" maxlength="2000" placeholder="Property address, rent or salary, start and end dates, notice period, payment terms, or the claim you are making."></textarea>
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label for="notesInput">Anything else the advocate should know</label>
+                <textarea class="textarea" id="notesInput" rows="2" maxlength="2000" placeholder="Special conditions, jurisdiction, or points you want emphasised. Do not include passwords, OTPs or card details."></textarea>
+              </div>
+            </div>
+
+            <div id="couponBox"></div>
+
+            <div class="price-box" id="priceBox" aria-live="polite">
+              <div class="price-line"><span>Loading fee…</span><span></span></div>
+            </div>
+
+            <div class="form-error" id="draftingError" role="alert"></div>
+
+            <button class="btn btn-gold btn-lg btn-block" type="button" id="submitButton">
+              <span data-icon="lock"></span> <span id="submitLabel">Continue to payment</span>
+            </button>
+            <div class="secure-note"><span data-icon="shield-check"></span> Drafting starts only after payment is verified</div>
+          </div>
+
+          <aside class="stack" style="gap:20px">
+            <div class="panel">
+              <span class="eyebrow">What you receive</span>
+              <h3 style="margin:6px 0 14px;font-size:1.3rem">A draft prepared and checked by an advocate</h3>
+              <div class="feature-list">
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="sparkles"></span></span>
+                  <div><h4>First draft, faster</h4><p>AI assistance prepares a structured first draft from your details.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-navy"><span data-icon="user-check"></span></span>
+                  <div><h4>Advocate review &amp; approval</h4><p>A verified advocate checks the draft and approves it before delivery — nothing reaches you as raw AI output.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-green"><span data-icon="refresh"></span></span>
+                  <div><h4>Revisions where needed</h4><p>If something needs changing, the advocate revises the draft before final delivery.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="download"></span></span>
+                  <div><h4>Delivered to your dashboard</h4><p>Download the final document privately from your LawQik dashboard.</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="notice notice-gold">
+              <span data-icon="info"></span>
+              <span><strong>A draft is not a substitute for advice on your matter.</strong> For a stamp-paper, registration or filing question, book an <a href="/services/instant-legal-advice/"><strong>Instant Legal Advice</strong></a> consultation.</span>
+            </div>
+
+            <div class="panel" style="background:linear-gradient(160deg,#0a2f5c,#011f42);border-color:rgba(255,255,255,.12);color:#c9d9ec">
+              <span class="eyebrow eyebrow-light">Need a document checked?</span>
+              <h3 style="color:#fff;margin:6px 0 8px;font-size:1.25rem">Review before you sign</h3>
+              <p style="font-size:0.9rem;margin-bottom:16px">Already have a contract or notice? Upload it for a structured review with an optional advocate summary.</p>
+              <a class="btn btn-gold btn-sm" href="/services/document-review/">Review a document <span data-icon="arrow-right"></span></a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="types">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">What we draft</span>
+          <h2>Eight documents people need most often.</h2>
+          <p>Each document type follows a structure suited to it, tailored with the details you provide and approved by an advocate.</p>
+        </div>
+        <div class="grid grid-4">
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="home"></span></span><h3>Rental Agreement</h3><p>Residential or commercial lease setting out rent, deposit, term, maintenance and exit terms.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="briefcase"></span></span><h3>Employment Agreement</h3><p>Offer terms, role, salary, notice period, confidentiality and restrictive covenants.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="file-check"></span></span><h3>Service Agreement</h3><p>Scope of work, deliverables, payment schedule, timelines and liability for service providers.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="gavel"></span></span><h3>Legal Notice</h3><p>A formal notice demanding payment, performance or redress before legal proceedings.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="pen"></span></span><h3>Affidavit</h3><p>A sworn statement of facts for name changes, address proof, lost documents and more.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="users"></span></span><h3>Power of Attorney</h3><p>Authorise someone to act on your behalf for property, finance or personal matters.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="file-text"></span></span><h3>Will</h3><p>Record how your assets should be distributed and who should manage your affairs.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="scale"></span></span><h3>Petition</h3><p>A structured petition setting out facts, grounds and the relief you are seeking.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="container">
+        <div class="split">
+          <div class="split-media reveal">
+            <img src="/assets/img/legal-drafting.svg?v=2" alt="Illustration of a legal document being drafted and approved" loading="lazy" width="800" height="560">
+          </div>
+          <div class="reveal">
+            <span class="eyebrow">How it works</span>
+            <h2>Drafted carefully, approved by an advocate.</h2>
+            <div class="feature-list mt-3">
+              <div class="feature-item">
+                <span class="v-ico"><span data-icon="file-text"></span></span>
+                <div><h4>1. Tell us what you need</h4><p>Pick the document type, choose the language and share the parties, terms and any special conditions.</p></div>
+              </div>
+              <div class="feature-item">
+                <span class="v-ico is-navy"><span data-icon="credit-card"></span></span>
+                <div><h4>2. Pay the fixed fee</h4><p>Review the fee and GST, apply an eligible coupon, and complete payment securely.</p></div>
+              </div>
+              <div class="feature-item">
+                <span class="v-ico is-green"><span data-icon="sparkles"></span></span>
+                <div><h4>3. Draft prepared &amp; reviewed</h4><p>A first draft is prepared and assigned to a verified advocate, who reviews and approves it.</p></div>
+              </div>
+              <div class="feature-item">
+                <span class="v-ico"><span data-icon="download"></span></span>
+                <div><h4>4. Download your document</h4><p>Once approved and delivered, download the final draft from your dashboard.</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-navy" id="why">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow eyebrow-light">Why LawQik drafting</span>
+          <h2>Speed of AI, judgement of an advocate.</h2>
+          <p>You get the faster turnaround of an AI-assisted first draft, with a real advocate deciding whether it is fit to deliver.</p>
+        </div>
+        <div class="tick-grid cols-3 reveal">
+          <div class="tick-card"><span data-icon="check-circle"></span> No draft is delivered without advocate approval</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Fixed fee agreed before drafting begins</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Written in English or Hindi</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Track every status change in your dashboard</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Private and confidential by default</div>
+          <div class="tick-card"><span data-icon="check-circle"></span> Download the final document whenever you need it</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container" style="max-width:860px">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">Common questions</span>
+          <h2>Legal Drafting FAQs</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary>Is the draft written by AI? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>AI assistance helps prepare the first draft, but the draft is reviewed and approved by a verified advocate before it is delivered to you. You are never handed raw AI output as a final document.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How much does drafting cost? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Drafting has a fixed fee set by LawQik, shown on this page with GST. The fee, any eligible coupon discount and the total payable are shown before you pay, and the amount is locked when your order is created.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long does it take? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>The delivery window for your request is shown with the fee before payment. You can follow each step — drafting, advocate review, approval and delivery — from your dashboard.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I request changes to the draft? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Yes. If the advocate needs more information or you want something changed, the draft can be revised before final delivery. The number of follow-up clarifications included is shown with your fee.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use a coupon? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Yes. Apply the code on this page after signing in. Eligibility is checked for your account and the discount is applied before tax; the final amount is locked when your order is created.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will the document be registered or notarised? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>The service covers preparing and delivering the draft. Stamp duty, registration, notarisation and filing are separate steps. If you are unsure what your document needs, <a href="/services/instant-legal-advice/">book a consultation</a>.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <span class="eyebrow eyebrow-light">Want an advocate to explain it?</span>
+            <h2>Understand the document before you sign or send it.</h2>
+            <p>Get a written legal opinion on your rights and obligations, or discuss it directly in a fixed-length consultation.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-gold btn-lg btn-block" href="/services/written-advice/">Get written advice</a>
+            <a class="btn btn-outline-light btn-block" href="/services/instant-legal-advice/">Talk to a lawyer</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  <nav class="container next-links" aria-label="Related pages"><a href="/services/document-review/">Document review</a><a href="/services/business-services/">Business services</a><a href="/services/written-advice/">Written legal advice</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

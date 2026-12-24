@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Review — Understand your contract before you sign | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/services/document-review/">
+  <meta name="description" content="Upload a contract, agreement or legal notice and get a structured review — classification, key clauses, risks and next steps, with optional advocate review.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/checkout.js" defer></script>
+  <script src="/assets/js/service-kit.js" defer></script>
+  <script src="/assets/js/service-document.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span data-icon="chevron-right"></span>
+          <a href="/#services">Services</a>
+          <span data-icon="chevron-right"></span>
+          <span>Document Review</span>
+        </nav>
+        <div class="page-hero-grid">
+          <div>
+            <span class="eyebrow">Document Review</span>
+            <h1>Know what you’re signing before you sign it.</h1>
+            <p class="lead">Upload a contract, agreement or legal notice. Get a structured review of the clauses that matter, the risks to watch for, and the questions to ask — with an optional advocate review.</p>
+            <ul class="page-hero-points">
+              <li><span data-icon="file-search"></span> Structured clause-by-clause analysis</li>
+              <li><span data-icon="shield-check"></span> Optional advocate-reviewed summary</li>
+              <li><span data-icon="lock"></span> Uploaded privately and stored securely</li>
+            </ul>
+          </div>
+          <div class="page-hero-media">
+            <img src="/assets/img/service-review-photo.jpg" alt="Hands inspect highlighted contract clauses with a magnifying glass" width="900" height="600">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm" id="review">
+      <div class="container">
+        <div class="service-layout">
+          <div class="booking-card" id="documentCard">
+            <div class="bc-head">
+              <div>
+                <h3>Review my document</h3>
+                <p>Upload, choose your level of review, and pay a fixed fee.</p>
+              </div>
+              <span class="badge badge-info">AI + advocate</span>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">1</span> Upload your document</div>
+              <label class="upload-zone" id="uploadZone" for="documentFile" tabindex="0">
+                <span class="uz-ico" id="uploadIcon"><span data-icon="upload"></span></span>
+                <span class="uz-body">
+                  <strong id="uploadTitle">Choose a PDF or image of your document</strong>
+                  <span id="uploadHint">PDF, JPG or PNG up to 5 MB. Stored privately and never posted publicly.</span>
+                </span>
+                <input type="file" id="documentFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="sr-only">
+              </label>
+              <div id="uploadStatus" class="mt-2"></div>
+              <div class="form-error mt-1" id="uploadError" role="alert"></div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">2</span> Choose your level of review</div>
+              <div class="option-grid" id="tierTiles" role="radiogroup" aria-label="Level of review">
+                <div class="skeleton skeleton-line w-80" style="height:84px;border-radius:14px"></div>
+                <div class="skeleton skeleton-line w-80" style="height:84px;border-radius:14px"></div>
+              </div>
+            </div>
+
+            <div class="booking-step">
+              <div class="bs-label"><span class="n">3</span> Language of the report</div>
+              <div class="option-grid" style="grid-template-columns:repeat(2,1fr)" role="radiogroup" aria-label="Language">
+                <label class="option-tile">
+                  <input type="radio" name="language" value="en" checked>
+                  <span class="ot-top"><span class="ot-title">English</span><span class="ot-check"><span data-icon="check"></span></span></span>
+                </label>
+                <label class="option-tile">
+                  <input type="radio" name="language" value="hi">
+                  <span class="ot-top"><span class="ot-title">हिंदी (Hindi)</span><span class="ot-check"><span data-icon="check"></span></span></span>
+                </label>
+              </div>
+            </div>
+
+            <div id="couponBox"></div>
+
+            <div class="price-box" id="priceBox" aria-live="polite">
+              <div class="price-line"><span>Loading fee…</span><span></span></div>
+            </div>
+
+            <div class="form-error" id="reviewError" role="alert"></div>
+
+            <button class="btn btn-gold btn-lg btn-block" type="button" id="submitButton">
+              <span data-icon="lock"></span> <span id="submitLabel">Continue to payment</span>
+            </button>
+            <div class="secure-note"><span data-icon="shield-check"></span> Your document is processed only after payment is verified</div>
+          </div>
+
+          <aside class="stack" style="gap:20px">
+            <div class="panel">
+              <span class="eyebrow">Inside the report</span>
+              <h3 style="margin:6px 0 14px;font-size:1.3rem">A structured review, not a wall of text</h3>
+              <div class="feature-list">
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="file-search"></span></span>
+                  <div><h4>Classification &amp; parties</h4><p>What kind of document it is, who the parties are, and the key dates and term.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-navy"><span data-icon="file-text"></span></span>
+                  <div><h4>Clauses that matter</h4><p>The obligations, payments, termination and liability clauses explained in plain language.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico is-green"><span data-icon="scale"></span></span>
+                  <div><h4>Relevant provisions</h4><p>Statutes and rules that commonly apply to this type of document.</p></div>
+                </div>
+                <div class="feature-item">
+                  <span class="v-ico"><span data-icon="alert-circle"></span></span>
+                  <div><h4>Risks &amp; gaps</h4><p>Clauses that are missing, one-sided or worth negotiating — plus practical next steps.</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="notice notice-gold">
+              <span data-icon="info"></span>
+              <span><strong>AI analysis is general information.</strong> The AI-only tier is not a substitute for advice from an advocate. Choose the advocate-reviewed tier when the stakes are high.</span>
+            </div>
+
+            <div class="panel" style="background:linear-gradient(160deg,#0a2f5c,#011f42);border-color:rgba(255,255,255,.12);color:#c9d9ec">
+              <span class="eyebrow eyebrow-light">Want to discuss it?</span>
+              <h3 style="color:#fff;margin:6px 0 8px;font-size:1.25rem">Talk it through with an advocate</h3>
+              <p style="font-size:0.9rem;margin-bottom:16px">Book a fixed-length consultation to go through the document and your options.</p>
+              <a class="btn btn-gold btn-sm" href="/services/instant-legal-advice/">Instant Legal Advice <span data-icon="arrow-right"></span></a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="covers">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">What the review covers</span>
+          <h2>Seven things every report looks at.</h2>
+          <p>Whether it is a rent agreement, an employment contract or a legal notice, the review follows the same clear structure so nothing important is buried.</p>
+        </div>
+        <div class="grid grid-4">
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="file-search"></span></span><h3>Classification</h3><p>Identifies the type of document and its overall purpose.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="users"></span></span><h3>Parties</h3><p>Who is bound by the document and in what role.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="calendar"></span></span><h3>Dates &amp; term</h3><p>Execution date, effective date, duration and renewal or expiry.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="file-text"></span></span><h3>Key clauses</h3><p>Payment, deposit, termination, confidentiality, indemnity and more.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="scale"></span></span><h3>Legal provisions</h3><p>Laws and rules that typically govern this kind of document.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-green"><span data-icon="alert-circle"></span></span><h3>Risks</h3><p>One-sided terms, unclear obligations and missing protections.</p></div>
+          <div class="value-card reveal"><span class="v-ico"><span data-icon="help-circle"></span></span><h3>Missing information</h3><p>Details the document should contain but does not.</p></div>
+          <div class="value-card reveal"><span class="v-ico is-navy"><span data-icon="check-circle"></span></span><h3>Next steps</h3><p>Practical actions before you sign, send or rely on the document.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">How it works</span>
+          <h2>From upload to a clear report in four steps.</h2>
+        </div>
+        <div class="grid grid-4">
+          <div class="step-card reveal"><span class="step-num">01</span><span class="v-ico"><span data-icon="upload"></span></span><h3>Upload privately</h3><p>Add a PDF or a clear photo of each page. Your file is stored in private storage.</p></div>
+          <div class="step-card reveal"><span class="step-num">02</span><span class="v-ico is-navy"><span data-icon="file-search"></span></span><h3>Pick a review tier</h3><p>Choose AI analysis only, or add an advocate-reviewed summary for important documents.</p></div>
+          <div class="step-card reveal"><span class="step-num">03</span><span class="v-ico"><span data-icon="credit-card"></span></span><h3>Pay the fixed fee</h3><p>See the fee and GST, apply an eligible coupon and complete payment securely.</p></div>
+          <div class="step-card reveal"><span class="step-num">04</span><span class="v-ico is-navy"><span data-icon="file-check"></span></span><h3>Read your report</h3><p>Open the structured report in your dashboard and use any included follow-ups.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-navy" id="privacy">
+      <div class="container">
+        <div class="split">
+          <div class="reveal">
+            <span class="eyebrow eyebrow-light">Privacy first</span>
+            <h2>Your document is nobody else’s business.</h2>
+            <p>Documents uploaded for review are stored in private storage with restricted access. They are never posted publicly or shared with other customers. Your analysis order and report are available from your account. Authorised LawQik admin, staff and finance roles can access records for support and operations. If you choose the advocate-reviewed tier, an advocate can access the completed analysis to review it.</p>
+            <ul class="check-list is-light mt-3">
+              <li><span data-icon="check-circle"></span> Files are never posted publicly or shared with other customers</li>
+              <li><span data-icon="check-circle"></span> Only PDF, JPG and PNG files are accepted, up to 5 MB</li>
+              <li><span data-icon="check-circle"></span> AI-only analysis is clearly labelled as AI-generated general information — it is never presented as advocate advice</li>
+              <li><span data-icon="check-circle"></span> AI-generated reports are kept for 90 days by default, then deleted automatically. Cancelling a paid review also deletes the generated report. The original uploaded file is stored separately and is not deleted when the generated report is removed.</li>
+            </ul>
+          </div>
+          <div class="reveal">
+            <div class="tick-grid">
+              <div class="tick-card"><span data-icon="shield-check"></span> Private storage</div>
+              <div class="tick-card"><span data-icon="lock"></span> Restricted access</div>
+              <div class="tick-card"><span data-icon="user-check"></span> Advocate review optional</div>
+              <div class="tick-card"><span data-icon="file-check"></span> Structured, readable report</div>
+              <div class="tick-card"><span data-icon="clock"></span> Delivery window shown before payment</div>
+              <div class="tick-card"><span data-icon="receipt"></span> Fixed fee before payment</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container" style="max-width:860px">
+        <div class="section-head is-center reveal">
+          <span class="eyebrow">Common questions</span>
+          <h2>Document Review FAQs</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details class="faq-item">
+            <summary>What files can I upload? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>PDF documents and JPG or PNG images up to 5 MB. For a multi-page document, scan or photograph all pages into a single PDF for the best results.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the difference between the two tiers? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p><strong>AI document analysis</strong> gives you a structured report generated by AI — classification, clauses, provisions, risks and next steps. It is general information, not advocate advice. <strong>With advocate review</strong> adds a review by a verified advocate, who checks the analysis and marks it as advocate-reviewed.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long does it take? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>The response and delivery windows configured for the tier you choose are shown with the fee before you pay.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is the AI report legal advice? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>No. The AI-only report is general legal information and is clearly labelled as AI output. For advice you can rely on for an important decision, choose the advocate-reviewed tier or book a consultation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use a coupon? <span data-icon="chevron-down"></span></summary>
+            <div class="faq-body"><p>Yes. Apply the code on this page after signing in. Eligibility is checked for your account, the discount is applied before tax, and the final amount is locked when your order is created. Cancelling a paid order refunds the amount paid and deletes any generated report.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <span class="eyebrow eyebrow-light">Need a document drafted?</span>
+            <h2>From rental agreements to legal notices.</h2>
+            <p>Get a draft prepared with AI assistance and approved by an advocate before delivery.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-gold btn-lg btn-block" href="/services/legal-drafting/">Explore legal drafting</a>
+            <a class="btn btn-outline-light btn-block" href="/services/written-advice/">Get written advice</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  <nav class="container next-links" aria-label="Related pages"><a href="/services/legal-drafting/">Legal drafting</a><a href="/services/written-advice/">Written legal advice</a><a href="/privacy/">Privacy policy</a></nav>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

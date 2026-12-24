@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My dashboard — LawQik</title>
+  <meta name="description" content="Manage your LawQik consultations, orders, payments, saved advocates, AI Lawyer credits, notifications and profile in one place.">
+  <meta name="theme-color" content="#011F42">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/checkout.js" defer></script>
+  <script src="/assets/js/dashboard.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <div class="dash-shell" id="dashShell">
+      <aside class="dash-side" aria-label="Dashboard navigation">
+        <div class="dash-user" id="dashUser">
+          <span class="avatar avatar-lg" id="dashUserAvatar">LQ</span>
+          <div style="min-width:0">
+            <strong id="dashUserName">Your account</strong>
+            <span id="dashUserEmail">Loading…</span>
+          </div>
+        </div>
+        <nav class="dash-nav" id="dashNav" aria-label="Dashboard sections"></nav>
+        <div class="dash-cta">
+          <strong>Need legal help?</strong>
+          Talk to a verified advocate now, or ask a free question and let advocates answer.
+          <a class="btn btn-gold btn-sm btn-block" href="/services/instant-legal-advice/">Talk to a lawyer</a>
+        </div>
+      </aside>
+
+      <div class="dash-main">
+        <div class="dash-top">
+          <div>
+            <h1 id="dashTitle">Overview</h1>
+            <p id="dashSubtitle">Loading your account…</p>
+          </div>
+          <div class="row" style="gap:8px">
+            <button class="btn btn-outline btn-sm" type="button" id="dashRefresh" title="Refresh this page">
+              <span data-icon="refresh"></span> Refresh
+            </button>
+            <a class="btn btn-gold btn-sm" href="/services/instant-legal-advice/">Talk to a lawyer</a>
+          </div>
+        </div>
+
+        <div class="dash-tabs-mobile" id="dashTabsMobile" role="tablist" aria-label="Dashboard sections"></div>
+
+        <!-- Shown only when a non-client account signs in -->
+        <div id="dashGate" class="hide"></div>
+
+        <div id="dashContent">
+          <section class="dash-section" data-section="overview" id="section-overview" aria-label="Overview"></section>
+          <section class="dash-section" data-section="consultations" id="section-consultations" aria-label="Consultations"></section>
+          <section class="dash-section" data-section="orders" id="section-orders" aria-label="Orders"></section>
+          <section class="dash-section" data-section="payments" id="section-payments" aria-label="Payments"></section>
+          <section class="dash-section" data-section="saved" id="section-saved" aria-label="Saved advocates"></section>
+          <section class="dash-section" data-section="ai" id="section-ai" aria-label="AI Lawyer and credits"></section>
+          <section class="dash-section" data-section="notifications" id="section-notifications" aria-label="Notifications"></section>
+          <section class="dash-section" data-section="profile" id="section-profile" aria-label="Profile and settings"></section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

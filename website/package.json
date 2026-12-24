@@ -1,0 +1,15 @@
+{
+  "name": "lawqik-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LawQik public marketing website with lawyer directory, free Q&A, service pages and login-gated checkout. Zero external dependencies.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

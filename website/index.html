@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LawQik — Online legal advice, consultations and document review</title>
+  <link rel="canonical" href="https://lawqik.com/">
+  <meta name="description" content="Find an advocate, book a private consultation, request written advice or ask a free public legal question on LawQik.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/home.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+
+  <main id="main">
+    <section class="hero-home">
+      <div class="hero-banner">
+        <img class="hero-banner-image" src="/assets/img/hero-advocate-at-desk.jpg" alt="A woman lawyer speaking on the phone at her desk" fetchpriority="high">
+        <div class="container hero-banner-copy">
+          <h1>Talk through your<br>legal questions.</h1>
+          <p class="hero-lead">Speak privately with an independent advocate. Choose chat, voice or video and see the fee before you book.</p>
+          <a class="btn btn-gold btn-lg" href="/services/instant-legal-advice/">Book a consultation <span data-icon="arrow-right"></span></a>
+        </div>
+      </div>
+      <div class="container hero-service-hub">
+        <div class="hero-directory-tools">
+          <form class="hero-search" action="/lawyers/" method="get">
+            <label for="heroSearch">Find an advocate</label>
+            <div class="hero-search-field">
+              <span data-icon="search"></span>
+              <input id="heroSearch" type="search" name="search" maxlength="120" placeholder="Name, practice area or city">
+              <button class="btn btn-navy" type="submit">Search</button>
+            </div>
+          </form>
+          <a class="hero-app-link" id="heroAppCta" href="/app/"><span data-icon="download"></span> Get the LawQik app</a>
+        </div>
+        <div class="hero-service-links">
+          <a href="/services/instant-legal-advice/?type=voice"><span data-icon="phone"></span> Voice consultation</a>
+          <a href="/services/instant-legal-advice/?type=chat"><span data-icon="message-circle"></span> Private chat</a>
+          <a href="/qa/"><span data-icon="help-circle"></span> Free legal Q&amp;A</a>
+        </div>
+        <ul class="hero-trust">
+          <li class="hero-ribbon"><span data-icon="shield-check"></span> Verified advocates</li>
+          <li><span id="heroConsultationStatus">Consultations on LawQik</span><span id="heroLawyerStatus" hidden>Chat, voice and video</span></li>
+        </ul>
+      </div>
+    </section>
+
+<section class="section" id="services">
+  <div class="container">
+    <div class="section-head"><h2>Choose a legal service</h2></div>
+    <div class="grid grid-4">
+      <a class="service-card card card-hover" href="/services/instant-legal-advice/">
+        <div class="sc-media"><span class="sc-tag">Most used</span><img src="/assets/img/service-instant-photo.jpg" alt="An advocate speaks with a client on a laptop video call" loading="lazy" width="900" height="600"></div>
+        <div class="sc-body"><h3>Instant legal advice</h3><p>Talk through your options in a 15, 30 or 45 minute consultation.</p>
+          <div class="sc-foot"><span class="price" id="instantFromPrice">See fees</span><span data-icon="arrow-right"></span></div>
+        </div>
+      </a>
+      <a class="service-card card card-hover" href="/services/written-advice/">
+        <div class="sc-media"><span class="sc-tag">Fixed fee</span><img src="/assets/img/service-written-photo.jpg" alt="An advocate writes a legal opinion beside a navy envelope" loading="lazy" width="900" height="600"></div>
+        <div class="sc-body"><h3>Written legal advice</h3><p>Send your question and receive a written opinion from an advocate.</p>
+          <div class="sc-foot"><span class="price" id="writtenFromPrice">See fees</span><span data-icon="arrow-right"></span></div>
+        </div>
+      </a>
+      <a class="service-card card card-hover" href="/services/document-review/">
+        <div class="sc-media"><span class="sc-tag">AI + advocate</span><img src="/assets/img/service-review-photo.jpg" alt="Hands inspect highlighted contract clauses with a magnifying glass" loading="lazy" width="900" height="600"></div>
+        <div class="sc-body"><h3>Document review</h3><p>Check clauses and risks with AI or add an advocate review.</p>
+          <div class="sc-foot"><span class="price" id="documentFromPrice">See fees</span><span data-icon="arrow-right"></span></div>
+        </div>
+      </a>
+      <a class="service-card card card-hover" href="/services/legal-drafting/">
+        <div class="sc-media"><span class="sc-tag">Advocate approved</span><img src="/assets/img/service-drafting-photo.jpg" alt="A legal agreement is drafted on a laptop beside a printed draft" loading="lazy" width="900" height="600"></div>
+        <div class="sc-body"><h3>Legal drafting</h3><p>Request a notice, agreement or other legal document.</p>
+          <div class="sc-foot"><span class="price" id="draftingFromPrice">See fees</span><span data-icon="arrow-right"></span></div>
+        </div>
+      </a>
+    </div>
+    <div class="split mt-4">
+      <div class="split-media"><img src="/assets/img/service-ai-photo.jpg" alt="Illustrative AI chat on a smartphone against a navy background" loading="lazy" width="900" height="600"></div>
+      <div><span class="eyebrow">AI Lawyer</span><h3>Explore a legal question with AI</h3>
+        <p>Use prepaid credits to ask about legal terms or prepare questions for your consultation. AI responses are general information and do not replace advocate advice.</p>
+        <a class="btn btn-navy mt-2" href="/services/ai-lawyer/">View AI credit packs</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tint" id="business-services">
+  <div class="container">
+    <div class="section-head"><h2>Business services</h2></div>
+    <div class="grid grid-3" id="homeBusinessServices"></div>
+    <a class="btn btn-navy mt-3" href="/services/business-services/">Explore business services</a>
+    <a class="btn btn-outline mt-3" href="/services/">Browse all legal services</a>
+  </div>
+</section>
+
+<section class="section process-section" id="how-it-works" aria-labelledby="process-title">
+  <div class="container process-layout">
+    <div class="process-intro">
+      <h2 id="process-title">How it works</h2>
+      <p>Book a consultation, request written advice or get help with a document.</p>
+      <a class="btn btn-gold" href="/services/">Explore legal services <span data-icon="arrow-right"></span></a>
+    </div>
+    <ol class="process-steps" role="list">
+      <li>
+        <span class="process-icon" data-icon="search"></span>
+        <div><h3>Choose your service</h3><p>Select the type of help you need, or browse the advocate directory.</p></div>
+      </li>
+      <li>
+        <span class="process-icon" data-icon="credit-card"></span>
+        <div><h3>Review your request</h3><p>Sign in, add the details and check the total before you pay.</p></div>
+      </li>
+      <li>
+        <span class="process-icon" data-icon="clipboard-check"></span>
+        <div><h3>Track your progress</h3><p>Visit your dashboard for booking updates, replies and completed work.</p></div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section help-options" id="insights" aria-labelledby="help-options-title">
+  <div class="container">
+    <div class="help-options-heading">
+      <h2 id="help-options-title">Ways to get legal help</h2>
+      <p>Talk through an issue, get a document checked, or ask a general question.</p>
+    </div>
+    <div class="help-options-grid">
+      <article class="help-option">
+        <span class="help-option-icon" data-icon="video"></span>
+        <h3>Speak with an advocate</h3>
+        <p>Discuss your situation privately over chat, voice or video.</p>
+        <a class="help-option-link" href="/services/instant-legal-advice/">Book a consultation <span data-icon="arrow-right"></span></a>
+      </article>
+      <article class="help-option">
+        <span class="help-option-icon" data-icon="file-check"></span>
+        <h3>Review a document</h3>
+        <p>Understand important clauses and flag issues before you sign.</p>
+        <a class="help-option-link" href="/services/document-review/">Explore document review <span data-icon="arrow-right"></span></a>
+      </article>
+      <article class="help-option help-option-community">
+        <span class="help-option-icon" data-icon="message-circle"></span>
+        <h3>Ask a free question</h3>
+        <p>Post a general legal question in public. Keep personal details out of your post.</p>
+        <a class="help-option-link" href="/qa/?ask=1">Go to Free Q&amp;A <span data-icon="arrow-right"></span></a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="advocates">
+  <div class="container">
+    <div class="section-head"><h2>Find an advocate</h2><p>Profiles are shown by average rating. Visit the directory to filter by practice area, language or location.</p></div>
+    <div id="homeLawyers" class="grid grid-4"></div><a class="btn btn-navy mt-3" href="/lawyers/">Browse all advocates</a>
+  </div>
+</section>
+
+<section class="section section-tint" id="community">
+  <div class="container">
+    <div class="section-head"><h2>Free legal Q&amp;A</h2></div>
+    <div class="split">
+      <a class="split-media" href="/qa/"><img src="/assets/img/community-mobile.jpg" alt="A man types a legal question on his phone with paperwork nearby" width="1672" height="941" loading="lazy"></a>
+      <div><p>Ask a general question in public. Keep names, contact details and private documents out of your post.</p>
+        <div id="homeQuestions" class="stack mt-2"></div>
+        <a class="btn btn-navy mt-2" href="/qa/?ask=1">Ask a free question</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="public-questions" hidden>
+  <div class="container">
+    <div class="section-head"><h2>Free questions and answers</h2></div>
+    <div id="publicQuestions" class="grid grid-3"></div>
+  </div>
+</section>
+
+<section class="section app-showcase" id="get-the-app" aria-labelledby="app-heading">
+  <div class="container">
+    <div class="app-promo-head">
+      <h2 id="app-heading">Get the LawQik app</h2>
+      <p>Talk to an advocate, track your requests and read replies on your phone.</p>
+      <a id="appDownloadCta" class="btn btn-gold btn-lg" href="/app/"><span data-icon="download"></span> Check download availability</a>
+    </div>
+    <div class="ribbon-layout">
+      <div class="ribbon-stack left">
+        <a class="service-ribbon" href="/services/instant-legal-advice/">
+          <span class="ribbon-icon" data-icon="video"></span>
+          <span><strong>Consult a lawyer</strong><small>Choose chat, voice or video.</small></span>
+        </a>
+        <a class="service-ribbon" href="/qa/">
+          <span class="ribbon-icon" data-icon="message-circle"></span>
+          <span><strong>Free legal Q&amp;A</strong><small>Ask a public question.</small></span>
+        </a>
+        <a class="service-ribbon" href="/services/written-advice/">
+          <span class="ribbon-icon" data-icon="file-text"></span>
+          <span><strong>Written advice</strong><small>Request a legal opinion.</small></span>
+        </a>
+      </div>
+      <div class="app-preview">
+        <img src="/assets/img/lawqik-app-screen.png" width="1080" height="2408" loading="lazy" alt="LawQik app home screen with Ask a Question, Talk to a Lawyer and business services">
+      </div>
+      <div class="ribbon-stack right">
+        <a class="service-ribbon" href="/services/document-review/">
+          <span class="ribbon-icon" data-icon="file-check"></span>
+          <span><strong>Document review</strong><small>Check clauses and risks.</small></span>
+        </a>
+        <a class="service-ribbon" href="/services/legal-drafting/">
+          <span class="ribbon-icon" data-icon="pen"></span>
+          <span><strong>Legal drafting</strong><small>Get a notice or agreement drafted.</small></span>
+        </a>
+        <a class="service-ribbon" href="/services/business-services/">
+          <span class="ribbon-icon" data-icon="building"></span>
+          <span><strong>Business services</strong><small>Explore GST and registration help.</small></span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="section" id="common-questions" aria-labelledby="faq-title"><div class="container faq-split"><div class="faq-intro"><h2 id="faq-title">Common questions</h2><a class="faq-media" href="/qa/" aria-label="Ask a free legal question"><img src="/assets/img/faq-consultation.jpg" alt="An advocate explains a document to a client during a consultation" width="1672" height="941" loading="lazy"></a></div><div class="faq-list">
+      <details class="faq-item"><summary>How do I find the right advocate?</summary><div class="faq-body"><p>Search by practice area, city, or lawyer name in the <a href="/lawyers/">advocate directory</a>. Open a profile to see the advocate’s experience and consultation options.</p></div></details>
+      <details class="faq-item"><summary>Can I ask a question for free?</summary><div class="faq-body"><p>Yes. Read public answers or sign in to post in <a href="/qa/">Community Q&amp;A</a>. Use a private consultation for confidential matters.</p></div></details>
+      <details class="faq-item"><summary>What will my consultation cost?</summary><div class="faq-body"><p>Choose a consultation type and duration to see the available fees. Review the total at checkout before paying.</p></div></details>
+      <details class="faq-item"><summary>Can I request an advocate review of a document?</summary><div class="faq-body"><p>Yes. Choose the advocate review option on the <a href="/services/document-review/">document review page</a>.</p></div></details>
+      <details class="faq-item"><summary>Where can I check an order?</summary><div class="faq-body"><p>Sign in and visit your <a href="/dashboard/">dashboard</a> to review orders and payments.</p></div></details>
+      <details class="faq-item"><summary>How do cancellations work?</summary><div class="faq-body"><p>See the <a href="/refund-policy/">cancellation and refund summary</a> for the rules for each service.</p></div></details>
+    </div>
+  </div>
+</section>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

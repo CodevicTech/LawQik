@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-label="Illustration of a private video consultation with an advocate">
+  <defs>
+    <linearGradient id="bgConsult" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF3D6"/>
+      <stop offset="1" stop-color="#FCE3AE"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123E70"/>
+      <stop offset="1" stop-color="#071F3E"/>
+    </linearGradient>
+    <linearGradient id="goldConsult" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="1" stop-color="#F5A300"/>
+    </linearGradient>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#5B3A00" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="screenClip">
+      <rect x="150" y="70" width="500" height="330" rx="26"/>
+    </clipPath>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bgConsult)"/>
+
+  <!-- Background decoration: soft circles and dotted grid -->
+  <circle cx="86" cy="88" r="54" fill="#FDB101" opacity="0.28"/>
+  <circle cx="716" cy="470" r="70" fill="#011F42" opacity="0.08"/>
+  <g fill="#011F42" opacity="0.12">
+    <circle cx="660" cy="104" r="4"/><circle cx="684" cy="104" r="4"/><circle cx="708" cy="104" r="4"/><circle cx="732" cy="104" r="4"/>
+    <circle cx="660" cy="128" r="4"/><circle cx="684" cy="128" r="4"/><circle cx="708" cy="128" r="4"/><circle cx="732" cy="128" r="4"/>
+    <circle cx="660" cy="152" r="4"/><circle cx="684" cy="152" r="4"/><circle cx="708" cy="152" r="4"/><circle cx="732" cy="152" r="4"/>
+  </g>
+
+  <!-- Laptop lid/screen -->
+  <g filter="url(#drop)">
+    <rect x="116" y="38" width="568" height="396" rx="34" fill="#0B2B52"/>
+    <rect x="128" y="50" width="544" height="372" rx="24" fill="#061B36"/>
+    <rect x="150" y="70" width="500" height="330" rx="26" fill="url(#screen)"/>
+  </g>
+
+  <g clip-path="url(#screenClip)">
+    <!-- Warm room behind the advocate -->
+    <rect x="150" y="270" width="500" height="140" fill="#0C3058"/>
+    <rect x="430" y="96" width="150" height="190" rx="12" fill="#17487A"/>
+    <g stroke="#FDB101" stroke-width="4" opacity="0.55">
+      <path d="M505 96 V286 M430 190 H580"/>
+    </g>
+    <circle cx="602" cy="132" r="18" fill="#FDB101" opacity="0.75"/>
+    <path d="M350 120 h54 M377 93 v54" stroke="#FDB101" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+
+    <!-- Advocate (main call) -->
+    <path d="M258 400 C 262 336 290 300 326 282 L 350 296 L 374 282 C 410 300 438 336 442 400 Z" fill="#0E2E58"/>
+    <path d="M326 282 L350 238 L374 282 L360 294 L350 280 L340 294 Z" fill="#F4F8FD"/>
+    <path d="M300 300 L323 320 L336 296 L326 282 Z" fill="#174775"/>
+    <path d="M374 282 L400 300 L377 320 L364 296 Z" fill="#174775"/>
+    <circle cx="350" cy="306" r="6" fill="url(#goldConsult)"/>
+    <rect x="336" y="214" width="28" height="34" rx="10" fill="#D99C72"/>
+    <circle cx="350" cy="176" r="44" fill="#F4C9A4"/>
+    <path d="M306 172 C 302 132 330 118 352 118 C 382 118 398 138 396 172 C 388 154 372 146 352 144 C 330 144 314 154 306 172 Z" fill="#231B33"/>
+    <circle cx="305" cy="190" r="4.5" fill="#FDB101"/>
+    <circle cx="335" cy="178" r="4" fill="#1F2937"/>
+    <circle cx="365" cy="178" r="4" fill="#1F2937"/>
+    <path d="M338 195 Q350 205 362 195" fill="none" stroke="#7A4A2B" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Client picture-in-picture tile -->
+    <rect x="452" y="238" width="174" height="138" rx="18" fill="#0E3B6C" stroke="#FFD15C" stroke-width="3"/>
+    <rect x="466" y="304" width="146" height="60" rx="10" fill="#0A2D55"/>
+    <path d="M492 364 C 496 336 512 322 532 318 L 540 326 L 548 318 C 568 322 584 336 588 364 Z" fill="url(#goldConsult)"/>
+    <circle cx="540" cy="296" r="26" fill="#CE9165"/>
+    <path d="M516 294 C 514 272 530 262 542 262 C 562 262 570 276 568 294 C 560 276 546 272 534 276 C 526 278 520 284 516 294 Z" fill="#1E1A18"/>
+    <circle cx="530" cy="296" r="3.4" fill="#1F2937"/>
+    <circle cx="550" cy="296" r="3.4" fill="#1F2937"/>
+    <path d="M532 308 Q540 315 548 308" fill="none" stroke="#6B3F24" stroke-width="3.4" stroke-linecap="round"/>
+    <rect x="468" y="250" width="76" height="22" rx="11" fill="#011F42" opacity="0.8"/>
+    <circle cx="482" cy="261" r="4" fill="#34D399"/>
+    <text x="492" y="266" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">You</text>
+
+    <!-- Top status chip -->
+    <rect x="170" y="90" width="148" height="30" rx="15" fill="#011F42" opacity="0.72"/>
+    <circle cx="189" cy="105" r="5" fill="#34D399"/>
+    <text x="202" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Private call</text>
+
+    <!-- Call timer -->
+    <rect x="540" y="90" width="90" height="30" rx="15" fill="#011F42" opacity="0.72"/>
+    <text x="563" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFD15C">12:40</text>
+
+    <!-- Call controls -->
+    <g>
+      <circle cx="300" cy="370" r="20" fill="#1B4A82"/>
+      <path d="M291 362 h18 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-6 l-6 5 v-5 h-6 a4 4 0 0 1 -4 -4 v-8 a4 4 0 0 1 4 -4 Z" fill="#FFFFFF"/>
+      <circle cx="350" cy="370" r="20" fill="#1B4A82"/>
+      <rect x="341" y="362" width="18" height="15" rx="4" fill="#FFFFFF"/>
+      <path d="M361 365 L370 360 V378 L361 373 Z" fill="#FFFFFF"/>
+      <circle cx="400" cy="370" r="22" fill="#D64545"/>
+      <path d="M392 376 c4 -6 12 -6 16 0" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" transform="rotate(135 400 370)"/>
+    </g>
+  </g>
+
+  <!-- Webcam dot and laptop base -->
+  <circle cx="400" cy="60" r="4" fill="#2A5B92"/>
+  <path d="M82 430 H718 L 760 468 A 14 14 0 0 1 746 482 H 54 A 14 14 0 0 1 40 468 Z" fill="#D9E2EF"/>
+  <rect x="330" y="454" width="140" height="8" rx="4" fill="#B7C5D8"/>
+
+  <!-- Floating chat bubble -->
+  <g filter="url(#drop)">
+    <rect x="560" y="30" width="176" height="70" rx="22" fill="#FFFFFF"/>
+    <path d="M600 100 L590 126 L622 102 Z" fill="#FFFFFF"/>
+    <circle cx="592" cy="65" r="16" fill="#FDB101"/>
+    <path d="M585 65 h14 M592 58 v14" stroke="#011F42" stroke-width="3.4" stroke-linecap="round"/>
+    <rect x="618" y="52" width="92" height="10" rx="5" fill="#CBD8E8"/>
+    <rect x="618" y="70" width="64" height="10" rx="5" fill="#E3EAF4"/>
+  </g>
+
+  <!-- Shield badge (privacy) -->
+  <g filter="url(#drop)">
+    <circle cx="88" cy="470" r="44" fill="url(#goldConsult)"/>
+    <path d="M88 446 L 110 455 V 472 C 110 486 100 495 88 500 C 76 495 66 486 66 472 V 455 Z" fill="#011F42"/>
+    <path d="M79 472 l7 7 l12 -14" fill="none" stroke="#FFD15C" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

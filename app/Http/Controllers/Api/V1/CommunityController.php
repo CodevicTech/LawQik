@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
 use App\Support\LegalSectionSearch;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -147,5 +148,88 @@ class CommunityController extends Controller
         $id = DB::table('community_responses')->insertGetId([...$data, 'user_id' => $request->user()->id, 'post_id' => $post, 'created_at' => now(), 'updated_at' => now()]);
 
         return ApiResponse::success(['id' => $id], status: 201);
+    }
+
+    /**
+     * Public read-only list of advice questions and approved advocate answers.
+     * Mirrors the public website visibility rules without exposing customer identity.
+     */
+    public function publicPosts(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:200'],
+            'category' => ['nullable', Rule::in(self::ADVICE_CATEGORIES)],
+            'answered' => ['nullable', 'boolean'],
+            'per_page' => ['nullable', 'integer', 'between:1,20'],
+        ]);
+        $search = mb_substr(trim((string) ($filters['q'] ?? '')), 0, 200);
+        $answeredOnly = $request->boolean('answered');
+        $perPage = (int) ($filters['per_page'] ?? 12);
+
+        $publicAnswers = $this->publicAnswersQuery();
+        $latestAnswer = (clone $publicAnswers)->whereColumn('a.post_id', 'q.id')->latest('a.id')->limit(1);
+
+        $posts = $this->publicQuestionsQuery()
+            ->when($search !== '', fn ($query) => $query->whereAny(['q.title', 'q.body'], 'ilike', '%'.addcslashes($search, '\\%_').'%'))
+            ->when(isset($filters['category']), fn ($query) => $query->where('q.category', $filters['category']))
+            ->when($answeredOnly, fn ($query) => $query->whereExists(
+                (clone $publicAnswers)->whereColumn('a.post_id', 'q.id')->selectRaw('1'),
+            ))
+            ->select('q.id', 'q.title', 'q.body', 'q.category', 'q.created_at', 'q.views')
+            ->selectSub((clone $publicAnswers)->whereColumn('a.post_id', 'q.id')->selectRaw('count(*)'), 'response_count')
+            ->selectSub((clone $latestAnswer)->select('p.display_name'), 'answer_author')
+            ->selectSub((clone $latestAnswer)->select('a.body'), 'answer_body')
+            ->selectSub((clone $latestAnswer)->select('a.created_at'), 'answered_at')
+            ->when(
+                $answeredOnly,
+                fn ($query) => $query->orderByDesc('answered_at')->orderByDesc('q.id'),
+                fn ($query) => $query->orderByDesc('q.id'),
+            )
+            ->simplePaginate($perPage);
+
+        return ApiResponse::success($posts->toArray());
+    }
+
+    /**
+     * Public read-only detail of one advice question with its approved advocate answers.
+     */
+    public function publicPost(int $post): JsonResponse
+    {
+        $question = $this->publicQuestionsQuery()
+            ->where('q.id', $post)
+            ->first(['q.id', 'q.title', 'q.body', 'q.category', 'q.created_at', 'q.views']);
+        abort_if($question === null, 404);
+
+        $answers = $this->publicAnswersQuery()
+            ->where('a.post_id', $post)
+            ->orderBy('a.id')
+            ->get(['a.id', 'a.body', 'a.created_at', 'p.display_name as advocate', 'p.id as lawyer_profile_id']);
+
+        return ApiResponse::success([
+            'id' => $question->id,
+            'title' => $question->title,
+            'body' => $question->body,
+            'category' => $question->category,
+            'created_at' => $question->created_at,
+            'views' => $question->views,
+            'response_count' => $answers->count(),
+            'answers' => $answers,
+        ]);
+    }
+
+    private function publicQuestionsQuery(): Builder
+    {
+        return DB::table('community_posts as q')
+            ->where('q.section', 'advice')
+            ->whereNull('q.hidden_at')
+            ->where(fn ($query) => $query->whereNull('q.demo_key')->orWhere('q.demo_key', 'not like', 'community-preview-%'));
+    }
+
+    private function publicAnswersQuery(): Builder
+    {
+        return DB::table('community_responses as a')
+            ->join('lawyer_profiles as p', 'p.user_id', '=', 'a.user_id')
+            ->where('p.verification_status', 'approved')
+            ->where('p.is_active', true);
     }
 }

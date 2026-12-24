@@ -1,7 +1,17 @@
 {$CADDY_SITE_ADDRESS::80} {
 	encode zstd gzip
 
-	handle /app/* {
+	@website {
+		method GET HEAD
+		path / /index.html /en /assets/* /lawyers /lawyers/* /qa /qa/* /services /services/* /app /app/ /app/index.html /login /login/* /register /register/* /register-lawyer /register-lawyer/* /dashboard /dashboard/* /checkout /checkout/* /contact /contact/* /grievance /grievance/* /privacy /privacy/* /terms /terms/* /refund-policy /refund-policy/* /privacy-policy /privacy-policy/ /terms-and-conditions /terms-and-conditions/ /refund-and-cancellation-policy /refund-and-cancellation-policy/ /robots.txt /sitemap.xml
+	}
+	handle @website {
+		rewrite /en /
+		reverse_proxy 127.0.0.1:18090
+	}
+
+	@socket path /app/*
+	handle @socket {
 		reverse_proxy reverb:8080
 	}
 
