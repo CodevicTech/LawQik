@@ -857,6 +857,11 @@
   /* ------------------------------- Boot ------------------------------ */
   function route() {
     const post = queryParam('post') || queryParam('id');
+    const asking = !post && queryParam('ask') === '1';
+    if (asking && !Auth.isLoggedIn()) {
+      window.location.replace('/login/?next=' + encodeURIComponent('/qa/?ask=1'));
+      return;
+    }
     if (!Auth.isLoggedIn()) {
       showGuest();
       if (post) {
@@ -871,6 +876,10 @@
     } else {
       showAuthed();
       loadList(1);
+      if (asking) {
+        history.replaceState(null, '', '/qa/');
+        openAsk();
+      }
     }
   }
 
