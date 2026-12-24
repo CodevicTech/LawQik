@@ -101,7 +101,7 @@
             <label class="w-100 my-3">Message<textarea class="form-control" name="message" required maxlength="800"></textarea></label>
             <button class="btn btn-gold">Open WhatsApp draft</button>
         </form>
-        <script>document.getElementById('compose').onsubmit = function(e){e.preventDefault();window.open('https://wa.me/'+this.recipient.value.replace(/\D/g,'')+'?text='+encodeURIComponent(this.message.value),'_blank','noopener,noreferrer');};</script>
+        <script data-admin-page>document.getElementById('compose').onsubmit = function(e){e.preventDefault();window.open('https://wa.me/'+this.recipient.value.replace(/\D/g,'')+'?text='+encodeURIComponent(this.message.value),'_blank','noopener,noreferrer');};</script>
     </div>
 @else
     <div class="admin-card">

@@ -94,6 +94,6 @@
     </div>
 </template>
 @push('scripts')
-<script src="/js/news-editor.js" defer></script>
+<script data-admin-page src="/js/news-editor.js" defer></script>
 @endpush
 @endsection

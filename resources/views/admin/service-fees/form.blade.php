@@ -144,7 +144,7 @@
                 </template>
                 <button class="btn btn-outline-navy" id="add-service-field" type="button">Add field</button>
             </fieldset>
-            <script>
+            <script data-admin-page>
                 (() => {
                     const type = document.getElementById('service_type');
                     const section = document.getElementById('custom-service-fields');

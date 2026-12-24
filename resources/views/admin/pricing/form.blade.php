@@ -161,7 +161,7 @@
 @endsection
 
 @section('scripts')
-    <script>
+    <script data-admin-page>
         const scopeType = document.getElementById('scope_type');
         const scopeId = document.getElementById('scope_id');
 

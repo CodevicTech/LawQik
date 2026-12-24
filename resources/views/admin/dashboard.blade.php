@@ -39,16 +39,20 @@
             <a href="{{ url('/admin/roles') }}">Team permissions</a>
         </div>
     </section>
-    <script>
-        setInterval(async () => {
+    <script data-admin-page>
+        (() => {
+        const area = document.getElementById('attention');
+        const timer = setInterval(async () => {
             if (document.hidden || document.querySelector('#attention :focus')) return;
             try {
                 const response = await fetch(window.location.href, {cache:'no-store'});
                 if (!response.ok || response.redirected) return;
                 const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('attention');
-                if (next) document.getElementById('attention').replaceWith(next);
+                if (next && area.isConnected) area.replaceChildren(...next.childNodes);
             } catch (_) { /* The timestamp shows when counts were last updated. */ }
         }, 60000);
+        document.addEventListener('admin:leave', () => clearInterval(timer), { once: true });
+        })();
     </script>
     <div class="row g-3 mb-4">
         @php
@@ -163,11 +167,13 @@
 @endsection
 
 @section('scripts')
-    <script>
+    <script data-admin-page>
+        (() => {
+        if (!window.Chart) return;
         const trendLabels = @json($chartLabels);
         const revenueValues = @json($revenueSeries);
         const consultationValues = @json($consultationSeries);
-        const statusLabels = @json($statusBreakdown->keys()->map(fn ($status) => str_replace('_', ' ', (string) $status))->values()->all());
+        const statusLabels = @json($statusBreakdown->keys()->values()->all()).map(status => String(status).replaceAll('_', ' '));
         const statusValues = @json($statusBreakdown->values()->all());
 
         new Chart(document.getElementById('trendChart'), {
@@ -223,5 +229,6 @@
                 plugins: { legend: { position: 'bottom' } }
             }
         });
+        })();
     </script>
 @endsection

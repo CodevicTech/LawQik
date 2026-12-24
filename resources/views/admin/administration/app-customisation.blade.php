@@ -90,7 +90,7 @@
                 <button class="btn btn-gold">Save document types</button>
             </div>
         </form>
-        <script>
+        <script data-admin-page>
             (() => {
                 const form = document.getElementById('document-types');
                 const rows = document.getElementById('document-rows');
