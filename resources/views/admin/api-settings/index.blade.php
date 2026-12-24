@@ -3,101 +3,199 @@
 @section('title', 'API settings')
 
 @section('content')
+    @php
+        $fields = $groups->collapse()->keyBy('key');
+        $sections = [
+            'google_auth' => [
+                'title' => 'Google sign-in',
+                'help' => 'Configure the Google OAuth client and its callback URL.',
+                'fields' => ['google.client_id', 'google.client_secret', 'google.redirect_uri'],
+            ],
+            'sms' => [
+                'title' => 'OTP delivery',
+                'help' => 'Configure the SMS gateway for account verification and recovery codes. Email codes use the Email delivery settings.',
+                'fields' => ['otp.sms_endpoint', 'otp.sms_api_key'],
+            ],
+            'object_cloud' => [
+                'title' => 'Cloud storage',
+                'help' => 'Choose where new files are stored. Keep the original storage credentials available for existing files.',
+                'selector' => 'object_cloud.driver',
+                'providers' => [
+                    'local' => ['object_cloud.root', 'object_cloud.url'],
+                    's3' => ['object_cloud.key', 'object_cloud.secret', 'object_cloud.region', 'object_cloud.bucket', 'object_cloud.url', 'object_cloud.endpoint'],
+                    'cloudinary' => ['object_cloud.cloudinary_cloud', 'object_cloud.cloudinary_key', 'object_cloud.cloudinary_secret'],
+                ],
+            ],
+            'smtp' => [
+                'title' => 'Email delivery',
+                'help' => 'Choose the provider that sends email, including verification and recovery codes.',
+                'selector' => 'smtp.mailer',
+                'fields' => ['smtp.from_address', 'smtp.from_name'],
+                'providers' => [
+                    'smtp' => ['smtp.host', 'smtp.port', 'smtp.username', 'smtp.password', 'smtp.encryption'],
+                    'postmark' => ['mail.postmark_key'],
+                    'resend' => ['mail.resend_key'],
+                ],
+                'notes' => [
+                    'smtp' => 'Use STARTTLS on port 587 or implicit TLS on port 465, according to your mail provider.',
+                    'log' => 'Log mode records email in the application logs. It does not deliver messages.',
+                ],
+            ],
+            'push' => [
+                'title' => 'Firebase push',
+                'help' => 'Set up Firebase Cloud Messaging for Android notifications. Use the Firebase app IDs for the client and lawyer registrations.',
+                'fields' => ['push.delivery', 'push.firebase_project', 'push.sender', 'push.android_key', 'push.customer_app', 'push.lawyer_app', 'push.firebase_account'],
+            ],
+            'reverb' => [
+                'title' => 'Real-time updates',
+                'help' => 'Choose how LawQik broadcasts live updates while users are in the app.',
+                'selector' => 'push.provider',
+                'providers' => [
+                    'reverb' => ['push.app_id', 'push.app_key', 'push.app_secret', 'push.host', 'push.port', 'push.scheme'],
+                ],
+            ],
+            'payments' => [
+                'title' => 'Payments',
+                'help' => 'Choose the default payment gateway and fill in its credentials.',
+                'selector' => 'payments.default_gateway',
+                'fields' => ['payments.currency'],
+                'providers' => [
+                    'cashfree' => ['payments.cashfree_mode', 'payments.cashfree_app_id', 'payments.cashfree_secret'],
+                    'razorpay' => ['payments.razorpay_key_id', 'payments.razorpay_key_secret', 'payments.razorpay_webhook_secret'],
+                    'stripe' => ['payments.stripe_key', 'payments.stripe_webhook_secret'],
+                ],
+            ],
+            'ai' => [
+                'title' => 'AI consulting',
+                'fields' => $groups['ai']->pluck('key')->all(),
+            ],
+            'other' => [
+                'title' => 'Other integrations',
+                'fields' => ['document_extraction.url', 'document_extraction.api_key', 'webrtc.turn_url', 'webrtc.turn_secret', 'integrations.slack_token'],
+            ],
+        ];
+        $activeSection = old('section', session('api_settings_section', 'google_auth'));
+    @endphp
+
     <div class="mb-4">
         <h1 class="page-title h3 mb-1">API settings</h1>
-        <p class="page-subtitle mb-0">SMTP, AI consulting, object cloud, push, Google auth, payments and other integrations. Secrets are encrypted at rest and never shown after saving.</p>
+        <p class="page-subtitle mb-0">Choose a service to configure. Each form saves independently.</p>
     </div>
 
-    <div class="row g-3">
-        @foreach ($groups as $group => $items)
-            <div class="col-lg-6" id="{{ $group }}" style="scroll-margin-top: 90px">
-                <div class="admin-card p-4 h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="mb-0">{{ $group === 'smtp' ? 'SMTP email & verification codes' : str_replace('_', ' ', ucfirst($group)) }}</h5>
-                        <span class="badge badge-admin badge-info">{{ count($items) }} setting(s)</span>
-                    </div>
-
-                    @if ($group === 'object_cloud')
-                        <div class="alert alert-info small">
-                            <strong>Cloudinary storage</strong>
-                            <p class="mb-1">Select Cloudinary. Use the copy icon beside API secret in Cloudinary. Do not paste the hidden value (**********). Saving tests a private upload, download and deletion before switching. Public images use Cloudinary URLs. Legal files are encrypted.</p>
-                            Only new uploads move to Cloudinary. Keep the original cloud credentials and LawQik application key available for existing files.
-                        </div>
-                        @error('object_cloud')<div class="alert alert-danger">{{ $message }}</div>@enderror
-                    @endif
-                    @if ($group === 'payments')
-                        <div class="alert alert-info small text-break">
-                            <strong>Cashfree payment setup</strong>
-                            <p class="mb-1">Whitelist your website in Cashfree. Enable payment success and refund status webhooks using API version 2025-01-01. Use this endpoint for both.</p>
-                            <code>{{ secure_url('/api/v1/webhooks/payments/cashfree') }}</code>
-                        </div>
-                        @error('payments')<div class="alert alert-danger">{{ $message }}</div>@enderror
-                    @endif
-                    @if ($group === 'smtp')
-                        <p class="small text-muted">Select smtp for profile verification. Enter your provider’s host, credentials and approved sender. Use smtp for STARTTLS (usually port 587) or smtps for implicit TLS (usually 465). Codes expire after 10 minutes.</p>
-                    @endif
-                    <form method="POST" action="{{ route('admin.api-settings.update') }}">
-                        @csrf
-                        @method('PUT')
-
-                        @foreach ($items as $setting)
-                            <div class="mb-3">
-                                <label class="form-label" for="setting-{{ $loop->parent->index }}-{{ $loop->index }}">{{ $setting['label'] }}</label>
-                                @if ($setting['key'] === 'push.firebase_account')
-                                    <textarea class="form-control" rows="4"
-                                        id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"
-                                        name="settings[push][firebase_account]"
-                                        autocomplete="off" spellcheck="false"
-                                        placeholder="{{ $setting['configured'] ? 'Leave blank to keep current credentials' : 'Paste the Firebase service account JSON' }}"></textarea>
-                                @elseif (in_array($group,['payments','object_cloud']) && !empty($setting['options']))
-                                    <select class="form-select" id="setting-{{ $loop->parent->index }}-{{ $loop->index }}" name="settings[{{ $group }}][{{ $setting['field'] }}]">
-                                        @foreach($setting['options'] as $option)
-                                            <option value="{{ $option }}" @selected($setting['display_value']===$option)>{{ ucfirst($option) }}</option>
-                                        @endforeach
-                                    </select>
-                                @elseif ($setting['secret'])
-                                    <input
-                                        class="form-control"
-                                        id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"
-                                        name="settings[{{ explode('.', $setting['key'], 2)[0] }}][{{ $setting['field'] }}]"
-                                        type="password"
-                                        value=""
-                                        autocomplete="new-password"
-                                        placeholder="{{ $setting['configured'] ? 'Leave blank to keep current value' : 'Not configured' }}"
-                                    >
-                                @else
-                                    <input
-                                        class="form-control"
-                                        id="setting-{{ $loop->parent->index }}-{{ $loop->index }}"
-                                        name="settings[{{ explode('.', $setting['key'], 2)[0] }}][{{ $setting['field'] }}]"
-                                        type="text"
-                                        value="{{ old('settings.'.$setting['key'], $setting['display_value']) }}"
-                                        @if (! empty($setting['options'])) list="options-{{ $loop->parent->index }}-{{ $loop->index }}" @endif
-                                    >
-                                    @if (! empty($setting['options']))
-                                        <datalist id="options-{{ $loop->parent->index }}-{{ $loop->index }}">
-                                            @foreach ($setting['options'] as $option)
-                                                <option value="{{ $option }}"></option>
-                                            @endforeach
-                                        </datalist>
-                                    @endif
-                                @endif
-                                @if (in_array($setting['key'], ['object_cloud.cloudinary_secret', 'object_cloud.cloudinary_key'], true) && preg_match('/^[*•●\s]+$/u', (string) config($setting['config'])))
-                                    <div class="form-text text-danger">Replace the saved masking characters with the actual credential.</div>
-                                @elseif ($setting['secret'] && $setting['configured'])
-                                    <div class="form-text">Current value: ••••••••</div>
-                                @endif
-                                <div class="form-text">{{ $setting['description'] }}</div>
-                            </div>
-                        @endforeach
-
-                        <button class="btn btn-gold">Save {{ str_replace('_', ' ', $group) }} settings</button>
-                        @if($group==='object_cloud')
-                            <button class="btn btn-outline-navy mt-2" type="submit" name="cloudinary_check" value="1">Test Cloudinary without saving</button>
-                        @endif
-                    </form>
-                </div>
-            </div>
+    <nav class="nav nav-pills flex-wrap gap-2 mb-3" aria-label="API settings sections" data-settings-nav
+         data-active-section="{{ is_string($activeSection) && isset($sections[$activeSection]) ? $activeSection : 'google_auth' }}">
+        @foreach ($sections as $section => $definition)
+            <a class="nav-link" href="#{{ $section }}">{{ $definition['title'] }}</a>
         @endforeach
-    </div>
+    </nav>
+
+    @foreach ($sections as $section => $definition)
+        <section class="admin-card p-4 mb-3" id="{{ $section }}" data-settings-section aria-labelledby="{{ $section }}-title">
+            <h2 class="h5 mb-2" id="{{ $section }}-title">{{ $definition['title'] }}</h2>
+            @isset($definition['help'])
+                <p class="text-muted small mb-4">{{ $definition['help'] }}</p>
+            @endisset
+
+            @error($section)
+                <div class="alert alert-danger" role="alert">{{ $message }}</div>
+            @enderror
+
+            <form method="POST" action="{{ route('admin.api-settings.update') }}">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="section" value="{{ $section }}">
+
+                @isset($definition['selector'])
+                    <div data-provider-selector>
+                        @include('admin.api-settings.field', ['setting' => $fields[$definition['selector']], 'section' => $section])
+                    </div>
+                @endisset
+
+                <div class="row">
+                    @foreach ($definition['fields'] ?? [] as $key)
+                        @include('admin.api-settings.field', ['setting' => $fields[$key], 'section' => $section])
+                    @endforeach
+                </div>
+
+                @foreach ($definition['providers'] ?? [] as $provider => $keys)
+                    @continue(! in_array($provider, $fields[$definition['selector']]['options'], true))
+                    <fieldset data-provider="{{ $provider }}" class="mb-2">
+                        <legend class="h6 mb-3">{{ match ($provider) {
+                            's3' => 'S3-compatible storage',
+                            'smtp' => 'SMTP server',
+                            default => ucfirst($provider),
+                        } }}</legend>
+                        @isset($definition['notes'][$provider])
+                            <p class="small text-muted">{{ $definition['notes'][$provider] }}</p>
+                        @endisset
+                        @if ($provider === 'cloudinary')
+                            <p class="small text-muted">Use the copy icon for the actual API credentials. Saving tests a private upload, download and deletion before switching storage.</p>
+                        @endif
+                        @if ($provider === 'cashfree')
+                            <p class="small text-muted text-break">Set this URL for Cashfree payment success and refund status webhooks using API version 2025-01-01.
+                                <code>{{ secure_url('/api/v1/webhooks/payments/cashfree') }}</code>
+                            </p>
+                        @endif
+                        <div class="row">
+                            @foreach ($keys as $key)
+                                @include('admin.api-settings.field', ['setting' => $fields[$key], 'section' => $section.'-'.$provider])
+                            @endforeach
+                        </div>
+                        @if ($provider === 'cloudinary')
+                            <button class="btn btn-outline-navy mb-3" type="submit" name="cloudinary_check" value="1">Test Cloudinary without saving</button>
+                        @endif
+                    </fieldset>
+                @endforeach
+
+                @foreach ($definition['notes'] ?? [] as $provider => $note)
+                    @unless(isset($definition['providers'][$provider]))
+                        <p class="small text-muted" data-provider="{{ $provider }}">{{ $note }}</p>
+                    @endunless
+                @endforeach
+
+                <button class="btn btn-gold" type="submit">Save {{ strtolower($definition['title']) }}</button>
+            </form>
+        </section>
+    @endforeach
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const nav = document.querySelector('[data-settings-nav]');
+            const sections = [...document.querySelectorAll('[data-settings-section]')];
+            const links = [...nav.querySelectorAll('a')];
+
+            function showSection() {
+                const hash = location.hash.slice(1);
+                const active = sections.some(section => section.id === hash) ? hash : nav.dataset.activeSection;
+
+                sections.forEach(section => section.hidden = section.id !== active);
+                links.forEach(link => {
+                    const selected = link.hash === '#' + active;
+                    link.classList.toggle('active', selected);
+                    if (selected) link.setAttribute('aria-current', 'location');
+                    else link.removeAttribute('aria-current');
+                });
+            }
+
+            sections.forEach(section => {
+                const selector = section.querySelector('[data-provider-selector] select');
+                if (!selector) return;
+
+                function showProvider() {
+                    section.querySelectorAll('[data-provider]').forEach(panel => {
+                        panel.hidden = panel.dataset.provider !== selector.value;
+                        if (panel instanceof HTMLFieldSetElement) panel.disabled = panel.hidden;
+                    });
+                }
+
+                selector.addEventListener('change', showProvider);
+                showProvider();
+            });
+
+            window.addEventListener('hashchange', showSection);
+            showSection();
+        })();
+    </script>
+@endpush

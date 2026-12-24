@@ -24,6 +24,8 @@ class ApiServiceSettingsController extends Controller
 
     public function update(UpdateApiServiceSettingsRequest $request): RedirectResponse
     {
+        $request->session()->flash('api_settings_section', $request->input('section'));
+
         $values = [];
 
         $settings = $request->validated();

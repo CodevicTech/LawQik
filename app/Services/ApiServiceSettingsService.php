@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
+use Resend;
+use Symfony\Component\Mailer\Bridge\Postmark\Transport\PostmarkTransportFactory;
 use Throwable;
 
 class ApiServiceSettingsService
@@ -26,8 +28,16 @@ class ApiServiceSettingsService
      */
     public function definitions(): array
     {
+        $mailers = ['smtp', 'log'];
+        if (class_exists(PostmarkTransportFactory::class)) {
+            $mailers[] = 'postmark';
+        }
+        if (class_exists(Resend::class)) {
+            $mailers[] = 'resend';
+        }
+
         return [
-            'smtp.mailer' => ['group' => 'smtp', 'label' => 'Mail transport', 'secret' => false, 'description' => 'Select SMTP to send through the configured mail server.', 'config' => 'mail.default', 'default' => config('mail.default'), 'options' => ['smtp', 'log', 'postmark', 'resend']],
+            'smtp.mailer' => ['group' => 'smtp', 'label' => 'Mail transport', 'secret' => false, 'description' => 'Select an installed email transport.', 'config' => 'mail.default', 'default' => config('mail.default'), 'options' => $mailers],
             'smtp.host' => ['group' => 'smtp', 'label' => 'SMTP host', 'secret' => false, 'description' => 'Mail server hostname.', 'config' => 'mail.mailers.smtp.host', 'default' => config('mail.mailers.smtp.host')],
             'smtp.port' => ['group' => 'smtp', 'label' => 'SMTP port', 'secret' => false, 'description' => 'Mail server port.', 'config' => 'mail.mailers.smtp.port', 'default' => config('mail.mailers.smtp.port')],
             'smtp.username' => ['group' => 'smtp', 'label' => 'SMTP username', 'secret' => false, 'description' => 'Mail server username.', 'config' => 'mail.mailers.smtp.username', 'default' => config('mail.mailers.smtp.username')],
@@ -50,7 +60,7 @@ class ApiServiceSettingsService
             'object_cloud.bucket' => ['group' => 'object_cloud', 'label' => 'Object cloud bucket', 'secret' => false, 'description' => 'Bucket used for API uploads and push-button assets.', 'config' => 'filesystems.disks.s3.bucket', 'default' => config('filesystems.disks.s3.bucket')],
             'object_cloud.url' => ['group' => 'object_cloud', 'label' => 'Object cloud public URL', 'secret' => false, 'description' => 'Base URL used when building public upload URLs.', 'config' => 'filesystems.disks.object.url', 'default' => config('filesystems.disks.object.url')],
             'object_cloud.endpoint' => ['group' => 'object_cloud', 'label' => 'Object cloud endpoint', 'secret' => false, 'description' => 'Optional S3-compatible endpoint.', 'config' => 'filesystems.disks.s3.endpoint', 'default' => config('filesystems.disks.s3.endpoint')],
-            'push.provider' => ['group' => 'push', 'label' => 'Push/broadcast provider', 'secret' => false, 'description' => 'Broadcast driver used for real-time events.', 'config' => 'broadcasting.default', 'default' => config('broadcasting.default')],
+            'push.provider' => ['group' => 'push', 'label' => 'Broadcast provider', 'secret' => false, 'description' => 'Select Reverb for real-time app events. Log and Null do not broadcast to devices.', 'config' => 'broadcasting.default', 'default' => config('broadcasting.default'), 'options' => array_keys(config('broadcasting.connections', []))],
             'push.app_id' => ['group' => 'push', 'label' => 'Push app ID', 'secret' => false, 'description' => 'Reverb application ID.', 'config' => 'broadcasting.connections.reverb.app_id', 'default' => config('broadcasting.connections.reverb.app_id')],
             'push.app_key' => ['group' => 'push', 'label' => 'Push app key', 'secret' => false, 'description' => 'Client-visible Reverb key.', 'config' => 'broadcasting.connections.reverb.key', 'default' => config('broadcasting.connections.reverb.key')],
             'push.app_secret' => ['group' => 'push', 'label' => 'Push app secret', 'secret' => true, 'description' => 'Stored encrypted. Leave blank to keep the existing value.', 'config' => 'broadcasting.connections.reverb.secret', 'default' => null],

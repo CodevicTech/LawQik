@@ -91,8 +91,10 @@ class AiManagementController extends Controller
             $result = $agent->respond($assistant->systemPrompt(LegalAgent::settings()['languages'][0], $assistant->sources(LegalAgent::settings()['languages'][0])), $data['question']);
 
             return back()->with('agent_test', $result['refused'] ? 'Refused as outside the legal scope.' : $result['text']);
+        } catch (\App\Exceptions\ApiException $exception) {
+            return back()->withErrors(['ai' => \App\Services\OpenAiFailure::guidance($exception)]);
         } catch (\Throwable) {
-            return back()->withErrors(['ai' => 'OpenAI test failed. Check the saved key, model access, API billing and output limit.']);
+            return back()->withErrors(['ai' => 'OpenAI test failed. Check the server logs.']);
         }
     }
 

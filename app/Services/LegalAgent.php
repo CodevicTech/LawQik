@@ -58,7 +58,7 @@ class LegalAgent
             throw ApiException::unavailable('OpenAI connection timed out.', 'AI_PROVIDER_FAILED');
         }
         if (! $response->successful() || $response->json('status') !== 'completed') {
-            throw ApiException::unavailable('AI could not finish the answer. Please try again.', 'AI_PROVIDER_FAILED');
+            throw OpenAiFailure::fromResponse($response);
         }
         $message = collect($response->json('output', []))->firstWhere('type', 'message');
         $content = data_get($message, 'content.0', []);
