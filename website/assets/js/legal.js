@@ -27,6 +27,10 @@
       .then((data) => {
         const rows = CHANNEL_FIELDS.map((field) => {
           const raw = data && typeof data[field.key] === 'string' ? data[field.key].trim() : '';
+          if (field.key === 'whatsapp') {
+            const number = window.App.whatsappNumber(raw);
+            return { ...field, value: '+' + number, href: 'https://wa.me/' + number };
+          }
           return raw ? { ...field, value: raw, href: safeHref(raw) } : null;
         }).filter(Boolean);
 

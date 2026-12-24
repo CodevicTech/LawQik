@@ -1362,6 +1362,37 @@
     });
   }
 
+  function whatsappNumber(value) {
+    const digits = String(value || '').replace(/[\s()+.-]/g, '');
+    if (/^[6-9]\d{9}$/.test(digits)) return '91' + digits;
+    return /^[1-9]\d{9,14}$/.test(digits) ? digits : '919680118776';
+  }
+
+  function mountSupport(value) {
+    let link = $('#whatsappSupport');
+    if (!link) {
+      link = document.createElement('a');
+      link.id = 'whatsappSupport';
+      link.className = 'whatsapp-support';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', 'Chat with LawQik support on WhatsApp');
+      link.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="2.3" d="M5 22.5a13 13 0 1 1 4.6 4.6L3.5 29Z"/>
+        <path fill="currentColor" d="M11 8.6c-.7 0-2.4 1.6-2.4 3.7 0 3.9 5.7 10.5 11.6 11.1 2.2.2 4.1-1.7 4.2-3.5 0-.5-.2-.7-.6-.9l-3.5-1.7c-.5-.2-.8-.1-1.1.3l-1.4 1.7c-.3.3-.6.3-1 .1a12 12 0 0 1-4.7-4.2c-.2-.4-.2-.6.1-.9l1-1.3c.3-.4.3-.7.1-1.1l-1.1-2.8c-.2-.5-.6-.5-1.2-.5Z"/>
+      </svg><span>WhatsApp support</span>`;
+      document.body.append(link);
+    }
+    link.href = 'https://wa.me/' + whatsappNumber(value);
+    if ($('.auth-wrap') && $('#navToggle')) {
+      const compact = link.cloneNode(true);
+      compact.id = 'authSupport';
+      const previous = $('#authSupport');
+      if (previous) previous.replaceWith(compact);
+      else $('#navToggle').before(compact);
+    }
+  }
+
   /* Adds the catalog services managed in the admin portal to the Services
      mega menu and the mobile menu so every service is reachable from the
      main menu. */
@@ -1369,6 +1400,7 @@
     if (!$('#serviceMenu') && !$('#mobileServiceGroups')) return;
     try {
       const contacts = await api.get('/apps/client/contacts', { auth: false });
+      mountSupport(contacts?.whatsapp);
       resolvedMenu = buildMenu(contacts);
       const desktop = $('#serviceMenu');
       if (desktop) desktop.innerHTML = serviceMenuMarkup(resolvedMenu);
@@ -1389,6 +1421,7 @@
     if (footer) footer.innerHTML = footerMarkup();
     hydrateIcons(document);
     bindHeader();
+    mountSupport();
     loadMenuServices();
   }
 
@@ -1542,6 +1575,7 @@
   }
 
   window.App = {
+    whatsappNumber,
     businessHeading,
     API_BASE,
     AUTH_EVENT,

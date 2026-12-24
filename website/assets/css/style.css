@@ -2909,24 +2909,24 @@ button {
 
 /* ---------- Auth pages ---------- */
 .auth-wrap {
-  min-height: calc(100vh - var(--header-h));
+  min-height: calc(100svh - var(--header-h) - 31px);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: #fff;
 }
 
 .auth-aside {
   position: relative;
   overflow: hidden;
-  padding: 56px 56px 48px;
+  padding: clamp(36px, 6vh, 72px) clamp(32px, 4vw, 72px) 48px max(40px, calc(50vw - 592px));
   background:
     radial-gradient(560px 320px at 85% 8%, rgba(253, 177, 1, 0.28), transparent 62%),
     linear-gradient(150deg, #001731 0%, #042a54 55%, #0d4179 100%);
   color: #dbe7f5;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 40px;
+  justify-content: flex-start;
+  gap: 30px;
 }
 
 .auth-aside::before {
@@ -2944,26 +2944,10 @@ button {
   z-index: 1;
 }
 
-.auth-aside .aside-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-.auth-aside .aside-brand img {
-  height: 44px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 5px 9px;
-}
-
 .auth-aside h2 {
   color: #fff;
-  font-size: clamp(1.8rem, 2.6vw, 2.5rem);
+  font-size: clamp(1.85rem, 2.45vw, 2.25rem);
+  text-wrap: balance;
   margin-bottom: 14px;
 }
 
@@ -2974,7 +2958,10 @@ button {
 
 .auth-aside .aside-points {
   display: grid;
-  gap: 12px;
+  gap: 16px;
+  padding-top: 26px;
+  border-top: 1px solid #ffffff30;
+  max-width: 460px;
 }
 
 .auth-aside .aside-points li {
@@ -2993,29 +2980,30 @@ button {
 
 .auth-panel {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 48px 32px;
+  padding: clamp(36px, 6vh, 72px) max(42px, calc(50vw - 608px)) 44px clamp(32px, 5vw, 88px);
   background: linear-gradient(180deg, #fff 0%, #f7f9fd 100%);
 }
 
 .auth-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 520px;
+  min-width: 0;
 }
 
 .auth-card h1 {
-  font-size: clamp(1.9rem, 3vw, 2.4rem);
+  font-size: clamp(1.85rem, 2.45vw, 2.25rem);
   margin-bottom: 8px;
 }
 
 .auth-card > p {
   color: var(--text-2);
-  margin-bottom: 26px;
+  margin-bottom: 18px;
 }
 
 .auth-card .input {
-  padding: 13px 14px;
+  padding: 11px 13px;
 }
 
 .auth-alt {
@@ -3023,6 +3011,22 @@ button {
   font-size: 0.9rem;
   color: var(--text-2);
   margin-top: 20px;
+}
+
+.auth-wrap .eyebrow { margin-bottom: 12px; }
+.auth-card .field { min-width: 0; margin-bottom: 13px; }
+.auth-card .field > label { line-height: 1.4; }
+.auth-card :is(.input, .select) { min-width: 0; height: 46px; }
+.auth-card span.input { display: inline-flex; align-items: center; flex: none; }
+.auth-card .policy-entry { margin: 2px 0 14px; }
+.auth-card .auth-alt { margin: 16px 0 0; }
+.auth-card > p:last-child { margin-bottom: 0; }
+@media (min-width: 641px) {
+  .auth-card .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .auth-card .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .auth-card :is(.input, .select) { font-size: 16px; }
 }
 
 .auth-alt a {
@@ -5750,4 +5754,65 @@ a.stat-tile:hover {
   .site-header .nav-toggle { display: grid; }
   .site-header .header-inner { height: 64px; }
   .site-header .brand-logo { height: 29px; }
+}
+
+
+/* Support is a direct link, with no third-party script on the page. */
+.whatsapp-support {
+  position: fixed;
+  z-index: 65;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  color: white;
+  background: #0da75c;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 5px 18px #011f4230;
+}
+.whatsapp-support svg { width: 31px; height: 31px; }
+.whatsapp-support:hover, .whatsapp-support:focus-visible { color: white; background: #087f48; }
+.whatsapp-support span {
+  position: absolute;
+  right: calc(100% + 9px);
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--navy);
+  white-space: nowrap;
+  visibility: hidden;
+}
+.whatsapp-support:is(:hover, :focus-visible) span { visibility: visible; }
+body.no-scroll .whatsapp-support { display: none; }
+@media (max-width: 1100px) {
+  .whatsapp-support { width: 46px; height: 46px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .whatsapp-support svg { width: 26px; height: 26px; }
+  body:has(input:focus, textarea:focus, select:focus) .whatsapp-support { display: none; }
+  .auth-wrap .auth-panel { padding-bottom: 76px; }
+}
+
+/* Keep support within reach without overlaying narrow form controls. */
+#authSupport { display: none; }
+@media (max-width: 1040px) {
+  body:has(.auth-wrap) #whatsappSupport { display: none; }
+  body:has(.auth-wrap) #site-header { position: sticky; top: 0; z-index: 80; }
+  .site-header #authSupport {
+    display: grid;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    box-shadow: none;
+  }
+  #authSupport + .nav-toggle { margin-left: 0; }
+  .auth-wrap .auth-panel { padding-bottom: 44px; }
+}
+@media (min-width: 1041px) and (max-width: 1360px) {
+  .auth-wrap .auth-panel { padding-right: 82px; }
 }
