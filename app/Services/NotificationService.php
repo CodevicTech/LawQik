@@ -60,7 +60,7 @@ class NotificationService
             'status' => 'queued',
         ]);
 
-        if ($channel === 'push') {
+        if ($channel === 'push' || $channel === 'sms') {
             DB::afterCommit(static function () use ($notification): void {
                 try {
                     $job = dispatch(new DispatchNotification($notification->id));

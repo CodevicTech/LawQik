@@ -72,11 +72,13 @@ class FirebasePushService
                 ['message' => [
                     'token' => $device->token,
                     'notification' => ['title' => $incoming ? $notification->title : ($offerTitle ?? match ($notification->event_type) {
+                        'verification.activated' => 'Your LawQik lawyer profile is active',
+                        'payout.review' => 'Payout account review completed',
                         'consultation.message' => 'New private message',
                         'consultation.reminder' => 'Consultation reminder',
                         'consultation.accepted' => 'Consultation accepted',
                         'consultation.cancelled' => 'Consultation cancelled',
-                        'consultation.reassigned' => 'Finding another advocate',
+                        'consultation.reassigned' => 'Lawyer assignment updated',
                         default => 'LawQik update',
                     }),
                         'body' => $incoming ? 'Tap to answer in LawQik' : ($offerTitle ? 'Tap to review the request in LawQik.' : 'Open the app to view your notification.')],
