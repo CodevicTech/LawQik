@@ -88,7 +88,7 @@
                             @forelse ($recentConsultations as $consultation)
                                 <tr>
                                     <td><a href="{{ route('admin.consultations.show', $consultation) }}">{{ $consultation->public_id }}</a></td>
-                                    <td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->id, 'profileId' => null])</td>
+                                    <td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->public_id, 'profileId' => null])</td>
                                     <td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td>
                                     <td>{{ ucfirst($consultation->mode ?? '—') }}</td>
                                     <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $consultation->status) }}</span></td>

@@ -23,7 +23,7 @@
     <div class="col-lg-7">
         <div class="admin-card p-3">
             <dl class="row mb-2">
-                <dt class="col-sm-4">Client</dt><dd class="col-sm-8">@include('admin.partials.person', ['personName' => $payment->customer?->name, 'clientId' => $payment->customer?->id, 'profileId' => null])</dd>
+                <dt class="col-sm-4">Client</dt><dd class="col-sm-8">@include('admin.partials.person', ['personName' => $payment->customer?->name, 'clientId' => $payment->customer?->public_id, 'profileId' => null])</dd>
                 <dt class="col-sm-4">Lawyer</dt><dd class="col-sm-8">@include('admin.partials.person', ['personName' => $assignedLawyer ?? 'Unassigned', 'profileId' => $consultation?->lawyerProfile?->id ?? $writtenAdvice?->lawyerProfile?->id ?? $drafting?->lawyer?->lawyerProfile?->id ?? $analysis?->lawyer?->lawyerProfile?->id])</dd>
                 <dt class="col-sm-4">Order status</dt><dd class="col-sm-8">{{ Str::headline($consultation?->status ?? $order?->status ?? 'Unknown') }}</dd>
                 <dt class="col-sm-4">Payment</dt><dd class="col-sm-8">{{ $payment->currency }} {{ number_format($payment->total_minor / 100, 2) }} · {{ Str::headline($payment->status) }}</dd>

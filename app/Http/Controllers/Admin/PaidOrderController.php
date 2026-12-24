@@ -58,7 +58,7 @@ class PaidOrderController extends Controller
         $query = DB::query()->fromSub($consultations->unionAll($services), 'orders');
         $types = (clone $query)->distinct()->orderBy('service')->pluck('service');
         $rows = $query->leftJoin('users as customer', 'customer.id', '=', 'orders.customer_id')
-            ->select('orders.*', 'customer.name as customer_name')
+            ->select('orders.*', 'customer.name as customer_name', 'customer.public_id as customer_key')
             ->when($request->boolean('attention'), fn ($query) => $query->whereIn('orders.status',
                 ['paid','awaiting_assignment','offer_sent','waiting_customer_decision','disputed','assignment_failed']))
             ->when($filters['service'] ?? null, fn ($q, $type) => $q->where('orders.service', $type))

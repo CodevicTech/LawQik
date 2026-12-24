@@ -15,7 +15,7 @@
             @forelse ($questions as $question)
                 <tr>
                     <td>@if($question->flags)<span class="badge bg-danger">{{ $question->flags }} flagged</span>@endif <a href="{{ route('admin.free-questions.show', $question->id) }}">{{ $question->title }}</a></td>
-                    <td>@if($question->user_id)<a href="{{ route('admin.customers.show',$question->user_id) }}">{{ $question->author }}</a>@else Unknown @endif</td>
+                    <td>@if($question->author_key)<a href="{{ route('admin.customers.show',$question->author_key) }}">{{ $question->author }}</a>@else Unknown @endif</td>
                     <td>{{ $question->category ?: 'General' }}</td>
                     <td>{{ $question->answer_count }} {{ Str::plural('answer', $question->answer_count) }} @if($question->hidden_at)<small class="text-muted">· Hidden</small>@endif</td>
                     <td>{{ \Illuminate\Support\Carbon::parse($question->created_at)->format('d M Y') }}</td>

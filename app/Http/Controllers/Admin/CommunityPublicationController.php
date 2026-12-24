@@ -30,7 +30,7 @@ class CommunityPublicationController extends Controller
                 ->where('post.title', 'ilike', '%'.$search.'%')
                 ->orWhere('post.body', 'ilike', '%'.$search.'%')
                 ->orWhere('author.name', 'ilike', '%'.$search.'%')))
-            ->select('post.*', 'author.name as author')
+            ->select('post.*', 'author.name as author', 'author.public_id as author_key')
             ->selectSub(DB::table('community_responses')->whereColumn('post_id', 'post.id')->selectRaw('count(*)'), 'answer_count')
             ->selectSub(DB::table('community_reports')->whereNull('resolved_at')->whereColumn('post_id', 'post.id')->selectRaw('count(*)'), 'flags')
             ->when($request->boolean('flagged'), fn ($query) => $query->whereExists(DB::table('community_reports')->whereNull('resolved_at')->whereColumn('post_id', 'post.id')))
@@ -44,7 +44,7 @@ class CommunityPublicationController extends Controller
         $question = DB::table('community_posts as post')
             ->leftJoin('users as author', 'author.id', '=', 'post.user_id')
             ->where('post.section', 'advice')->where('post.id', $post)
-            ->first(['post.*', 'author.name as author']);
+            ->first(['post.*', 'author.name as author', 'author.public_id as author_key']);
         abort_unless($question, 404);
 
         $answers = DB::table('community_responses as response')

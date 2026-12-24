@@ -2,8 +2,8 @@
 @section('title', 'Free question')
 @section('content')
 <a class="btn btn-light border mb-3" href="{{ route('admin.free-questions.index') }}">Back to free questions</a>
-@if ($question->user_id)
-    <a class="btn btn-light border mb-3" href="{{ route('admin.customers.show', $question->user_id) }}#questions">View author or ban account</a>
+@if ($question->author_key)
+    <a class="btn btn-light border mb-3" href="{{ route('admin.customers.show', $question->author_key) }}#account-status">View author or ban account</a>
 @endif
 <article class="admin-card p-4 mb-3">
     @include('admin.community.moderate', ['target' => $question, 'answerId' => 0])

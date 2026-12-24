@@ -31,7 +31,7 @@
     </div>
     @include('admin.lawyers.history-table', [
         'title' => 'Assigned orders', 'headers' => ['Reference', 'Order type', 'Status', 'Created'],
-        'rows' => $orderRows->map(fn ($row) => [route($orderRoutes[$row->kind], $row->id), [$row->public_id, $row->kind === 'consultations' ? 'Consultation / service booking' : $row->kind, $label($row->status), $ist($row->created_at)]]),
+        'rows' => $orderRows->map(fn ($row) => [route($orderRoutes[$row->kind], $row->public_id), [$row->public_id, $row->kind === 'consultations' ? 'Consultation / service booking' : $row->kind, $label($row->status), $ist($row->created_at)]]),
         'page' => $orderRows,
     ])
     @include('admin.lawyers.history-table', [

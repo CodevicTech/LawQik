@@ -3,7 +3,7 @@
     @include('admin.lawyers.history-table', [
         'title' => 'Consultations and service orders', 'headers' => ['Reference', 'Service', 'Assigned advocate', 'Status', 'Created'],
         'rows' => $orders->map(fn ($row) => [
-            $row->kind === 'consultation' ? route('admin.consultations.show', $row->id) : ($admin ? route('admin.orders.service', $row->id) : null),
+            $row->kind === 'consultation' ? route('admin.consultations.show', $row->public_id) : ($admin ? route('admin.orders.service', $row->public_id) : null),
             [$row->public_id, $row->kind === 'consultation' ? $row->service : $label($row->service), $row->advocate_id ? [route('admin.lawyers.show', $row->advocate_id), $row->advocate] : '—', $label($row->status), $ist($row->created_at)],
         ]),
         'page' => $orders,

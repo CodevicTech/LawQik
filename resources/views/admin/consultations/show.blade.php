@@ -21,7 +21,7 @@
                 <div class="table-responsive">
                     <table class="admin-table">
                         <tbody>
-                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->id, 'profileId' => null]) ({{ $consultation->customer?->email ?? '—' }})</td></tr>
+                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->public_id, 'profileId' => null]) ({{ $consultation->customer?->email ?? '—' }})</td></tr>
                             <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Expertise</th><td>{{ $consultation->category?->name ?? '—' }} / {{ $consultation->subcategory?->name ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Requested</th><td>{{ $consultation->created_at?->format('d M Y, H:i') }}</td></tr>

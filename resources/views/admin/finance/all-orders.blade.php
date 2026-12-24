@@ -46,7 +46,7 @@
                         <td><a href="{{ route($row->kind === 'consultation' ? 'admin.consultations.show' : 'admin.orders.service', $row->public_id) }}">{{ $row->public_id }}</a></td>
                         <td>{{ \Carbon\CarbonImmutable::parse($row->created_at)->setTimezone('Asia/Kolkata')->format('d M Y, g:i a') }}</td>
                         <td>{{ $row->service_name ?? str($row->service)->replace('_', ' ')->title() }}</td>
-                        <td>@if($row->customer_id)<a href="{{ route('admin.customers.show', $row->customer_id) }}">{{ $row->customer_name }}</a>@else — @endif</td>
+                        <td>@if($row->customer_key)<a href="{{ route('admin.customers.show', $row->customer_key) }}">{{ $row->customer_name }}</a>@else — @endif</td>
                         <td>{{ str($row->status)->replace('_', ' ')->title() }}</td>
                     </tr>
                 @empty

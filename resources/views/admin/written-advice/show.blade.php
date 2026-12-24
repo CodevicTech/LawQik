@@ -21,7 +21,7 @@
                 <div class="table-responsive">
                     <table class="admin-table">
                         <tbody>
-                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $order->customer?->name ?? '—', 'clientId' => $order->customer?->id, 'profileId' => null]) ({{ $order->customer?->email ?? '—' }})</td></tr>
+                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $order->customer?->name ?? '—', 'clientId' => $order->customer?->public_id, 'profileId' => null]) ({{ $order->customer?->email ?? '—' }})</td></tr>
                             <tr><th class="text-muted">Advocate</th><td>@include('admin.partials.person', ['personName' => $order->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $order->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Expertise</th><td>{{ $order->subcategory?->name ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Service order</th><td>{{ $order->serviceOrder?->public_id ?? '—' }}</td></tr>

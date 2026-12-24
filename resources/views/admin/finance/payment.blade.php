@@ -18,7 +18,7 @@
                 <div class="table-responsive">
                     <table class="admin-table">
                         <tbody>
-                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $payment->customer?->name ?? '—', 'clientId' => $payment->customer?->id, 'profileId' => null]) ({{ $payment->customer?->email ?? '—' }})</td></tr>
+                            <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $payment->customer?->name ?? '—', 'clientId' => $payment->customer?->public_id, 'profileId' => null]) ({{ $payment->customer?->email ?? '—' }})</td></tr>
                             <tr><th class="text-muted">Consultation</th><td>{{ $payment->consultation?->public_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Provider</th><td>{{ $payment->provider }} / {{ $payment->provider_payment_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Amount / tax</th><td>₹{{ number_format($payment->amount_minor / 100, 2) }} / ₹{{ number_format($payment->tax_minor / 100, 2) }}</td></tr>
