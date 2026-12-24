@@ -61,9 +61,10 @@ class ApiServiceSettingsController extends Controller
                 }
                 try {
                     config(['services.cloudinary' => $candidate]);
-                    app(CloudinaryStorage::class)->check();
+                    $stage = 'connection';
+                    app(CloudinaryStorage::class)->check($stage);
                 } catch (\Throwable) {
-                    return back()->withErrors(['object_cloud' => 'Cloudinary could not upload, read and remove a private test file. Check the cloud name, credentials and authenticated raw uploads. Settings were not changed.']);
+                    return back()->withErrors(['object_cloud' => "Cloudinary test failed during {$stage}. Settings were not changed."]);
                 } finally {
                     config(['services.cloudinary' => $original]);
                 }

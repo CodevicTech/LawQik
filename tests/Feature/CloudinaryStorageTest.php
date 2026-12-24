@@ -45,6 +45,8 @@ class CloudinaryStorageTest extends AdminTestCase
             $this->assertSame('fake-api-key', $fields['api_key']);
             $this->assertSame(hash('sha256', 'overwrite=false&public_id='.$id.'&timestamp='.$fields['timestamp'].'&type='.$fields['type'].'fake-api-secret'), $fields['signature']);
             if (str_ends_with($url, '/raw/upload')) {
+                $this->assertStringEndsWith('.txt', $id);
+                $this->assertStringContainsString('filename="asset.txt"', $req->body());
                 $this->assertSame('authenticated', $fields['type']);
                 $this->assertStringNotContainsString('confidential', $fields['file']);
                 $objects[$id] = $fields['file'];

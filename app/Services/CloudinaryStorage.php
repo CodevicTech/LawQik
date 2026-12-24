@@ -38,7 +38,7 @@ final class CloudinaryStorage
         return [$cloud, $key, $secret];
     }
 
-    private function send(string $kind, string $action, string $id, ?string $contents = null, string $extension = 'bin'): array
+    private function send(string $kind, string $action, string $id, ?string $contents = null, string $extension = 'txt'): array
     {
         [$cloud,$key,$secret] = $this->credentials();
         $params = ['public_id' => $id, 'timestamp' => (string) time(), 'type' => $kind === 'raw' ? 'authenticated' : 'upload'];
@@ -86,7 +86,8 @@ final class CloudinaryStorage
 
     public function uploadPrivate(string $contents): string
     {
-        $id = 'lawqik/private/'.Str::ulid().'.bin';
+        // Laravel encrypted strings are Base64 text. Cloudinary rejects binary .bin uploads.
+        $id = 'lawqik/private/'.Str::ulid().'.txt';
         // Bind the encrypted contents to this object to prevent file substitution.
         $this->send('raw', 'upload', $id, Crypt::encryptString($id."\n".$contents));
 
@@ -108,7 +109,7 @@ final class CloudinaryStorage
     private function identifier(string $path): string
     {
         $id = substr($path, strlen(self::PREFIX));
-        abort_unless(preg_match('~^lawqik/private/[A-Za-z0-9]{26}\.bin$~D', $id), 404);
+        abort_unless(preg_match('~^lawqik/private/[A-Za-z0-9]{26}\.(?:txt|bin)$~D', $id), 404);
 
         return $id;
     }
@@ -167,16 +168,23 @@ final class CloudinaryStorage
         }
     }
 
-    public function check(): void
+    public function check(?string &$stage = null): void
     {
+        $stage = 'upload';
         $text = Str::random(32);
         $path = $this->uploadPrivate($text);
         try {
+            $stage = 'download and decryption';
             if ($this->read($path) !== $text) {
                 throw ApiException::unavailable('Cloudinary verification failed.');
             }
         } finally {
-            $this->remove($path);
+            try {
+                $this->remove($path);
+            } catch (\Throwable $error) {
+                $stage = 'test file deletion';
+                throw $error;
+            }
         }
     }
 }
