@@ -54,7 +54,7 @@
         <a class="nav-link {{ request()->is('admin/subcategories*') ? 'active' : '' }}" href="{{ url('/admin/subcategories') }}">
             <i class="bi bi-list-nested"></i><span>Subcategories</span>
         </a>
-        <a class="nav-link {{ request()->is('admin/locations*') ? 'active' : '' }}" href="{{ url('/admin/locations') }}">
+        <a class="nav-link {{ request()->is('admin/states*') ? 'active' : '' }}" href="{{ url('/admin/states') }}">
             <i class="bi bi-geo-alt"></i><span>States, districts, cities</span>
         </a>
         <a class="nav-link {{ request()->is('admin/pricing*') ? 'active' : '' }}" href="{{ url('/admin/pricing') }}">
@@ -72,7 +72,13 @@
 
         <div class="nav-label">Consultations</div>
         @if(auth()->user()->hasRole('admin'))
-            <a class="nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">
+            <a class="nav-link {{ request()->routeIs('admin.orders.index') && request()->boolean('unassigned') ? 'active' : '' }}" href="{{ route('admin.orders.index',['unassigned'=>1]) }}">
+                <i class="bi bi-person-plus"></i><span>Assign orders</span>
+                @if($waiting=\App\Models\ServiceOrder::needsLawyer()->count() + \App\Models\Consultation::manualOrders()->whereNull('lawyer_profile_id')->whereIn('status',['awaiting_assignment','offer_sent','waiting_customer_decision'])->whereHas('payments',fn($p)=>$p->whereIn('status',['captured','partially_refunded']))->count())
+                    <b class="badge rounded-pill bg-danger ms-auto">{{ $waiting }}</b>
+                @endif
+            </a>
+            <a class="nav-link {{ request()->routeIs('admin.orders.*') && !request()->boolean('unassigned') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">
                 <i class="bi bi-list-ul"></i><span>All orders</span>
             @if($attention = \App\Models\Consultation::whereIn('status',['awaiting_assignment','offer_sent','waiting_customer_decision','disputed','assignment_failed'])->count() + \App\Models\ServiceOrder::where('status','paid')->count())
                 <b class="badge rounded-pill bg-danger text-white ms-auto">{{ $attention }}</b>

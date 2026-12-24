@@ -119,6 +119,17 @@ class ServiceOrder extends Model
             && ! in_array($this->status, [self::STATUS_PENDING_PAYMENT, self::STATUS_PAYMENT_FAILED], true);
     }
 
+    public function scopeNeedsLawyer($query)
+    {
+        return $query->whereIn('status',[self::STATUS_PAID,self::STATUS_IN_PROGRESS])
+            ->whereHas('payments',fn ($q)=>$q->whereIn('status',['captured','partially_refunded']))
+            ->where(fn ($q)=>$q->whereHas('draftingOrder',fn ($d)=>$d->whereNull('assigned_lawyer_id')
+                ->whereIn('status',[DraftingOrder::STATUS_AWAITING_REVIEW,DraftingOrder::STATUS_LAWYER_REVIEW]))
+                ->orWhereHas('documentAnalysisOrder',fn ($d)=>$d->whereNull('assigned_lawyer_id')->where('lawyer_review_requested',true)
+                    ->whereIn('status',[DocumentAnalysisOrder::STATUS_PROCESSING,DocumentAnalysisOrder::STATUS_COMPLETED])
+                    ->whereDoesntHave('result',fn ($r)=>$r->where('advocate_reviewed',true))));
+    }
+
     public function isTerminal(): bool
     {
         return in_array($this->status, [

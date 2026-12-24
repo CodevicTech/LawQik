@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
-use App\Jobs\AssignConsultation;
 use App\Models\DocumentAnalysisOrder;
 use App\Models\DraftingOrder;
 use App\Models\LawyerProfile;
@@ -59,6 +58,11 @@ class PaidOrderController extends Controller
         $types = (clone $query)->distinct()->orderBy('service')->pluck('service');
         $rows = $query->leftJoin('users as customer', 'customer.id', '=', 'orders.customer_id')
             ->select('orders.*', 'customer.name as customer_name', 'customer.public_id as customer_key')
+            ->when($request->boolean('unassigned'), fn ($q) => $q->where(fn ($cases)=>$cases->where('orders.kind','consultation')
+                ->whereIn('orders.id',\App\Models\Consultation::manualOrders()->whereNull('lawyer_profile_id')
+                    ->whereIn('status',['awaiting_assignment','offer_sent','waiting_customer_decision'])
+                    ->whereHas('payments', fn ($p) => $p->whereIn('status',['captured','partially_refunded']))->select('id')))
+                ->orWhere(fn ($other)=>$other->where('orders.kind','service')->whereIn('orders.id',ServiceOrder::needsLawyer()->select('id'))))
             ->when($request->boolean('attention'), fn ($query) => $query->whereIn('orders.status',
                 ['paid','awaiting_assignment','offer_sent','waiting_customer_decision','disputed','assignment_failed']))
             ->when($filters['service'] ?? null, fn ($q, $type) => $q->where('orders.service', $type))
@@ -136,14 +140,14 @@ class PaidOrderController extends Controller
                 return;
             }
             $order->update([
-                'expires_at' => now()->addSeconds((int) config('consultation.assignment_timeout_seconds', 180)),
+                'expires_at' => null,
                 'metadata' => [...$order->metadata, 'business_callback_pending' => false, 'business_callback_completed_at' => now()->toIso8601String()],
             ]);
             $audit->record('paid_order.business_callback_completed', $order::class, $order->id, null, [], $request->user());
-            AssignConsultation::dispatch($order->id)->afterCommit();
+
         });
 
-        return back()->with('success', 'Callback recorded. Lawyer assignment has started.');
+        return back()->with('success', 'Callback recorded. Select a lawyer to assign this order.');
     }
 
     public function show(Payment $payment): View
@@ -163,6 +167,7 @@ class PaidOrderController extends Controller
             'payment' => $payment,
             'target' => $target,
             'lawyers' => $lawyers,
+            'manualLawyers' => $consultation?->requiresAdminAssignment() ? LawyerProfile::with(['user','expertise.subcategory'])->orderBy('display_name')->get() : collect(),
             'canClose' => $canClose && in_array($payment->status, ['captured', 'partially_refunded'], true),
         ]);
     }

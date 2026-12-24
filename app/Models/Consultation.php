@@ -73,6 +73,22 @@ class Consultation extends Model
         'metadata' => 'array',
     ];
 
+    public function requiresAdminAssignment(): bool
+    {
+        return data_get($this->price_snapshot, 'rules.document_review') !== null
+            || data_get($this->price_snapshot, 'rules.custom_service.document_drafting') === true
+            || data_get($this->price_snapshot, 'rules.custom_service.featured_business') === true
+            || (bool) data_get($this->metadata,'manual_assignment');
+    }
+
+    public function scopeManualOrders($query)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('price_snapshot->rules->document_review')
+            ->orWhereJsonContains('price_snapshot->rules->custom_service->document_drafting', true)
+            ->orWhereJsonContains('price_snapshot->rules->custom_service->featured_business', true)
+            ->orWhereJsonContains('metadata->manual_assignment', true));
+    }
+
     public function clientCanUpload(): bool
     {
         return data_get($this->metadata, 'custom_service_id') === null

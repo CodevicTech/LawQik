@@ -38,7 +38,7 @@
                 </dl>
                 <form method="POST" action="{{ route('admin.paid-orders.complete-callback', $payment) }}" class="mb-3">
                     @csrf
-                    <button class="btn btn-gold">Mark callback complete and find a lawyer</button>
+                    <button class="btn btn-gold">Record completed callback</button>
                 </form>
             @endif
             <div class="d-flex flex-wrap gap-2">
@@ -58,9 +58,12 @@
         </div>
     </div>
     <div class="col-lg-5">
+        @if($consultation?->requiresAdminAssignment())
+            <div class="admin-card p-3 mb-3">@include('admin.partials.assign-order',['lawyers'=>$manualLawyers])</div>
+        @endif
         @if($target)
             <div class="admin-card p-3 mb-3">
-                <h2 class="h6">{{ $assignedLawyer ? 'Replace lawyer' : 'Assign lawyer' }}</h2>
+                <h2 class="h6" id="assign-order">{{ $assignedLawyer ? 'Replace lawyer' : 'Assign lawyer' }}</h2>
                 @if($lawyers->isEmpty())
                     <p class="text-muted mb-0">No eligible lawyers are available.</p>
                 @else

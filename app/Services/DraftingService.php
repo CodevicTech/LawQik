@@ -206,10 +206,7 @@ class DraftingService
     public function listForLawyer(User $lawyer): LengthAwarePaginator
     {
         return DraftingOrder::query()
-            ->where(function ($query) use ($lawyer): void {
-                $query->whereNull('assigned_lawyer_id')
-                    ->orWhere('assigned_lawyer_id', $lawyer->id);
-            })
+            ->where('assigned_lawyer_id', $lawyer->id)
             ->whereIn('status', [
                 DraftingOrder::STATUS_AWAITING_REVIEW,
                 DraftingOrder::STATUS_LAWYER_REVIEW,
@@ -225,9 +222,7 @@ class DraftingService
         $isOwner = $order->user_id === $actor->id;
         $isStaff = $actor->hasAnyRole(['admin', 'staff']);
         $isAssigned = $order->assigned_lawyer_id === $actor->id;
-        $isOpenForReview = $order->assigned_lawyer_id === null
-            && $order->status === DraftingOrder::STATUS_AWAITING_REVIEW;
-        $canReview = $actor->hasRole('lawyer') && ($isAssigned || $isOpenForReview);
+        $canReview = $actor->hasRole('lawyer') && $isAssigned;
 
         if (! $isOwner && ! $isStaff && ! $canReview) {
             throw ApiException::forbidden('You cannot view this draft.');
@@ -426,7 +421,7 @@ class DraftingService
             throw ApiException::forbidden('Only an advocate can review or approve a draft.');
         }
 
-        if ($order->assigned_lawyer_id !== null && $order->assigned_lawyer_id !== $lawyer->id) {
+        if ($order->assigned_lawyer_id !== $lawyer->id) {
             throw ApiException::forbidden('This draft is assigned to another advocate.');
         }
     }

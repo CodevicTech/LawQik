@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 class NotificationService
 {
     private const MOBILE_EVENTS = [
-        'consultation.accepted', 'consultation.cancelled', 'consultation.reassigned',
+        'order.call', 'paid_order.assigned', 'consultation.accepted', 'consultation.cancelled', 'consultation.reassigned',
         'consultation.callback', 'consultation.callback_due', 'consultation.wait_requested',
         'consultation.documents_requested', 'consultation.review_delivered',
         'consultation.assignment_failed', 'consultation.reminder', 'consultation.message',

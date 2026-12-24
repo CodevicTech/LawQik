@@ -121,7 +121,9 @@ class ConsultationController extends Controller
         return view('admin.consultations.show', [
             'messages' => $messages,
             'consultation' => $consultation,
-            'lawyers' => LawyerProfile::query()
+            'lawyers' => $consultation->requiresAdminAssignment()
+                ? LawyerProfile::with(['user','expertise.subcategory'])->orderBy('display_name')->get()
+                : LawyerProfile::query()
                 ->whereIn('id', $this->eligibleLawyerIds($consultation))
                 ->orderBy('display_name')
                 ->get(),
@@ -146,7 +148,9 @@ class ConsultationController extends Controller
             'lawyer_profile_id' => ['required', 'exists:lawyer_profiles,id'],
         ]);
 
-        $this->assertManualAssignmentEnabled();
+        if (! $consultation->requiresAdminAssignment()) {
+            $this->assertManualAssignmentEnabled();
+        }
         $this->assertReassignableStatus($consultation);
 
         $lawyer = LawyerProfile::query()->findOrFail((int) $data['lawyer_profile_id']);
@@ -154,12 +158,17 @@ class ConsultationController extends Controller
 
         DB::transaction(function () use ($consultation, $lawyer, $request): void {
             $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if ($locked->requiresAdminAssignment()) {
+                abort_unless((int) $locked->lawyer_profile_id === $request->integer('previous_lawyer_id'), 409, 'Assignment changed. Refresh the order before replacing a lawyer.');
+                abort_if($locked->lawyer_profile_id === $lawyer->id || $this->consultationService->currentCallSession($locked), 409, 'Choose another lawyer after ending any call.');
+                $lawyer = LawyerProfile::lockForUpdate()->findOrFail($lawyer->id);
+            }
             $this->assertReassignableStatus($locked);
             $this->assertLawyerEligible($locked, $lawyer);
             $this->performReassignment($locked, $lawyer, $request->user());
         });
 
-        return back()->with('success', 'Consultation reassigned.');
+        return back()->with('success', 'Lawyer assigned. Both participants have been notified.');
     }
 
     public function extend(Request $request, Consultation $consultation): RedirectResponse
@@ -194,6 +203,10 @@ class ConsultationController extends Controller
 
     private function assertReassignableStatus(Consultation $consultation): void
     {
+        if ($consultation->requiresAdminAssignment() && in_array($consultation->status, ['accepted','active','awaiting_assignment','offer_sent','waiting_customer_decision'],true)) {
+            abort_unless($consultation->payments()->whereIn('status',['captured','partially_refunded'])->exists(),409,'Payment must be captured before assignment.');
+            return;
+        }
         if (! in_array($consultation->status, self::REASSIGNABLE_STATUSES, true)) {
             throw ApiException::conflict('This consultation cannot be reassigned.', 'CONSULTATION_NOT_REASSIGNABLE');
         }
@@ -201,6 +214,12 @@ class ConsultationController extends Controller
 
     private function assertLawyerEligible(Consultation $consultation, LawyerProfile $lawyer): void
     {
+        if ($consultation->requiresAdminAssignment()) {
+            abort_unless($lawyer->verification_status === 'approved' && $lawyer->is_active
+                && $lawyer->user?->status === 'active' && $lawyer->user->hasRole('lawyer')
+                && $lawyer->user_id !== $consultation->customer_id, 422, 'Choose an approved, active lawyer.');
+            return;
+        }
         if (! in_array($lawyer->id, $this->eligibleLawyerIds($consultation), true)) {
             throw ApiException::conflict('The selected lawyer is not eligible for manual assignment.', 'LAWYER_NOT_ELIGIBLE');
         }
@@ -280,7 +299,7 @@ class ConsultationController extends Controller
             $consultation->offers()->whereIn('status', ['offered', 'wait_requested'])->update([
                 'status' => 'cancelled', 'responded_at' => now(),
             ]);
-            if ($lawyerChanged) {
+            if ($lawyerChanged && ! $consultation->requiresAdminAssignment()) {
                 if ($previousLawyerId !== null) {
                     if ($consultation->mode === 'instant' && $from === 'accepted') {
                         LawyerPresence::query()
@@ -296,16 +315,21 @@ class ConsultationController extends Controller
                 }
             }
 
+            $manual = $consultation->requiresAdminAssignment();
+            $newStatus = $manual && $from === 'active' ? 'active' : 'accepted';
             $consultation->update([
                 'lawyer_profile_id' => $lawyer->id,
-                'status' => 'accepted',
+                'status' => $newStatus,
+                ...($manual ? ['expires_at'=>null, 'metadata'=>[...($consultation->metadata ?? []),
+                    'manual_assignment'=>true,'business_callback_pending'=>false,
+                    'admin_assigned_at'=>now()->toIso8601String()]] : []),
                 'accepted_at' => $consultation->accepted_at ?? now(),
                 'assignment_attempts' => (int) $consultation->assignment_attempts + 1,
             ]);
 
             $fresh = $consultation->fresh();
 
-            if ($lawyerChanged) {
+            if ($lawyerChanged && ! $consultation->requiresAdminAssignment()) {
                 $this->consultationService->addBusySlot($fresh);
             }
 
@@ -314,9 +338,9 @@ class ConsultationController extends Controller
                 'previous_lawyer_profile_id' => $previousLawyerId,
             ];
 
-            $this->consultationService->recordEvent($fresh, 'admin', $actor->id, 'reassigned', $from, 'accepted', $payload);
-            $this->consultationService->recordEvent($fresh, 'admin', $actor->id, 'status_changed', $from, 'accepted');
-            $this->consultationService->publishStatus($fresh, $from, 'accepted', [
+            $this->consultationService->recordEvent($fresh, 'admin', $actor->id, 'reassigned', $from, $newStatus, $payload);
+            $this->consultationService->recordEvent($fresh, 'admin', $actor->id, 'status_changed', $from, $newStatus);
+            $this->consultationService->publishStatus($fresh, $from, $newStatus, [
                 new PrivateChannel('lawyer.'.$lawyer->id),
             ]);
             $this->consultationService->publishAssignmentStatus($fresh, 'accepted', 'A lawyer was assigned by an administrator.', [
@@ -331,15 +355,15 @@ class ConsultationController extends Controller
             $this->notificationService->notify(
                 $fresh->customer,
                 'consultation.reassigned',
-                'Consultation reassigned',
-                'Your consultation has been assigned to a lawyer.',
+                $manual ? 'Lawyer assigned to your order' : 'Consultation reassigned',
+                $manual ? $lawyer->display_name.' has been assigned to order '.$fresh->public_id.'. Open Orders to chat, share files or call.' : 'Your consultation has been assigned to a lawyer.',
                 $notificationData,
             );
             $this->notificationService->notify(
                 $lawyer->user,
                 'consultation.reassigned',
-                'Consultation assigned to you',
-                'An administrator assigned a consultation to you.',
+                $manual ? 'New order assigned to you' : 'Consultation assigned to you',
+                $manual ? 'You have been assigned order '.$fresh->public_id.'. Open Orders to review the details and contact your client.' : 'An administrator assigned a consultation to you.',
                 $notificationData,
             );
 
@@ -348,7 +372,7 @@ class ConsultationController extends Controller
 
         $this->auditService->record('consultation.reassigned', Consultation::class, $consultation->id,
             ['status' => $from, 'lawyer_profile_id' => $previousLawyerId],
-            ['status' => 'accepted', 'lawyer_profile_id' => $lawyer->id],
+            ['status' => $updated->status, 'lawyer_profile_id' => $lawyer->id],
             $actor,
         );
 

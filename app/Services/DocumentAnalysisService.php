@@ -272,10 +272,7 @@ class DocumentAnalysisService
     {
         return DocumentAnalysisOrder::query()
             ->where('lawyer_review_requested', true)
-            ->where(function ($query) use ($lawyer): void {
-                $query->whereNull('assigned_lawyer_id')
-                    ->orWhere('assigned_lawyer_id', $lawyer->id);
-            })
+            ->where('assigned_lawyer_id', $lawyer->id)
             ->whereHas('result')
             ->with(['result', 'attachment'])
             ->latest('id')
@@ -307,7 +304,7 @@ class DocumentAnalysisService
             throw ApiException::conflict('There is no analysis to review yet.', 'ANALYSIS_NOT_READY');
         }
 
-        if ($order->assigned_lawyer_id !== null && $order->assigned_lawyer_id !== $advocate->id) {
+        if ($order->assigned_lawyer_id !== $advocate->id) {
             throw ApiException::forbidden('This analysis is assigned to another advocate.');
         }
 

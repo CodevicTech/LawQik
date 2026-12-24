@@ -156,7 +156,7 @@ class ConsultationService
 
     private function dispatchAssignment(Consultation $consultation, bool $gateOnAutoReassign = true): void
     {
-        if ($gateOnAutoReassign && ! $this->autoReassignEnabled()) {
+        if ($consultation->requiresAdminAssignment() || ($gateOnAutoReassign && ! $this->autoReassignEnabled())) {
             return;
         }
 
@@ -335,6 +335,9 @@ class ConsultationService
     public function createInstant(User $customer, array $data): Consultation
     {
         $freeChat = (bool) ($data['free_chat'] ?? false);
+        if ($freeChat && (isset($data['custom_service']) || isset($data['document_pages']))) {
+            throw ApiException::validation('Choose a paid service or free chat separately.');
+        }
         if ($freeChat) {
             $data['consultation_type_code'] = 'chat';
             $data['duration_minutes'] = 15;
@@ -447,6 +450,7 @@ class ConsultationService
 
             $this->recordEvent($consultation, 'customer', $customer->id, 'created', null, 'pending_payment');
             if ($freeChat) {
+                abort_if($consultation->requiresAdminAssignment(),422);
                 $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
                 $this->dispatchAssignment($consultation, false);
             }
@@ -546,10 +550,14 @@ class ConsultationService
                 ]);
             }
             $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
-            if (data_get($consultation->price_snapshot, 'rules.custom_service.featured_business')) {
+            if ($consultation->requiresAdminAssignment()) {
+                $business = (bool) data_get($consultation->price_snapshot, 'rules.custom_service.featured_business');
                 $consultation->update([
                     'expires_at' => null,
-                    'metadata' => [...$consultation->metadata, 'business_callback_pending' => true, 'business_callback_due_at' => now()->addHours(12)->toIso8601String()],
+                    'lawyer_profile_id' => null,
+                    'metadata' => [...($consultation->metadata ?? []), 'manual_assignment' => true,
+                        'business_callback_pending' => $business,
+                        'business_callback_due_at' => $business ? now()->addHours(12)->toIso8601String() : null],
                 ]);
 
                 return;
@@ -569,6 +577,9 @@ class ConsultationService
             /** @var Consultation $locked */
             $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
 
+            if ($locked->requiresAdminAssignment()) {
+                return null;
+            }
             if ($locked->status !== 'awaiting_assignment' || $locked->expires_at?->isPast()) {
                 throw ApiException::conflict('This consultation is no longer awaiting assignment.', 'ASSIGNMENT_STALE');
             }
@@ -811,7 +822,7 @@ class ConsultationService
             /** @var Consultation $lockedConsultation */
             $lockedConsultation = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
 
-            if ($lockedOffer->status !== 'offered' || $lockedConsultation->status !== 'offer_sent') {
+            if ($lockedConsultation->requiresAdminAssignment() || $lockedOffer->status !== 'offered' || $lockedConsultation->status !== 'offer_sent') {
                 throw ApiException::conflict('This offer is no longer valid.', 'OFFER_NO_LONGER_VALID');
             }
 
@@ -1069,6 +1080,9 @@ class ConsultationService
                 || (! $adminClose && ! $this->isParticipant($consultation, $actor))) {
                 throw ApiException::conflict('This consultation is no longer active.', 'CONSULTATION_NOT_ACTIVE');
             }
+            if (! $adminClose && ! $lawyerClose && $consultation->requiresAdminAssignment()) {
+                throw ApiException::conflict('The assigned lawyer or an administrator closes this order.', 'DOCUMENT_DISCUSSION_OPEN');
+            }
             if (! $adminClose && ! $lawyerClose && $documentDiscussion && $consultation->accepted_at?->gt(now()->subDay())) {
                 throw ApiException::conflict('Document discussions stay open for 24 hours.', 'DOCUMENT_DISCUSSION_OPEN');
             }
@@ -1092,7 +1106,7 @@ class ConsultationService
             $this->transition($consultation, 'completed', $adminClose ? 'admin' : 'system', $actor->id, 'active');
 
             if ($consultation->lawyer_profile_id !== null) {
-                if ($consultation->mode === 'instant') {
+                if ($consultation->mode === 'instant' && ! $consultation->requiresAdminAssignment()) {
                     $this->decrementLoad($consultation->lawyer_profile_id);
                 }
                 LawyerProfile::query()->where('id', $consultation->lawyer_profile_id)->increment('total_consultations');
@@ -1158,7 +1172,7 @@ class ConsultationService
             ]);
             $this->transition($locked, 'cancelled', 'system', $actor->id, $from);
 
-            if ($locked->mode === 'instant' && $locked->lawyer_profile_id !== null) {
+            if ($locked->mode === 'instant' && $locked->lawyer_profile_id !== null && ! $locked->requiresAdminAssignment()) {
                 $this->decrementLoad($locked->lawyer_profile_id);
             }
 
@@ -1389,7 +1403,7 @@ class ConsultationService
                     if (! in_array($locked->status, ['accepted', 'active'], true)) {
                         return;
                     }
-                    if ($this->isDocumentSupport($locked) && $locked->accepted_at?->lte(now()->subDay())) {
+                    if (! $locked->requiresAdminAssignment() && $this->isDocumentSupport($locked) && $locked->accepted_at?->lte(now()->subDay())) {
                         $this->completeDiscussion($locked);
 
                         return;
@@ -1469,6 +1483,7 @@ class ConsultationService
     public function retryWaitingAssignments(): void
     {
         Consultation::query()->where('status', 'awaiting_assignment')
+            ->whereNotIn('id', Consultation::query()->manualOrders()->select('id'))
             ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->eachById(fn (Consultation $consultation) => $this->dispatchAssignment($consultation, false));
@@ -1504,6 +1519,7 @@ class ConsultationService
     {
         $stale = Consultation::query()
             ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+            ->whereNotIn('id', Consultation::query()->manualOrders()->select('id'))
             ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(function (Builder $query): void {
                 $query->where('expires_at', '<=', now())
@@ -1863,8 +1879,11 @@ class ConsultationService
     {
         return DB::transaction(function () use ($actor, $consultation, $data, $attachmentId): ConsultationMessage {
             $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if ($consultation->requiresAdminAssignment() && ! $this->isParticipant($consultation,$actor)) {
+                throw ApiException::forbidden();
+            }
             if (in_array($consultation->status, self::TERMINAL_CONSULTATION_STATUSES, true)
-                || ($this->isDocumentSupport($consultation) && $consultation->accepted_at?->lte(now()->subDay()))) {
+                || (! $consultation->requiresAdminAssignment() && $this->isDocumentSupport($consultation) && $consultation->accepted_at?->lte(now()->subDay()))) {
                 throw ApiException::conflict('This discussion is closed.', 'CHAT_CLOSED');
             }
             if ($consultation->consultationType?->code === 'chat') {
@@ -2069,6 +2088,19 @@ class ConsultationService
                 && $this->callbackDeadline($locked)?->isFuture() === false) {
                 throw ApiException::conflict('The callback window has expired.', 'CALLBACK_EXPIRED');
             }
+            if ($locked->requiresAdminAssignment()) {
+                if (! $locked->lawyer_profile_id || ! $this->isParticipant($locked,$actor)) {
+                    throw ApiException::forbidden();
+                }
+                if (($signal['mode'] ?? 'audio') !== 'audio' || $this->currentCallSession($locked)) {
+                    throw ApiException::conflict('Only one order voice call can be open.', 'CALL_NOT_ALLOWED');
+                }
+                $session = $this->inviteLockedCall($actor, $locked, [...$signal, 'mode'=>'audio']);
+                $recipient = $actor->id === $locked->customer_id ? $locked->lawyerProfile->user : $locked->customer;
+                $this->notificationService->notify($recipient,'order.call','Incoming order call',
+                    'Open the order workspace to answer.', ['consultation_id'=>$locked->public_id,'call'=>$session->public_id]);
+                return $session;
+            }
             if ($actor->id !== $locked->lawyerProfile?->user_id) {
                 throw ApiException::forbidden('Only the assigned advocate can start a call.');
             }
@@ -2187,7 +2219,7 @@ class ConsultationService
 
     public function answerCall(User $actor, Consultation $consultation, array $signal = []): CallSession
     {
-        if ($actor->id !== $consultation->customer_id) {
+        if (! $this->isParticipant($consultation, $actor) || (! $consultation->requiresAdminAssignment() && $actor->id !== $consultation->customer_id)) {
             throw ApiException::forbidden();
         }
         $this->assertCallActionAllowed($consultation);
@@ -2196,6 +2228,12 @@ class ConsultationService
             $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
             $this->assertCallActionAllowed($locked);
             $session = $this->activeCallSession($locked, 'No active call invitation.');
+            if (! $this->isParticipant($locked,$actor) || (int) data_get($session->metadata,'initiator_id') === $actor->id) {
+                throw ApiException::forbidden();
+            }
+            if (isset($signal['session_id']) && $signal['session_id'] !== $session->public_id) {
+                throw ApiException::conflict('Call changed.', 'CALL_NOT_ALLOWED');
+            }
             $metadata = $session->metadata ?? [];
             if ($session->status === 'connected' && isset($metadata['answer_sdp']) && $metadata['answer_sdp'] === ($signal['sdp'] ?? null)) {
                 return $session;
@@ -2244,6 +2282,14 @@ class ConsultationService
                 }
                 $current->update(['status' => 'missed', 'ended_at' => now()]);
                 $row->update(['metadata' => array_merge($row->metadata ?? [], ['missed_at' => now()->toIso8601String()])]);
+                if ($row->requiresAdminAssignment()) {
+                    $callee = (int) data_get($current->metadata,'initiator_id') === $row->customer_id ? $row->lawyerProfile?->user : $row->customer;
+                    if ($callee) {
+                        $this->notificationService->notify($callee,'call.missed','Missed order call',
+                            'Open the order workspace to call back.', ['consultation_id'=>$row->public_id]);
+                    }
+                    return;
+                }
                 $this->notificationService->notify($row->customer, 'call.missed', 'Missed consultation call',
                     'Request a callback in Consult.', ['consultation' => $row->public_id]);
             });
@@ -2288,9 +2334,9 @@ class ConsultationService
         ]));
     }
 
-    public function endCall(Consultation $consultation, ?User $actor = null): CallSession
+    public function endCall(Consultation $consultation, ?User $actor = null, ?string $expectedSession = null): CallSession
     {
-        return DB::transaction(function () use ($consultation, $actor): CallSession {
+        return DB::transaction(function () use ($consultation, $actor, $expectedSession): CallSession {
             $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
             if ($actor && ! $this->isParticipant($locked, $actor)) {
                 throw ApiException::forbidden();
@@ -2298,6 +2344,9 @@ class ConsultationService
             $this->assertCallActionAllowed($locked);
 
             $session = $this->activeCallSession($locked, 'No active call session.');
+            if ($expectedSession && $expectedSession !== $session->public_id) {
+                throw ApiException::conflict('Call changed.', 'CALL_NOT_ALLOWED');
+            }
             $endedAt = now();
             $seconds = $session->connected_at === null
                 ? 0

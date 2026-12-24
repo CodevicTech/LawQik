@@ -63,7 +63,7 @@ class CallController extends Controller
                 ->where('customer_id', $request->user()->id)
                 ->whereIn('status', ['accepted', 'active']))
             ->with('consultation.lawyerProfile.user')->latest('id')->first();
-        if (! $call || empty($call->metadata['offer_sdp'])
+        if (! $call || $call->consultation->requiresAdminAssignment() || empty($call->metadata['offer_sdp'])
             || ($call->metadata['invited_at'] ?? 0) < now()->subSeconds(90)->timestamp
             || ($call->metadata['initiator_id'] ?? null) !== $call->consultation->lawyerProfile?->user_id) {
             return ApiResponse::success([]);
@@ -142,6 +142,7 @@ class CallController extends Controller
         $signal = $request->validate([
             'sdp' => ['required', 'string', 'max:50000'],
             'type' => ['sometimes', 'string', 'in:answer'],
+            'session_id' => ['sometimes','string','max:80'],
         ]);
         $session = $this->consultationService->answerCall(
             $request->user(),
@@ -174,7 +175,7 @@ class CallController extends Controller
     public function end(Request $request, Consultation $consultation): JsonResponse
     {
         $this->assertParticipant($request, $consultation);
-        $session = $this->consultationService->endCall($consultation, $request->user());
+        $session = $this->consultationService->endCall($consultation, $request->user(), $request->input('session_id'));
 
         return ApiResponse::success($this->serializeSession($session), 'Call ended.');
     }
@@ -245,6 +246,7 @@ class CallController extends Controller
             'offer_sdp' => data_get($session->metadata ?? [], 'offer_sdp'),
             'answer_sdp' => data_get($session->metadata ?? [], 'answer_sdp'),
             'initiator_id' => data_get($session->metadata ?? [], 'initiator_id'),
+            'outgoing' => (int) data_get($session->metadata,'initiator_id') === request()->user()->id,
         ];
     }
 }

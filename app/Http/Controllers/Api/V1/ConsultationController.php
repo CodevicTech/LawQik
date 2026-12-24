@@ -325,7 +325,10 @@ class ConsultationController extends Controller
         $file = Attachment::query()->where('attachable_type', Consultation::class)
             ->where('attachable_id', $consultation->id)->whereKey($attachment)->firstOrFail();
         abort_unless(
-            $file->uploaded_by === auth()->id() || $consultation->messages()->where('attachment_id', $file->id)->exists(),
+            $file->uploaded_by === auth()->id()
+                || ($consultation->requiresAdminAssignment() && $file->purpose === 'document_support'
+                    && $file->uploaded_by === $consultation->customer_id && $consultation->lawyerProfile?->user_id === auth()->id())
+                || $consultation->messages()->where('attachment_id', $file->id)->exists(),
             404,
         );
 
@@ -338,7 +341,9 @@ class ConsultationController extends Controller
         $visible = $consultation->messages()->whereNotNull('attachment_id')->select('attachment_id');
         $files = Attachment::query()->where('attachable_type', Consultation::class)
             ->where('attachable_id', $consultation->id)
-            ->where(fn ($query) => $query->where('uploaded_by', auth()->id())->orWhereIn('id', $visible))
+            ->where(fn ($query) => $query->where('uploaded_by', auth()->id())->orWhereIn('id', $visible)
+                ->when($consultation->requiresAdminAssignment() && $consultation->lawyerProfile?->user_id === auth()->id(),
+                    fn ($q) => $q->orWhere(fn ($file) => $file->where('uploaded_by',$consultation->customer_id)->where('purpose','document_support'))))
             ->latest('id')->get()->map->only(['id', 'purpose', 'original_file_name', 'created_at']);
 
         return ApiResponse::success($files);

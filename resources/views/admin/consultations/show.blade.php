@@ -84,6 +84,9 @@
 
         <div class="col-lg-4">
             <div class="admin-card p-3 mb-3">
+                @if($consultation->requiresAdminAssignment())
+                    @include('admin.partials.assign-order')
+                @else
                 <h6 class="fw-bold mb-3">{{ $consultation->lawyer_profile_id ? 'Replace lawyer' : 'Assign lawyer' }}</h6>
                 <form method="POST" action="{{ route('admin.consultations.reassign', $consultation) }}">
                     @csrf
@@ -95,6 +98,7 @@
                     </select>
                     <button class="btn btn-outline-navy w-100" data-confirm="Save this lawyer assignment?">Save assignment</button>
                 </form>
+                @endif
             </div>
 
             <div class="admin-card p-3 mb-3">
