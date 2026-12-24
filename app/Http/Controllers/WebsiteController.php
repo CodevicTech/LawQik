@@ -278,6 +278,7 @@ class WebsiteController extends Controller
         $profile = LawyerProfile::query()
             ->where('verification_status', 'approved')
             ->where('is_active', true)
+            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
             ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
             ->withCount('publishedReviews as reviews_count')
             ->findOrFail($lawyer);

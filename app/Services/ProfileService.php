@@ -164,6 +164,7 @@ class ProfileService
             ->withCount('publishedReviews as reviews_count')
             ->where('verification_status', 'approved')
             ->where('is_active', true)
+            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
             ->when(data_get($filters, 'court'), fn ($query, $court) => $query->whereJsonContains('practice_courts', $court))
             ->when(data_get($filters, 'high_court'), fn ($query, $name) => $query->where('high_court', $name))
             ->when(data_get($filters, 'subcategory_id'), fn ($query, $id) => $query->whereHas('expertise', fn ($q) => $q->where('subcategory_id', $id)->where('is_active', true)))

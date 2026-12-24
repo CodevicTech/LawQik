@@ -68,6 +68,7 @@ class DiscoveryController extends Controller
         $profiles = LawyerProfile::query()
             ->whereIn('id', DB::table('saved_lawyers')->select('lawyer_profile_id')->where('user_id', $request->user()->id))
             ->where('verification_status', 'approved')->where('is_active', true)
+            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
             ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
             ->withCount(['publishedReviews as reviews_count'])->orderBy('display_name')->get();
 
@@ -117,7 +118,9 @@ class DiscoveryController extends Controller
             throw ApiException::notFound('Lawyer profile not found.');
         }
 
-        $profile = LawyerProfile::query()->find((int) $lawyer);
+        $profile = LawyerProfile::query()
+            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
+            ->find((int) $lawyer);
         if ($profile === null || $profile->verification_status !== 'approved' || ! $profile->is_active) {
             throw ApiException::notFound('Lawyer profile not found.');
         }

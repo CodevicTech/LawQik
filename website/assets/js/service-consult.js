@@ -46,6 +46,7 @@
 
     const state = {
       packages: [],
+      loadingPackages: true,
       catalog: null,
       typeCode: ['chat', 'voice', 'video'].includes(queryParam('type')) ? queryParam('type') : 'chat',
       duration: 15,
@@ -88,6 +89,10 @@
     /* ----------------------------- Tiles ----------------------------- */
     function renderTypeTiles() {
       if (!typeTiles) return;
+      if (state.loadingPackages) {
+        typeTiles.innerHTML = '<p role="status" style="grid-column:1/-1">Loading consultation prices…</p>';
+        return;
+      }
       if (!state.packages.length) {
         typeTiles.innerHTML = `<div class="notice notice-warning" style="grid-column:1/-1">${icon('alert-circle')}<span>Consultation packages could not be loaded. Please refresh the page.</span></div>`;
         return;
@@ -169,12 +174,12 @@
       const loggedIn = Auth.isLoggedIn();
 
       if (!loggedIn) {
-        const priceLabel = pkgPrice !== null ? esc(money(pkgPrice, cur)) : 'Sign in to view fee';
-        const totalLabel = pkgPrice !== null ? `${esc(money(pkgPrice, cur))} + GST` : 'Sign in to view fee';
+        const priceLabel = pkgPrice !== null ? esc(money(pkgPrice, cur)) : (state.loadingPackages ? 'Loading price…' : 'Price unavailable');
+        const totalLabel = pkgPrice !== null ? `${esc(money(pkgPrice, cur))} + GST` : (state.loadingPackages ? 'Loading price…' : 'Price unavailable');
         priceBox.innerHTML = `
           <div class="price-line"><span>${esc(typeName(state.typeCode))} &middot; ${state.duration} minutes</span><span>${priceLabel}</span></div>
           <div class="price-line"><span>GST</span><span>Shown before payment</span></div>
-          <div class="price-line is-total"><span>Total with GST</span><strong>${totalLabel}</strong></div>
+          <div class="price-line is-total"><span>Estimated price</span><strong>${totalLabel}</strong></div>
           <p class="hint" style="margin:8px 0 0">Sign in or create a free account to see the exact fee, GST and any eligible coupon before you pay.</p>`;
         return;
       }
@@ -367,6 +372,7 @@
       api.get('/consultation-packages', { auth: false }).catch(() => null),
       loadCatalog().catch(() => null),
     ]).then(([packages, catalog]) => {
+      state.loadingPackages = false;
       state.packages = Array.isArray(packages) ? packages : [];
       state.catalog = catalog;
       renderTypeTiles();
