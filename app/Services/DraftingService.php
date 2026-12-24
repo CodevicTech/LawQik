@@ -15,7 +15,6 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 class DraftingService
@@ -154,7 +153,7 @@ class DraftingService
         }
 
         $path = sprintf('users/%d/drafts/%s/ai-v1.txt', $order->user_id, $order->public_id);
-        Storage::disk((string) config('document.disk', 'private'))->put($path, $content, 'private');
+        $path = app(CloudinaryStorage::class)->writeText($path, $content);
 
         DB::transaction(function () use ($order, $path, $generated): void {
             DraftingVersion::query()->create([
@@ -258,7 +257,7 @@ class DraftingService
             $nextNumber = (int) $locked->versions()->max('version_number') + 1;
             $path = sprintf('users/%d/drafts/%s/lawyer-v%d.txt', $locked->user_id, $locked->public_id, $nextNumber);
 
-            Storage::disk((string) config('document.disk', 'private'))->put($path, $content, 'private');
+            $path = app(CloudinaryStorage::class)->writeText($path, $content);
 
             $version = DraftingVersion::query()->create([
                 'order_id' => $locked->id,
@@ -356,15 +355,15 @@ class DraftingService
         }
 
         $path = (string) $version->content_path;
-        $disk = Storage::disk((string) config('document.disk', 'private'));
+        $text = app(CloudinaryStorage::class)->read($path);
 
-        if (! $disk->exists($path)) {
+        if ($text === null) {
             throw ApiException::notFound('The approved draft is no longer available.');
         }
 
         return [
             'version' => $version,
-            'content' => (string) $disk->get($path),
+            'content' => $text,
         ];
     }
 

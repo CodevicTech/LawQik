@@ -26,7 +26,11 @@ class DocumentService
         $checksum = hash_file('sha256', $file->getRealPath());
 
         return DB::transaction(function () use ($user, $file, $purpose, $metadata, $disk, $path, $checksum): Attachment {
-            Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path), 'private');
+            if (CloudinaryStorage::enabled()) {
+                $path = app(CloudinaryStorage::class)->uploadPrivate($file->get());
+            } elseif (! Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path), 'private')) {
+                throw ApiException::unavailable('The document could not be stored.');
+            }
 
             return Attachment::query()->create([
                 'attachable_type' => $metadata['attachable_type'] ?? null,
@@ -55,6 +59,9 @@ class DocumentService
 
     public function download(Attachment $attachment)
     {
+        if (CloudinaryStorage::remote($attachment->disk_path)) {
+            return app(CloudinaryStorage::class)->download($attachment->disk_path, $attachment->original_file_name);
+        }
         if (! Storage::disk((string) config('document.disk', 'private'))->exists($attachment->disk_path)) {
             throw ApiException::notFound('The requested document no longer exists.');
         }
@@ -68,7 +75,7 @@ class DocumentService
     public function delete(Attachment $attachment): void
     {
         DB::transaction(function () use ($attachment): void {
-            Storage::disk((string) config('document.disk', 'private'))->delete($attachment->disk_path);
+            app(CloudinaryStorage::class)->remove($attachment->disk_path);
             $attachment->delete();
         });
     }

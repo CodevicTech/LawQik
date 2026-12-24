@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Attachment;
 use App\Models\User;
+use App\Services\CloudinaryStorage;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,11 @@ class ProfileIdentityController extends Controller
 {
     public function photo(Attachment $attachment): StreamedResponse
     {
-        abort_unless($attachment->purpose === 'client_profile_photo', 404);
+        abort_unless($attachment->purpose === 'client_profile_photo' && in_array($attachment->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+
+        if (CloudinaryStorage::remote($attachment->disk_path)) {
+            return app(CloudinaryStorage::class)->download($attachment->disk_path, 'profile-photo', $attachment->mime_type);
+        }
 
         return Storage::disk('local')->response($attachment->disk_path, null, [
             'Content-Type' => $attachment->mime_type,
@@ -36,7 +41,7 @@ class ProfileIdentityController extends Controller
     {
         $request->validate(['photo' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096']]);
         $file = $request->file('photo');
-        $path = $file->store('profile-photos', 'local');
+        $path = CloudinaryStorage::enabled() ? app(CloudinaryStorage::class)->uploadPrivate($file->get()) : $file->store('profile-photos', 'local');
         if (! $path) {
             return ApiResponse::error('PHOTO_FAILED', 'Could not store your photo.', [], 503);
         }
@@ -66,11 +71,11 @@ class ProfileIdentityController extends Controller
                 return null;
             });
         } catch (Throwable $error) {
-            Storage::disk('local')->delete($path);
+            app(CloudinaryStorage::class)->remove($path, 'local');
             throw $error;
         }
         if ($oldPath) {
-            Storage::disk('local')->delete($oldPath);
+            app(CloudinaryStorage::class)->remove($oldPath, 'local');
         }
 
         return ApiResponse::success(null, 'Photo saved.');

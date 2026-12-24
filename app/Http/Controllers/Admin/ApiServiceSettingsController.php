@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateApiServiceSettingsRequest;
 use App\Services\ApiServiceSettingsService;
+use App\Services\CloudinaryStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -36,6 +37,33 @@ class ApiServiceSettingsController extends Controller
             }
         }
 
+        if (isset($settings['settings']['object_cloud'])) {
+            $driver = $values['object_cloud.driver'] ?? config('services.cloudinary.driver');
+            if ($driver === 'cloudinary' || $request->input('cloudinary_check') === '1') {
+                $original = config('services.cloudinary', []);
+                $candidate = $original;
+                foreach (['cloud', 'key', 'secret'] as $field) {
+                    $value = $values['object_cloud.cloudinary_'.$field] ?? null;
+                    if (filled($value)) {
+                        $candidate[$field] = trim($value);
+                    }
+                    if (($field === 'cloud' && array_key_exists('object_cloud.cloudinary_cloud', $values) && ! filled($value)) || empty($candidate[$field])) {
+                        return back()->withErrors(['object_cloud' => 'Enter your Cloudinary cloud name, API key and API secret.']);
+                    }
+                }
+                try {
+                    config(['services.cloudinary' => $candidate]);
+                    app(CloudinaryStorage::class)->check();
+                } catch (\Throwable) {
+                    return back()->withErrors(['object_cloud' => 'Cloudinary could not upload, read and remove a private test file. Check the cloud name, credentials and authenticated raw uploads. Settings were not changed.']);
+                } finally {
+                    config(['services.cloudinary' => $original]);
+                }
+                if ($request->input('cloudinary_check') === '1') {
+                    return back()->with('success', 'Cloudinary upload, download and deletion verified. No settings were changed.');
+                }
+            }
+        }
         if (isset($settings['settings']['payments'])) {
             $mode = $values['payments.cashfree_mode'] ?? config('payment.gateways.cashfree.mode');
             if (($values['payments.default_gateway'] ?? config('payment.default_gateway')) === 'cashfree') {

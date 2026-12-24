@@ -16,7 +16,6 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 class DocumentAnalysisService
@@ -197,7 +196,7 @@ class DocumentAnalysisService
             $order->user_id,
             $order->public_id,
         );
-        Storage::disk((string) config('document.disk', 'private'))->put($path, $extraction['text'], 'private');
+        $path = app(CloudinaryStorage::class)->writeText($path, $extraction['text']);
 
         AiUsageLog::query()->create([
             'user_id' => $order->user_id,
@@ -353,7 +352,7 @@ class DocumentAnalysisService
         }
 
         if ($result->extracted_text_path) {
-            Storage::disk((string) config('document.disk', 'private'))->delete($result->extracted_text_path);
+            app(CloudinaryStorage::class)->remove($result->extracted_text_path);
         }
 
         $result->update([

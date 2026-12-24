@@ -64,6 +64,7 @@ class DraftingTest extends AdminTestCase
         $customer = $this->userWithRoles(['customer']);
         $lawyer = $this->userWithRoles(['lawyer'], ['email' => 'draft-lawyer@example.test']);
         $order = $this->paidOrder($customer);
+        $order->update(['assigned_lawyer_id' => $lawyer->id]);
         $aiVersion = $order->fresh()->versions()->firstOrFail();
 
         $this->actingAs($lawyer, 'sanctum')
@@ -79,6 +80,7 @@ class DraftingTest extends AdminTestCase
         $lawyer = $this->userWithRoles(['lawyer'], ['email' => 'draft-approver@example.test']);
         $otherLawyer = $this->userWithRoles(['lawyer'], ['email' => 'draft-other@example.test']);
         $order = $this->paidOrder($customer);
+        $order->update(['assigned_lawyer_id' => $lawyer->id]);
 
         $this->actingAs($lawyer, 'sanctum')
             ->withHeaders($this->idempotencyHeader())

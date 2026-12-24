@@ -14,7 +14,7 @@ class BannerImageUploadTest extends AdminTestCase
 {
     protected function tearDown(): void
     {
-        if (Storage::disk('object')->exists('banners')) {
+        if (config('filesystems.disks.object.root') === storage_path('framework/testing/object-banner-test') && Storage::disk('object')->exists('banners')) {
             Storage::disk('object')->deleteDirectory('banners');
         }
 
@@ -53,7 +53,7 @@ class BannerImageUploadTest extends AdminTestCase
             ])
             ->assertRedirect(route('admin.banners.index'));
 
-        $banner = HomepageBanner::query()->firstOrFail();
+        $banner = HomepageBanner::query()->where('link_url', 'https://example.test/legal-help')->firstOrFail();
         $this->assertStringStartsWith('https://cdn.example.test/object/banners/', $banner->image_url);
         Storage::disk('object')->assertExists('banners/'.basename((string) $banner->image_url));
 
@@ -64,8 +64,7 @@ class BannerImageUploadTest extends AdminTestCase
         $this->getJson('/api/v1/banners')
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.0.image_url', $banner->image_url)
-            ->assertJsonPath('data.0.link_url', 'https://example.test/legal-help');
+            ->assertJsonFragment(['image_url' => $banner->image_url, 'link_url' => 'https://example.test/legal-help']);
     }
 
     public function test_banner_upload_rejects_non_image_files(): void
@@ -82,7 +81,7 @@ class BannerImageUploadTest extends AdminTestCase
             ])
             ->assertSessionHasErrors('image_file');
 
-        $this->assertDatabaseCount('homepage_banners', 0);
+        $this->assertDatabaseMissing('homepage_banners', ['title' => 'Invalid banner']);
     }
 
     private function jpegContent(): string

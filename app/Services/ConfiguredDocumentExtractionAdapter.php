@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Models\Attachment;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 
 class ConfiguredDocumentExtractionAdapter implements DocumentExtractionAdapter
 {
@@ -24,15 +23,15 @@ class ConfiguredDocumentExtractionAdapter implements DocumentExtractionAdapter
             return $this->failed('Text extraction is not configured for this document. No analysis was generated.');
         }
 
-        $disk = (string) config('document.disk', 'private');
+        $bytes = app(CloudinaryStorage::class)->read($attachment->disk_path);
 
-        if (! Storage::disk($disk)->exists($attachment->disk_path)) {
+        if ($bytes === null) {
             return $this->failed('The uploaded document no longer exists.');
         }
 
         $response = Http::withToken($apiKey)
             ->timeout((int) config('document_analysis.timeout_seconds', 60))
-            ->attach('file', Storage::disk($disk)->get($attachment->disk_path), $attachment->original_file_name)
+            ->attach('file', $bytes, $attachment->original_file_name)
             ->post($url);
 
         if (! $response->successful()) {

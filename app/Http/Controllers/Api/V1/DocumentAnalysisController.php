@@ -15,13 +15,13 @@ use App\Http\Resources\PaymentResource;
 use App\Http\Resources\ServiceOrderResource;
 use App\Models\Attachment;
 use App\Models\DocumentAnalysisOrder;
+use App\Services\CloudinaryStorage;
 use App\Services\DocumentAnalysisService;
 use App\Services\DocumentService;
 use App\Services\ServiceFeeService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentAnalysisController extends Controller
@@ -119,14 +119,14 @@ class DocumentAnalysisController extends Controller
             abort(404);
         }
 
-        $disk = Storage::disk((string) config('document.disk', 'private'));
+        $text = app(CloudinaryStorage::class)->read($result->extracted_text_path);
 
-        if (! $disk->exists($result->extracted_text_path)) {
+        if ($text === null) {
             abort(404);
         }
 
-        return response()->streamDownload(function () use ($disk, $result): void {
-            echo $disk->get($result->extracted_text_path);
+        return response()->streamDownload(function () use ($text): void {
+            echo $text;
         }, 'analysis-'.$order->public_id.'.txt', ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 

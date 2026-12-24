@@ -17,6 +17,14 @@
                         <span class="badge badge-admin badge-info">{{ count($items) }} setting(s)</span>
                     </div>
 
+                    @if ($group === 'object_cloud')
+                        <div class="alert alert-info small">
+                            <strong>Cloudinary storage</strong>
+                            <p class="mb-1">Select Cloudinary and enter your credentials. Saving tests a private upload, download and deletion before switching. Public images use Cloudinary URLs. Legal files are encrypted.</p>
+                            Only new uploads move to Cloudinary. Keep the original cloud credentials and LawQik application key available for existing files.
+                        </div>
+                        @error('object_cloud')<div class="alert alert-danger">{{ $message }}</div>@enderror
+                    @endif
                     @if ($group === 'payments')
                         <div class="alert alert-info small text-break">
                             <strong>Cashfree payment setup</strong>
@@ -41,8 +49,8 @@
                                         name="settings[push][firebase_account]"
                                         autocomplete="off" spellcheck="false"
                                         placeholder="{{ $setting['configured'] ? 'Leave blank to keep current credentials' : 'Paste the Firebase service account JSON' }}"></textarea>
-                                @elseif ($group === 'payments' && !empty($setting['options']))
-                                    <select class="form-select" id="setting-{{ $loop->parent->index }}-{{ $loop->index }}" name="settings[payments][{{ $setting['field'] }}]">
+                                @elseif (in_array($group,['payments','object_cloud']) && !empty($setting['options']))
+                                    <select class="form-select" id="setting-{{ $loop->parent->index }}-{{ $loop->index }}" name="settings[{{ $group }}][{{ $setting['field'] }}]">
                                         @foreach($setting['options'] as $option)
                                             <option value="{{ $option }}" @selected($setting['display_value']===$option)>{{ ucfirst($option) }}</option>
                                         @endforeach
@@ -82,6 +90,9 @@
                         @endforeach
 
                         <button class="btn btn-gold">Save {{ str_replace('_', ' ', $group) }} settings</button>
+                        @if($group==='object_cloud')
+                            <button class="btn btn-outline-navy mt-2" type="submit" name="cloudinary_check" value="1">Test Cloudinary without saving</button>
+                        @endif
                     </form>
                 </div>
             </div>

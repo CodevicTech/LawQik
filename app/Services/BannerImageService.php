@@ -21,14 +21,18 @@ class BannerImageService
             ]);
         }
 
-        $path = Storage::disk('object')->putFile('banners', $file, 'public');
+        if (CloudinaryStorage::enabled()) {
+            [$path,$url] = app(CloudinaryStorage::class)->publicImage($file);
+        } else {
+            $path = Storage::disk('object')->putFile('banners', $file, 'public');
 
-        if (! is_string($path) || $path === '') {
-            throw ApiException::badRequest('The banner image could not be stored.');
+            if (! is_string($path) || $path === '') {
+                throw ApiException::badRequest('The banner image could not be stored.');
+            }
+
+            $url = (string) Storage::disk('object')->url($path);
+
         }
-
-        $url = (string) Storage::disk('object')->url($path);
-
         $this->auditService->record(
             'banner.image.uploaded',
             'homepage_banners',

@@ -32,6 +32,7 @@ class UpdateApiServiceSettingsRequest extends FormRequest
         }
 
         $rules['settings.object_cloud.driver'] = ['sometimes', 'nullable', Rule::in($service->definitions()['object_cloud.driver']['options'])];
+        $rules['settings.object_cloud.cloudinary_cloud'] = ['sometimes', 'nullable', 'regex:/^[a-zA-Z0-9_-]{1,128}$/D'];
         $rules['settings.otp.sms_endpoint'] = ['sometimes', 'nullable', 'url:https', 'max:2000'];
 
         $rules['settings.push.firebase_project'] = ['sometimes', 'nullable', 'regex:/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/'];

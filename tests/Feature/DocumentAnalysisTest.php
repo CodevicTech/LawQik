@@ -161,7 +161,11 @@ class DocumentAnalysisTest extends AdminTestCase
         $customer = $this->userWithRoles(['customer']);
         $lawyer = $this->userWithRoles(['lawyer'], ['email' => 'review-lawyer@example.test']);
         $otherLawyer = $this->userWithRoles(['lawyer'], ['email' => 'other-lawyer@example.test']);
-        $order = $this->paidOrder($customer);
+        $order = $this->paidOrder($customer, true);
+        $this->actingAs($otherLawyer, 'sanctum')
+            ->postJson('/api/v1/document-analysis/orders/'.$order->public_id.'/review', [])
+            ->assertForbidden();
+        $order->update(['assigned_lawyer_id' => $otherLawyer->id]);
 
         $this->assertSame(false, (bool) $order->fresh()->result->metadata['advocate_approved']);
 
@@ -246,6 +250,10 @@ class DocumentAnalysisTest extends AdminTestCase
         $this->paidOrder($customer);
 
         $this->assertSame(1, DocumentAnalysisOrder::query()->where('lawyer_review_requested', true)->count());
+        $this->actingAs($lawyer, 'sanctum')
+            ->getJson('/api/v1/document-analysis/lawyer/queue')
+            ->assertOk()->assertJsonCount(0, 'data.data');
+        $reviewRequested->update(['assigned_lawyer_id' => $lawyer->id]);
 
         $this->actingAs($lawyer, 'sanctum')
             ->getJson('/api/v1/document-analysis/lawyer/queue')
