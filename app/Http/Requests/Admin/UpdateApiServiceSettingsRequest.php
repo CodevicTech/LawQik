@@ -38,6 +38,9 @@ class UpdateApiServiceSettingsRequest extends FormRequest
         $rules['settings.push.firebase_account'] = ['sometimes', 'nullable', 'json', 'max:16000'];
         $rules['settings.push.delivery'] = ['sometimes', 'required', Rule::in(['disabled', 'enabled'])];
 
+        $rules['settings.payments.default_gateway'] = ['sometimes', 'required', Rule::in($service->definitions()['payments.default_gateway']['options'])];
+        $rules['settings.payments.cashfree_mode'] = ['sometimes', 'required', Rule::in(['production', 'sandbox'])];
+
         return $rules;
     }
 }

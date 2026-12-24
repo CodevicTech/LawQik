@@ -51,7 +51,9 @@ class PaymentWebhookTest extends TestCase
         $this->assertSame(1, (int) $event->attempts);
         $this->assertSame('payment.captured', $event->event_type);
         $this->assertSame('captured', $payment->fresh()->status);
-        $this->assertSame('accepted', $consultation->fresh()->status);
+        // Payment dispatches the selected lawyer's offer. Only the lawyer can accept it.
+        $this->assertSame('offer_sent', $consultation->fresh()->status);
+        $this->assertSame(1, $consultation->offers()->where('status', 'offered')->count());
         $this->assertDatabaseCount('ledger_entries', 4);
 
         $this->postWebhook($payload)
@@ -111,7 +113,9 @@ class PaymentWebhookTest extends TestCase
         $this->assertSame('processed', $event->status);
         $this->assertNull($event->error);
         $this->assertSame('captured', $payment->fresh()->status);
-        $this->assertSame('accepted', $consultation->fresh()->status);
+        // Payment dispatches the selected lawyer's offer. Only the lawyer can accept it.
+        $this->assertSame('offer_sent', $consultation->fresh()->status);
+        $this->assertSame(1, $consultation->offers()->where('status', 'offered')->count());
         $this->assertDatabaseCount('ledger_entries', 4);
         $this->assertDatabaseCount('payment_transactions', 1);
         $this->assertDatabaseHas('payment_transactions', [

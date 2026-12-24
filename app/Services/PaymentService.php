@@ -9,6 +9,7 @@ use App\Models\Attachment;
 use App\Models\Consultation;
 use App\Models\Dispute;
 use App\Models\Invoice;
+use App\Models\LawyerPresence;
 use App\Models\Payment;
 use App\Models\PaymentTransaction;
 use App\Models\PromotionalOffer;
@@ -297,8 +298,12 @@ class PaymentService
         }
 
         $gateway = $this->paymentManager->gateway($payment->provider);
+        if ($payment->provider === 'cashfree' && in_array($payment->status, self::NON_CAPTURABLE_STATUSES, true)) {
+            return $payment;
+        }
         $result = $gateway->verify([
-            'provider_order_id' => $data['provider_order_id'] ?? $payment->provider_order_id,
+            'amount_minor' => $payment->total_minor, 'currency' => $payment->currency,
+            'provider_order_id' => $payment->provider === 'cashfree' ? $payment->provider_order_id : ($data['provider_order_id'] ?? $payment->provider_order_id),
             'provider_payment_id' => $data['provider_payment_id'] ?? $payment->provider_payment_id,
             'signature' => $data['signature'] ?? null,
         ]);
@@ -330,6 +335,15 @@ class PaymentService
         }
 
         return DB::transaction(function () use ($payment, $raw, $providerPaymentId): Payment {
+            if ($payment->provider === 'cashfree') {
+                $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+                if (in_array($payment->status, self::NON_CAPTURABLE_STATUSES, true)) {
+                    return $payment;
+                }
+                if (($raw['order_id'] ?? null) !== $payment->provider_order_id || ! $providerPaymentId) {
+                    throw ApiException::conflict('Cashfree payment verification required.');
+                }
+            }
             $payment->update([
                 'status' => 'captured',
                 'captured_at' => now(),
@@ -521,13 +535,13 @@ class PaymentService
                 (string) $payment->provider_payment_id,
                 $amountMinor,
                 $payment->currency,
-                $refund->public_id,
+                $payment->provider === 'cashfree' ? ($refunded.'_'.$amountMinor.'_'.$reason) : $refund->public_id,
             );
 
             $refund->update([
                 'status' => $result['status'],
                 'provider_refund_id' => $result['provider_refund_id'],
-                'processed_at' => now(),
+                'processed_at' => $result['status'] === 'completed' ? now() : null,
             ]);
 
             PaymentTransaction::query()->create([
@@ -535,63 +549,92 @@ class PaymentService
                 'type' => 'refund',
                 'amount_minor' => $amountMinor,
                 'currency' => $payment->currency,
-                'provider_transaction_id' => $result['provider_refund_id'],
+                'provider_transaction_id' => $payment->provider === 'cashfree' && $result['status'] === 'processing' ? 'pending_'.$result['provider_refund_id'] : $result['provider_refund_id'],
                 'status' => $result['status'] === 'completed' ? 'success' : 'pending',
                 'payload' => $result['raw'],
             ]);
 
-            $totalRefunded = (int) Refund::query()
-                ->where('payment_id', $payment->id)
-                ->whereIn('status', ['processing', 'completed'])
-                ->sum('amount_minor');
-
-            $payment->update([
-                'status' => $totalRefunded >= (int) $payment->total_minor ? 'refunded' : 'partially_refunded',
-            ]);
-
-            $this->ledgerService->postRefund($refund->fresh());
-
-            if ($payment->status === 'refunded') {
-                if ($payment->consultation_id !== null) {
-                    $booking = Consultation::query()
-                        ->whereKey($payment->consultation_id)
-                        ->whereNotIn('status', [
-                            'assignment_failed',
-                            'completed',
-                            'cancelled',
-                            'canceled',
-                            'rejected',
-                            'expired',
-                            'ended',
-                            'refunded',
-                        ])
-                        ->first();
-                    if ($booking !== null) {
-                        if ($this->consultationService->currentCallSession($booking) !== null) {
-                            $this->consultationService->endCall($booking);
-                        }
-                        if ($booking->mode === 'instant' && in_array($booking->status, ['accepted', 'active'], true)) {
-                            \App\Models\LawyerPresence::query()->where('lawyer_profile_id', $booking->lawyer_profile_id)
-                                ->where('current_load', '>', 0)->decrement('current_load');
-                        }
-                        $from = $booking->status;
-                        $this->consultationService->transition($booking, 'refunded', 'system', $actor?->id, $from);
-                        $this->consultationService->publishStatus($booking, $from, 'refunded');
-                    }
-                } elseif ($payment->service_order_id !== null) {
-                    $this->serviceOrderService->markRefunded($payment->serviceOrder);
-                }
+            if ($payment->provider !== 'cashfree' || $result['status'] === 'completed') {
+                $this->settleRefund($payment, $refund, $actor);
             }
 
-            $this->notificationService->notify(
-                $payment->customer,
-                'refund.completed',
-                'Refund processed',
-                'Your refund has been processed.',
-                ['refund_public_id' => $refund->public_id],
-            );
-
             return $refund->fresh();
+        });
+    }
+
+    private function settleRefund(Payment $payment, Refund $refund, ?User $actor): void
+    {
+        $totalRefunded = (int) Refund::query()
+            ->where('payment_id', $payment->id)
+            ->whereIn('status', $payment->provider === 'cashfree' ? ['completed'] : ['processing', 'completed'])
+            ->sum('amount_minor');
+
+        $payment->update([
+            'status' => $totalRefunded >= (int) $payment->total_minor ? 'refunded' : 'partially_refunded',
+        ]);
+
+        $this->ledgerService->postRefund($refund->fresh());
+
+        if ($payment->status === 'refunded') {
+            if ($payment->consultation_id !== null) {
+                $booking = Consultation::query()
+                    ->whereKey($payment->consultation_id)
+                    ->whereNotIn('status', [
+                        'assignment_failed',
+                        'completed',
+                        'cancelled',
+                        'canceled',
+                        'rejected',
+                        'expired',
+                        'ended',
+                        'refunded',
+                    ])
+                    ->first();
+                if ($booking !== null) {
+                    if ($this->consultationService->currentCallSession($booking) !== null) {
+                        $this->consultationService->endCall($booking);
+                    }
+                    if ($booking->mode === 'instant' && in_array($booking->status, ['accepted', 'active'], true)) {
+                        LawyerPresence::query()->where('lawyer_profile_id', $booking->lawyer_profile_id)
+                            ->where('current_load', '>', 0)->decrement('current_load');
+                    }
+                    $from = $booking->status;
+                    $this->consultationService->transition($booking, 'refunded', 'system', $actor?->id, $from);
+                    $this->consultationService->publishStatus($booking, $from, 'refunded');
+                }
+            } elseif ($payment->service_order_id !== null) {
+                $this->serviceOrderService->markRefunded($payment->serviceOrder);
+            }
+        }
+
+        $this->notificationService->notify(
+            $payment->customer,
+            'refund.completed',
+            'Refund processed',
+            'Your refund has been processed.',
+            ['refund_public_id' => $refund->public_id],
+        );
+
+    }
+
+    private function cashfreeRefund(Payment $payment, array $payload, bool $success): void
+    {
+        DB::transaction(function () use ($payment, $payload, $success) {
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            $refund = Refund::where('payment_id', $payment->id)->where('provider_refund_id', $payload['provider_refund_id'])->lockForUpdate()->firstOrFail();
+            if ($refund->status !== 'processing') {
+                return;
+            }
+            if ((int) round(100 * data_get($payload, 'data.refund_amount', 0)) !== (int) $refund->amount_minor) {
+                throw ApiException::conflict('Cashfree refund amount mismatch.');
+            }
+            $refund->update(['status' => $success ? 'completed' : 'failed', 'processed_at' => now()]);
+            PaymentTransaction::create(['payment_id' => $payment->id, 'type' => 'refund', 'amount_minor' => $refund->amount_minor,
+                'currency' => $payment->currency, 'provider_transaction_id' => $refund->provider_refund_id,
+                'status' => $success ? 'success' : 'failed', 'payload' => ['refund_id' => $refund->provider_refund_id]]);
+            if ($success) {
+                $this->settleRefund($payment, $refund, null);
+            }
         });
     }
 
@@ -606,7 +649,16 @@ class PaymentService
                 throw ApiException::notFound('No matching payment for webhook event.');
             }
 
-            if (str_contains($type, 'chargeback')) {
+            if ($event->provider === 'cashfree') {
+                if (! $event->signature_valid || $payment->provider_order_id !== ($payload['provider_order_id'] ?? null)) {
+                    throw ApiException::badRequest('Invalid Cashfree event.');
+                }
+                if ($type === 'payment.captured') {
+                    $this->verify($payment->customer, $payment, []);
+                } elseif (in_array($type, ['refund.processed', 'refund.failed'], true)) {
+                    $this->cashfreeRefund($payment, $payload, $type === 'refund.processed');
+                }
+            } elseif (str_contains($type, 'chargeback')) {
                 if ($payment->consultation_id !== null) {
                     if (! $payment->consultation->dispute()->exists()) {
                         Dispute::query()->create([

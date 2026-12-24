@@ -27,6 +27,7 @@ return [
         ],
     ],
     'gateways' => [
+        'cashfree' => ['mode' => env('CASHFREE_MODE', 'sandbox'), 'app_id' => env('CASHFREE_APP_ID'), 'secret' => env('CASHFREE_SECRET_KEY')],
         'stripe' => [
             'key' => env('STRIPE_SECRET_KEY'),
             'publishable_key' => env('STRIPE_PUBLISHABLE_KEY'),

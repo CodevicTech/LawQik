@@ -17,6 +17,14 @@
                         <span class="badge badge-admin badge-info">{{ count($items) }} setting(s)</span>
                     </div>
 
+                    @if ($group === 'payments')
+                        <div class="alert alert-info small text-break">
+                            <strong>Cashfree payment setup</strong>
+                            <p class="mb-1">Whitelist your website in Cashfree. Enable payment success and refund status webhooks using API version 2025-01-01. Use this endpoint for both.</p>
+                            <code>{{ secure_url('/api/v1/webhooks/payments/cashfree') }}</code>
+                        </div>
+                        @error('payments')<div class="alert alert-danger">{{ $message }}</div>@enderror
+                    @endif
                     @if ($group === 'smtp')
                         <p class="small text-muted">Select smtp for profile verification. Enter your provider’s host, credentials and approved sender. Use smtp for STARTTLS (usually port 587) or smtps for implicit TLS (usually 465). Codes expire after 10 minutes.</p>
                     @endif
@@ -33,6 +41,12 @@
                                         name="settings[push][firebase_account]"
                                         autocomplete="off" spellcheck="false"
                                         placeholder="{{ $setting['configured'] ? 'Leave blank to keep current credentials' : 'Paste the Firebase service account JSON' }}"></textarea>
+                                @elseif ($group === 'payments' && !empty($setting['options']))
+                                    <select class="form-select" id="setting-{{ $loop->parent->index }}-{{ $loop->index }}" name="settings[payments][{{ $setting['field'] }}]">
+                                        @foreach($setting['options'] as $option)
+                                            <option value="{{ $option }}" @selected($setting['display_value']===$option)>{{ ucfirst($option) }}</option>
+                                        @endforeach
+                                    </select>
                                 @elseif ($setting['secret'])
                                     <input
                                         class="form-control"

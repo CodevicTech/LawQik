@@ -32,6 +32,18 @@ class WebhookController extends Controller
         }
 
         $signatureValid = $this->paymentManager->gateway($provider)->validateSignature($request);
+        if ($provider === 'cashfree') {
+            if (! $signatureValid) {
+                throw ApiException::badRequest('Invalid webhook signature.', 'WEBHOOK_SIGNATURE_INVALID');
+            }
+            if ($parsed['event_type'] === 'ignored') {
+                return ApiResponse::success(['status' => 'ignored']);
+            }
+            $rawBody = '';
+            if (empty($parsed['provider_order_id'])) {
+                throw ApiException::badRequest('Missing Cashfree order.');
+            }
+        }
         $eventType = (string) ($parsed['event_type'] ?? 'unknown');
         $canonicalType = $this->canonicalEventType($eventType);
         $payload = $this->payload($parsed, $rawBody);
@@ -63,7 +75,7 @@ class WebhookController extends Controller
             ->where('event_id', $eventId)
             ->first();
 
-        if ($existing !== null) {
+        if ($existing !== null && ! ($provider === 'cashfree' && $existing->status === 'failed')) {
             if ($existing->status === 'invalid') {
                 throw ApiException::badRequest('Invalid webhook signature.', 'WEBHOOK_SIGNATURE_INVALID');
             }

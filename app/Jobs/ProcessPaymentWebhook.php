@@ -41,6 +41,7 @@ class ProcessPaymentWebhook implements ShouldQueue
             if (WebhookEvent::query()
                 ->where('provider', $this->provider)
                 ->where('event_id', $this->eventId)
+                ->when($this->provider === 'cashfree', fn ($q) => $q->where('status', '!=', 'failed'))
                 ->exists()) {
                 return;
             }
@@ -82,6 +83,10 @@ class ProcessPaymentWebhook implements ShouldQueue
 
     private function record(WebhookEvent $event, string $status, ?string $error = null): void
     {
+        if ($this->provider === 'cashfree') {
+            WebhookEvent::where('provider', $this->provider)->where('event_id', $this->eventId)->where('status', 'failed')
+                ->update(['status' => $status, 'error' => $error, 'processed_at' => now()]);
+        }
         WebhookEvent::query()->firstOrCreate(
             ['provider' => $this->provider, 'event_id' => $this->eventId],
             [

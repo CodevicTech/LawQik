@@ -36,6 +36,18 @@ class ApiServiceSettingsController extends Controller
             }
         }
 
+        if (isset($settings['settings']['payments'])) {
+            $mode = $values['payments.cashfree_mode'] ?? config('payment.gateways.cashfree.mode');
+            if (($values['payments.default_gateway'] ?? config('payment.default_gateway')) === 'cashfree') {
+                $appId = array_key_exists('payments.cashfree_app_id', $values) ? $values['payments.cashfree_app_id'] : config('payment.gateways.cashfree.app_id');
+                if (! filled($appId) || ! (filled($values['payments.cashfree_secret'] ?? null) || filled(config('payment.gateways.cashfree.secret')))) {
+                    return back()->withErrors(['payments' => 'Enter your Cashfree App ID and Secret Key before selecting Cashfree.']);
+                }
+                if (app()->isProduction() && $mode !== 'production') {
+                    return back()->withErrors(['payments' => 'Use live Cashfree credentials and Production mode on the production site.']);
+                }
+            }
+        }
         $this->settings->update($values, $request->user());
 
         return back()->with('success', 'API service settings saved. Secret values remain masked.');

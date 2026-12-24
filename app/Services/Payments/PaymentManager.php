@@ -8,7 +8,7 @@ use App\Exceptions\ApiException;
 
 class PaymentManager
 {
-    public const SUPPORTED_GATEWAYS = ['stripe', 'razorpay', 'manual'];
+    public const SUPPORTED_GATEWAYS = ['stripe', 'razorpay', 'cashfree', 'manual'];
 
     public function isSupported(?string $name): bool
     {
@@ -18,6 +18,7 @@ class PaymentManager
     public function gateway(?string $name = null): PaymentGateway
     {
         return match ($name ?? config('payment.default_gateway', 'stripe')) {
+            'cashfree' => new CashfreePaymentGateway,
             'stripe' => new StripePaymentGateway,
             'razorpay' => new RazorpayPaymentGateway,
             'manual' => new ManualPaymentGateway,

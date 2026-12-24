@@ -234,6 +234,8 @@
               <span><strong>Complete payment (manual gateway)</strong><span>Confirms immediately for testing and demos</span></span>
             </label>
           </div>`;
+      } else if (type === 'cashfree_order') {
+        body = '<div class="method-tile"><span><strong>Cashfree Payments</strong><span>Choose UPI, card or net banking in the secure checkout window.</span></span></div>';
       } else if (type === 'razorpay_order') {
         const methods = [
           ['upi', 'UPI', 'Google Pay, PhonePe, Paytm or any UPI app', 'phone'],
@@ -268,7 +270,7 @@
           </div>`;
       }
 
-      const payable = type === 'manual' || type === 'razorpay_order';
+      const payable = type === 'cashfree_order' || type === 'manual' || type === 'razorpay_order';
       const payLabel =
         type === 'manual'
           ? `Pay ${money(t.total, t.currency)}`
@@ -509,6 +511,35 @@
       verifyPayment({ provider_payment_id: reference });
     }
 
+    async function payCashfree() {
+      if (state.paying) return;
+      state.paying = true;
+      state.payError = '';
+      render();
+      const {order_id, checkout_options} = state.checkout;
+      try {
+        if (!window.Cashfree) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
+        const gateway = window.Cashfree({ mode: checkout_options.mode });
+        const result = await gateway.checkout({
+          paymentSessionId: checkout_options.payment_session_id, redirectTarget: '_modal',
+        });
+        if (result?.error) throw new Error('Checkout interrupted');
+        await verifyPayment({provider_order_id:order_id, provider_payment_id:order_id});
+      } catch {
+        state.paying = false;
+        render();
+        showPayError('Cashfree checkout did not finish. If money was deducted, check your order before retrying.');
+      }
+    }
+
     let razorpayLoading = null;
     function loadRazorpay() {
       if (window.Razorpay) return Promise.resolve(window.Razorpay);
@@ -608,6 +639,7 @@
         payBtn.addEventListener('click', () => {
           const type = (state.checkout && state.checkout.type) || '';
           if (type === 'manual') payManual();
+          else if (type === 'cashfree_order') payCashfree();
           else if (type === 'razorpay_order') payRazorpay();
         });
       }
