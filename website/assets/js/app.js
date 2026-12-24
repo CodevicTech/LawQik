@@ -1048,8 +1048,45 @@
     const name = user ? user.name || 'My account' : '';
     const email = user ? user.email || user.phone_e164 || '' : '';
     const photo = user && user.profile_photo_url ? mediaUrl(user.profile_photo_url) : '';
-    const serviceActive = active === 'services' ? 'is-active' : '';
     const menu = resolvedMenu || buildMenu(null);
+    const groups = [
+      ['lawyers', 'Find a lawyer', [
+        ['Browse all advocates', '/lawyers/'],
+        ['Highest rated', '/lawyers/?sort=rating'],
+        ['Most experienced', '/lawyers/?sort=experience'],
+        ['Search by practice area', '/lawyers/#fCategory'],
+        ['Search by location', '/lawyers/#fState'],
+      ]],
+      ['services', 'Legal services'],
+      ['documents', 'Document review', [
+        ['Review a document', '/services/document-review/'],
+        ['Upload a document', '/services/document-review/#review'],
+        ['Legal drafting', '/services/legal-drafting/'],
+      ]],
+      ['qa', 'Free Q&amp;A', [
+        ['Browse questions and answers', '/qa/'],
+        ['Ask a free question', '/qa/?ask=1'],
+        ['How free Q&amp;A works', '/qa/#qa-faq'],
+      ]],
+      ['resources', 'Legal resources', [
+        ['Legal service guides', '/services/'],
+        ['AI Lawyer', '/services/ai-lawyer/'],
+        ['How it works', '/#how-it-works'],
+        ['Get the LawQik app', '/app/'],
+      ]],
+    ];
+    const links = items => items.map(([label, url]) =>
+      `<a href="${esc(url)}">${esc(label)}</a>`).join('');
+    const primary = groups.map(([key, label, items]) => `
+      <div class="nav-item" id="${key}Nav">
+        <button class="nav-link nav-drop-btn ${active === key ? 'is-active' : ''}" type="button"
+          aria-expanded="false" aria-controls="${key}Panel">
+          ${label} ${icon('chevron-down')}
+        </button>
+        <div id="${key}Panel" class="dropdown-menu ${items ? 'link-panel' : 'service-menu'}">
+          ${items ? links(items) : '<div id="serviceMenu" class="service-grid">' + serviceMenuMarkup(menu) + '</div>'}
+        </div>
+      </div>`).join('');
 
     const actions = isLoggedIn
       ? `<a class="icon-btn" href="/dashboard/#notifications" aria-label="Notifications" id="headerBell">
@@ -1073,61 +1110,35 @@
              <button type="button" class="danger-link" id="logoutButton">${icon('logout')} Log out</button>
            </div>
          </div>`
-      : `<a class="nav-link" href="/login/">Log in</a>
-         <a class="btn btn-gold btn-sm" href="/register/">Get started ${icon('arrow-right')}</a>`;
+      : `<a class="nav-link sign-in-link" href="/login/">Sign in</a>`;
 
     const mobileActions = isLoggedIn
       ? `<a href="/dashboard/">${icon('grid')} Dashboard</a>
          <a href="/dashboard/#notifications">${icon('bell')} Notifications</a>
          <button type="button" class="btn btn-outline btn-sm" id="mobileLogout" style="justify-content:flex-start">${icon('logout')} Log out</button>`
-      : `<a class="btn btn-outline btn-sm" href="/login/">Log in</a>
+      : `<a class="btn btn-outline btn-sm" href="/login/">Sign in</a>
          <a class="btn btn-gold btn-sm" href="/register/">Create account</a>`;
 
     return `
-      <div class="topbar">
-        <div class="container topbar-inner">
-          <span>${icon('shield-check')} <strong>Verified advocates</strong> · Transparent pricing · Secure payments</span>
-          <ul class="topbar-list">
-            <li><a href="/lawyers/" style="color:inherit">Find a lawyer</a></li>
-            <li><a href="/register-lawyer/" class="topbar-gold">Register as a lawyer</a></li>
-            <li><a href="/qa/" style="color:inherit">Free legal Q&amp;A</a></li>
-            <li>${icon('lock')} Private documents</li>
-          </ul>
-        </div>
-      </div>
       <header class="site-header" id="siteHeader">
         <div class="container header-inner">
           <a class="brand" href="/" aria-label="LawQik home">
             <img class="brand-logo" src="/assets/img/lawqik_wordmark.png" alt="LawQik">
           </a>
           <nav class="main-nav" aria-label="Primary">
-            <div class="nav-item" id="servicesNav">
-              <button class="nav-link nav-drop-btn ${serviceActive}" type="button" aria-expanded="false" aria-haspopup="true">
-                Services ${icon('chevron-down')}
-              </button>
-              <div class="dropdown-menu service-menu" id="serviceMenu">
-                ${serviceMenuMarkup(menu)}
-              </div>
-            </div>
-            <a class="nav-link ${active === 'lawyers' ? 'is-active' : ''}" href="/lawyers/">Find Lawyers</a>
-            <a class="nav-link ${active === 'qa' ? 'is-active' : ''}" href="/qa/">Free Q&amp;A</a>
-            <a class="nav-link" href="/#how-it-works">How it works</a>
-            <a class="nav-link" href="/services/">Service guides</a>
+            <a class="nav-link" href="/register-lawyer/">Register as a lawyer</a>
+            ${primary}
           </nav>
           <div class="header-actions" id="headerActions">${actions}</div>
           <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button>
         </div>
         <div class="mobile-nav" id="mobileNav">
-          <div id="mobileServiceGroups">${mobileServicesMarkup(menu)}</div>
-          <p class="m-label">Explore</p>
-          <div class="m-group">
-            <a href="/lawyers/">${icon('users')} Find Lawyers</a>
-            <a href="/qa/">${icon('message-circle')} Free Q&amp;A</a>
-            <a href="/#how-it-works">${icon('help-circle')} How it works</a>
-            <a href="/services/">${icon('book-open')} Service guides</a>
-            <a href="/#get-the-app">${icon('download')} Get the LawQik app</a>
-            <a href="/register-lawyer/">${icon('shield-check')} Register as a lawyer</a>
-          </div>
+          <a class="mobile-register" href="/register-lawyer/">Register as a lawyer</a>
+          ${groups.map(([key, label, items]) => `<details class="mobile-section">
+            <summary>${label} ${icon('chevron-down')}</summary>
+            ${items ? '<div class="m-group">' + links(items) + '</div>' :
+              '<div id="mobileServiceGroups">' + mobileServicesMarkup(menu) + '</div>'}
+          </details>`).join('')}
           <div class="m-actions">${mobileActions}</div>
         </div>
       </header>`;
@@ -1164,7 +1175,7 @@
               <li><a href="/services/">Service guides</a></li>
               <li><a href="/#get-the-app">Get the LawQik app</a></li>
               <li><a href="/register-lawyer/">Register as a lawyer</a></li>
-              <li><a href="/login/">Log in</a></li>
+              <li><a href="/login/">Sign in</a></li>
               <li><a href="/register/">Create an account</a></li>
             </ul>
           </div>
@@ -1227,41 +1238,27 @@
     if (headerGlobalsBound) return;
     headerGlobalsBound = true;
 
-    document.addEventListener('click', (event) => {
-      const servicesNav = $('#servicesNav');
-      if (servicesNav && !servicesNav.contains(event.target)) {
-        servicesNav.classList.remove('is-open');
-        const btn = $('.nav-drop-btn', servicesNav);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
-      const userMenu = $('#userMenu');
-      if (userMenu && !userMenu.contains(event.target)) {
-        userMenu.classList.remove('is-open');
-        const btn = $('.user-chip', userMenu);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
-    });
-
+    function closeMenus(except, restoreFocus = false) {
+      $$('#siteHeader .nav-item.is-open').forEach(item => {
+        if (item.contains(except)) return;
+        const button = $('button[aria-expanded]', item);
+        item.classList.remove('is-open');
+        button.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && item.contains(document.activeElement)) button.focus();
+      });
+    }
+    document.addEventListener('click', event => closeMenus(event.target));
+    document.addEventListener('focusin', event => closeMenus(event.target));
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
-      const servicesNav = $('#servicesNav');
-      if (servicesNav) {
-        servicesNav.classList.remove('is-open');
-        const btn = $('.nav-drop-btn', servicesNav);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
-      const userMenu = $('#userMenu');
-      if (userMenu) {
-        userMenu.classList.remove('is-open');
-        const btn = $('.user-chip', userMenu);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
+      closeMenus(null, true);
       const mobileNav = $('#mobileNav');
       const navToggle = $('#navToggle');
       if (mobileNav && mobileNav.classList.contains('is-open')) {
         mobileNav.classList.remove('is-open');
         if (navToggle) {
           navToggle.innerHTML = icon('menu');
+          navToggle.setAttribute('aria-label', 'Open menu');
           navToggle.setAttribute('aria-expanded', 'false');
         }
         document.body.classList.remove('no-scroll');
@@ -1289,28 +1286,14 @@
   function bindHeader() {
     ensureHeaderGlobals();
 
-    const servicesNav = $('#servicesNav');
     const navToggle = $('#navToggle');
     const mobileNav = $('#mobileNav');
-    const userMenu = $('#userMenu');
-
-    if (servicesNav) {
-      const button = $('.nav-drop-btn', servicesNav);
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const open = servicesNav.classList.toggle('is-open');
+    $$('#siteHeader .nav-drop-btn, #siteHeader .user-chip').forEach(button => {
+      button.addEventListener('click', () => {
+        const open = button.closest('.nav-item').classList.toggle('is-open');
         button.setAttribute('aria-expanded', String(open));
       });
-    }
-
-    if (userMenu) {
-      const button = $('.user-chip', userMenu);
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const open = userMenu.classList.toggle('is-open');
-        button.setAttribute('aria-expanded', String(open));
-      });
-    }
+    });
 
     if (navToggle && mobileNav) {
       navToggle.addEventListener('click', () => {
