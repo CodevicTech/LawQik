@@ -1115,10 +1115,9 @@
             <a class="nav-link" href="/services/">Service guides</a>
           </nav>
           <div class="header-actions" id="headerActions">${actions}</div>
-          <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false">${icon('menu')}</button>
+          <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">${icon('menu')}</button>
         </div>
         <div class="mobile-nav" id="mobileNav">
-          <div id="mobileServiceGroups">${mobileServicesMarkup(menu)}</div>
           <p class="m-label">Explore</p>
           <div class="m-group">
             <a href="/lawyers/">${icon('users')} Find Lawyers</a>
@@ -1128,6 +1127,10 @@
             <a href="/#get-the-app">${icon('download')} Get the LawQik app</a>
             <a href="/register-lawyer/">${icon('shield-check')} Register as a lawyer</a>
           </div>
+          <details class="mobile-services">
+            <summary>Services ${icon('chevron-down')}</summary>
+            <div id="mobileServiceGroups">${mobileServicesMarkup(menu)}</div>
+          </details>
           <div class="m-actions">${mobileActions}</div>
         </div>
       </header>`;
@@ -1256,16 +1259,14 @@
         const btn = $('.user-chip', userMenu);
         if (btn) btn.setAttribute('aria-expanded', 'false');
       }
-      const mobileNav = $('#mobileNav');
-      const navToggle = $('#navToggle');
-      if (mobileNav && mobileNav.classList.contains('is-open')) {
-        mobileNav.classList.remove('is-open');
-        if (navToggle) {
-          navToggle.innerHTML = icon('menu');
-          navToggle.setAttribute('aria-expanded', 'false');
-        }
-        document.body.classList.remove('no-scroll');
+      if ($('#mobileNav.is-open')) {
+        $('#navToggle')?.click();
+        $('#navToggle')?.focus();
       }
+    });
+
+    window.matchMedia('(min-width: 1041px)').addEventListener('change', event => {
+      if (event.matches && $('#mobileNav.is-open')) $('#navToggle')?.click();
     });
 
     window.addEventListener(
@@ -1281,6 +1282,7 @@
       const header = $('#site-header');
       if (!header) return;
       const active = header.dataset.active || '';
+      document.body.classList.remove('mobile-menu-open');
       header.innerHTML = headerMarkup(active);
       bindHeader();
     });
@@ -1318,7 +1320,7 @@
         navToggle.setAttribute('aria-expanded', String(open));
         navToggle.innerHTML = open ? icon('x') : icon('menu');
         navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-        document.body.classList.toggle('no-scroll', open);
+        document.body.classList.toggle('mobile-menu-open', open);
       });
       mobileNav.addEventListener('click', (event) => {
         if (!event.target.closest('a')) return;
@@ -1326,7 +1328,7 @@
         navToggle.setAttribute('aria-expanded', 'false');
         navToggle.setAttribute('aria-label', 'Open menu');
         navToggle.innerHTML = icon('menu');
-        document.body.classList.remove('no-scroll');
+        document.body.classList.remove('mobile-menu-open');
       });
     }
 
@@ -1416,6 +1418,7 @@
     const footer = $('#site-footer');
     if (header) {
       header.dataset.active = active;
+      document.body.classList.remove('mobile-menu-open');
       header.innerHTML = headerMarkup(active);
     }
     if (footer) footer.innerHTML = footerMarkup();
