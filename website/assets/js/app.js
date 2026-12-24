@@ -1120,6 +1120,17 @@
          <a class="btn btn-gold btn-sm" href="/register/">Create account</a>`;
 
     return `
+      <div class="topbar">
+        <div class="container topbar-inner">
+          <span>${icon('shield-check')} <strong>Verified advocates</strong> · Transparent pricing · Secure payments</span>
+          <ul class="topbar-list">
+            <li><a href="/lawyers/" style="color:inherit">Find a lawyer</a></li>
+            <li><a href="/register-lawyer/" class="topbar-gold">Register as a lawyer</a></li>
+            <li><a href="/qa/" style="color:inherit">Free legal Q&amp;A</a></li>
+            <li>${icon('lock')} Private documents</li>
+          </ul>
+        </div>
+      </div>
       <header class="site-header" id="siteHeader">
         <div class="container header-inner">
           <a class="brand" href="/" aria-label="LawQik home">
