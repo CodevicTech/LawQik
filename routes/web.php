@@ -316,6 +316,15 @@ Route::middleware(['auth', 'role:admin|staff|finance', \App\Http\Middleware\Cons
                 ->whereIn('app', ['client', 'lawyer'])->name('apps.customisation');
             Route::put('/apps/{app}/customisation', [AdministrationController::class, 'saveAppCustomisation'])
                 ->whereIn('app', ['client', 'lawyer'])->name('apps.save');
+            Route::prefix('ai-management')->name('agent.')->controller(\App\Http\Controllers\Admin\AiManagementController::class)->group(function(){
+                Route::get('/', 'index')->name('index');
+                Route::put('/', 'update')->name('update');
+                Route::post('/test','test')->middleware('throttle:10,1')->name('test');
+                Route::post('/refresh','refresh')->name('refresh');
+                Route::post('/library','upload')->name('upload');
+                Route::delete('/library/{file}','remove')->name('remove');
+                Route::get('/history/{conversation}','history')->name('history');
+            });
             Route::get('/api-settings', [ApiServiceSettingsController::class, 'index'])->name('api-settings.index');
             Route::put('/api-settings', [ApiServiceSettingsController::class, 'update'])->name('api-settings.update');
 

@@ -18,7 +18,7 @@ class OpenAiCompatibleProvider implements AiProvider
             throw ApiException::unavailable('The AI service is not configured.', 'AI_NOT_CONFIGURED');
         }
 
-        $response = Http::withToken($apiKey)
+        $response = Http::withToken($apiKey)->withoutRedirecting()
             ->timeout((int) config('ai.timeout_seconds', 30))
             ->post(rtrim($baseUrl, '/').'/chat/completions', [
                 'model' => (string) config('ai.model', 'gpt-4o-mini'),

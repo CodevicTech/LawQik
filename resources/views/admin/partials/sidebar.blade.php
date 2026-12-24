@@ -68,6 +68,11 @@
         <a class="nav-link {{ request()->is('admin/pricing*') ? 'active' : '' }}" href="{{ url('/admin/pricing') }}">
             <i class="bi bi-cash-coin"></i><span>Consultation pricing</span>
         </a>
+        @if(auth()->user()->hasRole('admin'))
+        <a class="nav-link {{ request()->routeIs('admin.agent.*')?'active':'' }}" href="{{ route('admin.agent.index') }}">
+            <i class="bi bi-robot"></i><span>AI Management</span>
+        </a>
+        @endif
         <a class="nav-link {{ request()->is('admin/ai-credits*') ? 'active' : '' }}" href="{{ route('admin.ai-credits.index') }}">
             <i class="bi bi-stars"></i><span>AI credit packages</span>
         </a>
