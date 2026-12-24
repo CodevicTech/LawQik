@@ -83,6 +83,16 @@ class CloudinaryStorageTest extends AdminTestCase
         $this->assertEmpty($objects);
     }
 
+    public function test_masked_secret_is_rejected_before_upload_or_save(): void
+    {
+        Http::fake();
+        $data = $this->settings();
+        $data['settings']['object_cloud']['cloudinary_secret'] = '**********';
+        $this->actingAs($this->adminUser())->put(route('admin.api-settings.update'), $data)->assertSessionHasErrors('object_cloud');
+        Http::assertNothingSent();
+        $this->assertFalse(CloudinaryStorage::enabled());
+    }
+
     public function test_failed_check_keeps_previous_driver(): void
     {
         Http::fake(['*' => Http::response([], 401)]);

@@ -20,7 +20,7 @@
                     @if ($group === 'object_cloud')
                         <div class="alert alert-info small">
                             <strong>Cloudinary storage</strong>
-                            <p class="mb-1">Select Cloudinary and enter your credentials. Saving tests a private upload, download and deletion before switching. Public images use Cloudinary URLs. Legal files are encrypted.</p>
+                            <p class="mb-1">Select Cloudinary. Use the copy icon beside API secret in Cloudinary. Do not paste the hidden value (**********). Saving tests a private upload, download and deletion before switching. Public images use Cloudinary URLs. Legal files are encrypted.</p>
                             Only new uploads move to Cloudinary. Keep the original cloud credentials and LawQik application key available for existing files.
                         </div>
                         @error('object_cloud')<div class="alert alert-danger">{{ $message }}</div>@enderror
@@ -82,7 +82,9 @@
                                         </datalist>
                                     @endif
                                 @endif
-                                @if ($setting['secret'] && $setting['configured'])
+                                @if (in_array($setting['key'], ['object_cloud.cloudinary_secret', 'object_cloud.cloudinary_key'], true) && preg_match('/^[*•●\s]+$/u', (string) config($setting['config'])))
+                                    <div class="form-text text-danger">Replace the saved masking characters with the actual credential.</div>
+                                @elseif ($setting['secret'] && $setting['configured'])
                                     <div class="form-text">Current value: ••••••••</div>
                                 @endif
                                 <div class="form-text">{{ $setting['description'] }}</div>

@@ -39,6 +39,14 @@ class ApiServiceSettingsController extends Controller
 
         if (isset($settings['settings']['object_cloud'])) {
             $driver = $values['object_cloud.driver'] ?? config('services.cloudinary.driver');
+            foreach (['key' => 'API key', 'secret' => 'API secret'] as $field => $label) {
+                $input = $values['object_cloud.cloudinary_'.$field] ?? null;
+                $effective = filled($input) ? trim($input) : config('services.cloudinary.'.$field);
+                if (preg_match('/^[*•●\s]+$/u', (string) $effective) &&
+                    (filled($input) || $driver === 'cloudinary' || $request->input('cloudinary_check') === '1')) {
+                    return back()->withErrors(['object_cloud' => "The Cloudinary $label contains only masking characters. Use the copy icon beside $label in Cloudinary and paste the actual value here."]);
+                }
+            }
             if ($driver === 'cloudinary' || $request->input('cloudinary_check') === '1') {
                 $original = config('services.cloudinary', []);
                 $candidate = $original;
