@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex">
   <meta name="description" content="Create a free LawQik account to consult verified advocates, ask free legal questions and track your orders.">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=booking2">
   <script src="/assets/js/app.js" defer></script>
   <script src="/assets/js/auth.js" defer></script>
 </head>
@@ -38,8 +38,10 @@
           <p>It takes less than a minute. You only pay when you choose a paid service.</p>
 
           <div class="form-error" id="registerError" role="alert"></div>
-          <a class="btn btn-outline btn-lg btn-block" data-google-auth="signup" href="/customer/google/start/signup">Sign up with Google</a>
-          <p class="auth-alt" aria-hidden="true">or</p>
+          <a class="google-auth-button google-auth-button-block" data-google-auth="signup" href="/customer/google/start/signup">
+            <img src="/assets/img/google-g.png" width="20" height="20" alt=""> Sign up with Google
+          </a>
+          <p class="auth-divider" aria-hidden="true">or</p>
 
           <form id="registerForm" novalidate>
             <div class="field">

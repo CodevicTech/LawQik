@@ -282,6 +282,9 @@ details p { padding: 0 0 15px 16px; font-size: .9rem; }
 .account-card form { display: grid; gap: .8rem; }
 .account-card input { min-height: 2.85rem; }
 .account-card .account-links { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
+.account-card .google-auth-link { background: #fff; border: 1px solid #747775; color: #1f1f1f; gap: 10px; padding: 10px 12px; font: 500 14px/20px "Google Sans", Arial, sans-serif; }
+.account-card .google-auth-link:hover { background: #f4f8ff; }
+.account-card .google-auth-link img { width: 20px; height: 20px; object-fit: contain; margin: 0; }
 .account-card .account-error { color: #9d2525; }
 
 .advocate-track {

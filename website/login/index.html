@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex">
   <meta name="description" content="Log in to your LawQik account to manage consultations, orders, documents and payments.">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=booking2">
   <script src="/assets/js/app.js" defer></script>
   <script src="/assets/js/auth.js" defer></script>
 </head>
@@ -38,8 +38,10 @@
           <p>Use the email address or phone number linked to your LawQik account.</p>
 
           <div class="form-error" id="loginError" role="alert"></div>
-          <a class="btn btn-outline btn-lg btn-block" data-google-auth="login" href="/customer/google/start/login">Sign in with Google</a>
-          <p class="auth-alt" aria-hidden="true">or</p>
+          <a class="google-auth-button google-auth-button-block" data-google-auth="login" href="/customer/google/start/login">
+            <img src="/assets/img/google-g.png" width="20" height="20" alt=""> Sign in with Google
+          </a>
+          <p class="auth-divider" aria-hidden="true">or</p>
 
           <form id="loginForm" novalidate>
             <div class="field">

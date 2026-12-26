@@ -2538,28 +2538,79 @@ button {
 }
 
 .home-booking-card {
-  padding: clamp(20px, 4vw, 36px);
+  display: grid;
+  grid-template-columns: minmax(250px, .85fr) minmax(0, 1.65fr);
+  overflow: hidden;
+}
+
+.home-booking-intro {
+  padding: clamp(24px, 3.6vw, 44px);
+  background: linear-gradient(145deg, #163d62, var(--navy));
+  color: #fff;
+}
+
+.home-booking-intro h2 {
+  color: inherit;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  line-height: 1.1;
+  margin: 0 0 14px;
+}
+
+.home-booking-intro p {
+  max-width: 33ch;
+  color: #d8e5f0;
+  margin: 0;
+}
+
+.home-booking-body {
+  min-width: 0;
+  padding: clamp(20px, 3.6vw, 42px);
 }
 
 .home-booking-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  padding: 0 0 14px;
-  margin: 10px 0 18px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-2);
+  display: grid;
+  gap: 12px;
+  margin: 26px 0 0;
+  padding: 0;
+  color: #d8e5f0;
   font-size: .875rem;
   list-style: none;
 }
 
-.home-booking-steps [aria-current="step"] {
-  color: var(--navy);
+.home-booking-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.home-booking-steps li span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  height: 26px;
+  border: 1px solid #728aa4;
+  border-radius: 50%;
+  font-size: .75rem;
   font-weight: 700;
 }
 
+.home-booking-steps [aria-current="step"] {
+  color: #fff;
+  font-weight: 700;
+}
+
+.home-booking-steps [aria-current="step"] span {
+  background: #f4cf77;
+  border-color: #f4cf77;
+  color: var(--navy);
+}
+
 .home-booking-fields {
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-booking-issue {
+  grid-column: 1 / -1;
 }
 
 .home-booking-actions {
@@ -2567,29 +2618,136 @@ button {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #f3f7fb;
 }
 
-.home-booking-actions p {
+.home-booking-fee {
+  color: var(--navy);
+  font-size: clamp(1rem, 3vw, 1.3rem);
+  font-weight: 750;
   margin: 0;
 }
 
-.home-booking-account-links,
+.home-booking-summary {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f3f7fb;
+  color: var(--text-2);
+  font-size: .875rem;
+}
+
+.home-booking-account-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.home-booking-account-links p {
+  margin: 0;
+}
+
 .home-booking-edit {
   margin-top: 12px;
 }
 
-.home-booking-account-links a {
+.home-booking-account-links p a {
   text-decoration: underline;
+}
+
+.google-auth-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid #747775;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 14px/20px "Google Sans", Arial, sans-serif;
+  text-decoration: none;
+}
+
+.google-auth-button:hover {
+  background: #f4f8ff;
+  color: #1f1f1f;
+}
+
+.google-auth-button img {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.google-auth-button-block {
+  width: 100%;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--text-2);
+  font-size: .84rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
 }
 
 .home-booking [hidden] {
   display: none !important;
 }
 
-@media (max-width: 680px) {
-  .home-booking-fields {
+@media (max-width: 760px) {
+  .home-booking-card {
     grid-template-columns: 1fr;
+  }
+
+  .home-booking-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 460px) {
+  .home-booking-fields,
+  .home-booking-body .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-booking-actions > .btn,
+  .home-booking-body form > .btn,
+  .home-booking-account-links .google-auth-button {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .home-booking-steps {
+    gap: 8px 12px;
+  }
+
+  .home-booking-steps li {
+    gap: 6px;
+  }
+
+  .home-booking-steps li span {
+    flex-basis: 22px;
+    height: 22px;
   }
 }
 

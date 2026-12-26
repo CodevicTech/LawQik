@@ -27,7 +27,9 @@
                 <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
                 <button class="button button-primary">Sign in</button>
             </form>
-            <a class="button button-light" href="{{ route('website.google.start', ['intent' => 'login', 'surface' => 'laravel']) }}">Sign in with Google</a>
+            <a class="button google-auth-link" href="{{ route('website.google.start', ['intent' => 'login', 'surface' => 'laravel']) }}">
+                <img src="{{ asset('assets/google-g.png') }}" width="20" height="20" alt=""> Sign in with Google
+            </a>
             <div class="account-links"><a href="{{ route('website.customer.recovery') }}">Forgot password?</a><a href="{{ route('website.customer.register') }}">Create an account</a></div>
         @elseif ($screen === 'register')
             <form method="post" action="{{ route('website.customer.register.store') }}">
@@ -40,7 +42,9 @@
                 <label class="field">Confirm password<input name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required></label>
                 <button class="button button-primary">Create account</button>
             </form>
-            <a class="button button-light" href="{{ route('website.google.start', ['intent' => 'signup', 'surface' => 'laravel']) }}">Sign up with Google</a>
+            <a class="button google-auth-link" href="{{ route('website.google.start', ['intent' => 'signup', 'surface' => 'laravel']) }}">
+                <img src="{{ asset('assets/google-g.png') }}" width="20" height="20" alt=""> Sign up with Google
+            </a>
             <div class="account-links"><a href="{{ route('website.customer.login') }}">Sign in</a><a href="{{ route('website.lawyer.register') }}">Register as a lawyer</a></div>
         @elseif ($screen === 'google-link')
             <p>There is already a LawQik account for {{ $googleEmail }}. Confirm your LawQik password to connect it to Google.</p>

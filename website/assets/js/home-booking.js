@@ -69,8 +69,8 @@
     function renderFee() {
       const row = selectedPackage();
       fee.textContent = row
-        ? `Published fee ${money(row.price_minor, row.currency)} before GST. Final total at checkout.`
-        : 'Fees are unavailable for this selection.';
+        ? money(row.price_minor, row.currency)
+        : 'Unavailable for this selection';
     }
 
     function renderDurations(preferred) {
