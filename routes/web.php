@@ -26,12 +26,21 @@ use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Admin\WrittenAdviceController;
 use App\Http\Controllers\WebsiteController;
+use App\Http\Controllers\WebsiteGoogleAuthController;
 use App\Http\Middleware\WebsiteServiceAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WebsiteController::class, 'home'])->name('website.root');
 Route::get('/en', [WebsiteController::class, 'home'])->name('website.home');
 Route::get('/legal-services', [WebsiteController::class, 'services'])->name('website.services');
+Route::prefix('customer/google')->name('website.google.')->controller(WebsiteGoogleAuthController::class)
+    ->middleware('throttle:20,1')->group(function (): void {
+        Route::get('/start/{intent}', 'start')->whereIn('intent', ['login', 'signup'])->block(20, 5)->name('start');
+        Route::get('/callback', 'callback')->block(30, 5)->name('callback');
+        Route::get('/confirm', 'confirm')->name('confirm');
+        Route::post('/confirm', 'link')->middleware('throttle:auth')->block(20, 5)->name('link');
+        Route::get('/session', 'session')->block(15, 5)->name('session');
+    });
 Route::name('website.')->controller(WebsiteController::class)->group(function (): void {
     Route::get('/lawyers', 'lawyers')->name('lawyers');
     Route::get('/search', 'search')->middleware('throttle:60,1')->name('search');

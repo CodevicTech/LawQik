@@ -2533,6 +2533,66 @@ button {
   margin-bottom: 22px;
 }
 
+.home-booking {
+  scroll-margin-top: 90px;
+}
+
+.home-booking-card {
+  padding: clamp(20px, 4vw, 36px);
+}
+
+.home-booking-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 0 0 14px;
+  margin: 10px 0 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: .875rem;
+  list-style: none;
+}
+
+.home-booking-steps [aria-current="step"] {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.home-booking-fields {
+  grid-template-columns: 1.4fr 1fr 1fr;
+}
+
+.home-booking-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-booking-actions p {
+  margin: 0;
+}
+
+.home-booking-account-links,
+.home-booking-edit {
+  margin-top: 12px;
+}
+
+.home-booking-account-links a {
+  text-decoration: underline;
+}
+
+.home-booking [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 680px) {
+  .home-booking-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 .booking-step > .bs-label {
   display: flex;
   align-items: center;

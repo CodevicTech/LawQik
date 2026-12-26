@@ -211,7 +211,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (pathname === '/api' || pathname.startsWith('/api/')) {
+  if (pathname === '/api' || pathname.startsWith('/api/') || pathname.startsWith('/customer/google/')) {
     proxyApi(req, res, pathname);
     return;
   }

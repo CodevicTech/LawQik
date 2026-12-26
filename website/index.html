@@ -9,8 +9,9 @@
   <meta name="theme-color" content="#011F42">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/style.css">
-  <script src="/assets/js/app.js?v=editor2" defer></script>
+  <script src="/assets/js/app.js?v=booking1" defer></script>
   <script src="/assets/js/home.js?v=visuals2" defer></script>
+  <script src="/assets/js/home-booking.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -25,7 +26,7 @@
           <p class="hero-lead">Ask a question for free, day or night. For private advice, book a chat, voice call or video call with a lawyer.</p>
           <div class="hero-actions">
             <a class="btn btn-gold btn-lg" href="/qa/?ask=1">Ask a lawyer free <span data-icon="message-circle"></span></a>
-            <a class="btn btn-outline-light btn-lg" href="/services/instant-legal-advice/">Book a consultation <span data-icon="arrow-right"></span></a>
+            <a class="btn btn-outline-light btn-lg" href="#instant-booking">Book a consultation <span data-icon="arrow-right"></span></a>
           </div>
         </div>
       </div>
@@ -50,6 +51,64 @@
           <li class="hero-ribbon"><span data-icon="shield-check"></span> Verified advocates</li>
           <li><span id="heroConsultationStatus">Consultations on LawQik</span><span id="heroLawyerStatus" hidden>Chat, voice and video</span></li>
         </ul>
+      </div>
+    </section>
+
+    <section class="section-sm home-booking" id="instant-booking" aria-labelledby="instantBookingTitle">
+      <div class="container">
+        <div class="card home-booking-card">
+          <h2 id="instantBookingTitle">Book an instant consultation</h2>
+          <ol class="home-booking-steps" aria-label="Booking steps">
+            <li data-booking-step="details" aria-current="step">1. Consultation</li>
+            <li data-booking-step="account">2. Account</li>
+            <li>3. Payment</li>
+          </ol>
+          <div id="homeBookingError" class="form-error" role="alert"></div>
+          <form id="homeBookingDetails">
+            <div class="form-grid home-booking-fields">
+              <div class="field"><label for="homeBookingIssue">Legal issue</label>
+                <select class="select" id="homeBookingIssue" name="issue" required disabled><option value="">Loading legal issues…</option></select>
+              </div>
+              <div class="field"><label for="homeBookingMode">Consultation type</label>
+                <select class="select" id="homeBookingMode" name="mode" required disabled><option value="">Loading options…</option></select>
+              </div>
+              <div class="field"><label for="homeBookingDuration">Duration</label>
+                <select class="select" id="homeBookingDuration" name="duration" required disabled></select>
+              </div>
+            </div>
+            <div class="home-booking-actions">
+              <p class="small muted" id="homeBookingFee" aria-live="polite">Loading consultation fees…</p>
+              <button class="btn btn-gold" type="submit" disabled>Continue</button>
+              <button class="btn btn-outline" type="button" id="homeBookingRetry" hidden>Reload options</button>
+            </div>
+          </form>
+          <div id="homeBookingAccount" hidden>
+            <h3 id="homeBookingAccountTitle" tabindex="-1">Your account</h3>
+            <p class="small muted" id="homeBookingSummary"></p>
+            <form id="homeBookingSignup">
+              <div class="form-grid">
+                <div class="field"><label for="bookingName">Full name</label><input class="input" id="bookingName" name="name" autocomplete="name" minlength="3" maxlength="150" required></div>
+                <div class="field"><label for="bookingEmail">Email address</label><input class="input" id="bookingEmail" name="email" type="email" autocomplete="email" maxlength="190" required></div>
+                <div class="field"><label for="bookingPhone">Indian mobile number</label><input class="input" id="bookingPhone" name="phone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9810000000" required></div>
+                <div class="field"><label for="bookingPassword">Password</label><input class="input" id="bookingPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+                <div class="field"><label for="bookingConfirm">Confirm password</label><input class="input" id="bookingConfirm" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required></div>
+              </div>
+              <p class="small policy-entry">By creating an account, you agree to the <a href="/terms/" target="_blank" rel="noopener">terms</a> and <a href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</p>
+              <button class="btn btn-gold" type="submit">Create account and continue to payment</button>
+              <p class="small home-booking-account-links"><a id="homeBookingLogin" href="/login/?next=%2F%3Fbooking%3Daccount%23instant-booking">Sign in</a> if you already have an account · <a id="homeBookingGoogle" href="/customer/google/start/signup?next=%2F%3Fbooking%3Daccount%23instant-booking">Sign up with Google</a></p>
+            </form>
+            <form id="homeBookingCheckout" hidden>
+              <div class="field" id="homeBookingExistingPhone" hidden>
+                <label for="bookingExistingPhone">Indian mobile number</label>
+                <input class="input" id="bookingExistingPhone" name="phone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="9810000000">
+                <div class="hint">Save a mobile number to your account for checkout.</div>
+              </div>
+              <button class="btn btn-gold" type="submit">Continue to payment</button>
+            </form>
+            <button class="btn btn-ghost home-booking-edit" id="homeBookingEdit" type="button">Edit consultation details</button>
+          </div>
+          <noscript><p><a href="/services/instant-legal-advice/">Open the instant consultation page</a>.</p></noscript>
+        </div>
       </div>
     </section>
 

@@ -12,6 +12,43 @@
     return safeNext(queryParam('next'), '/dashboard/');
   }
 
+  async function initGoogleAuthentication() {
+    const button = $('[data-google-auth]');
+    if (!button) return false;
+
+    const next = nextTarget();
+    button.href = `/customer/google/start/${button.dataset.googleAuth}?next=${encodeURIComponent(next)}`;
+    const status = queryParam('google');
+    const errorBox = $('#loginError') || $('#registerError');
+    const messages = {
+      unavailable: 'Google sign-in is currently unavailable. You can use the form below.',
+      cancelled: 'Google sign-in was cancelled. Try again when you’re ready.',
+      expired: 'Your Google sign-in expired. Please try again.',
+      failed: 'Could not sign in with Google. Check that you chose the right Google account, then try again.',
+      signup: 'This Google account has no LawQik account yet. Choose Create a free account to sign up.',
+    };
+    if (status !== 'complete') {
+      if (Object.hasOwn(messages, status)) showFormError(errorBox, messages[status]);
+      return false;
+    }
+
+    try {
+      const response = await fetch('/customer/google/session', {
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok || !result.token || !result.user) throw new Error('Google sign-in expired.');
+      Auth.setSession(result.token, result.user);
+      window.location.replace(safeNext(result.next));
+      return true;
+    } catch (_) {
+      window.history.replaceState(null, '', window.location.pathname);
+      showFormError(errorBox, messages.expired);
+      return false;
+    }
+  }
+
   function initLogin() {
     const form = $('#loginForm');
     if (!form) return;
@@ -227,9 +264,10 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     window.App.mountChrome({ active: '' });
     bindPasswordToggles();
+    if (await initGoogleAuthentication()) return;
     initLogin();
     initRegister();
     initRegisterLawyer();
