@@ -1269,16 +1269,57 @@ button {
   z-index: 1;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding: 20px 0 26px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 2fr);
+  grid-template-areas: "copyright legal" "partner social";
+  align-items: start;
+  gap: 12px 24px;
   font-size: 0.8rem;
   color: #8fa7c4;
 }
 
+.footer-copyright { grid-area: copyright; }
+.footer-partner { grid-area: partner; }
+.footer-partner a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
 .footer-bottom .legal-note {
+  grid-area: legal;
   max-width: 760px;
+}
+
+.footer-social {
+  grid-area: social;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.footer-social a {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: #d5e2f2;
+  border: 1px solid #56708b;
+  border-radius: 50%;
+}
+
+.footer-social a:hover,
+.footer-social a:focus-visible {
+  color: #fff;
+  border-color: var(--gold);
+}
+
+@media (max-width: 760px) {
+  .footer-bottom {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copyright" "legal" "social" "partner";
+  }
+
+  .footer-partner {
+    border-top: 1px solid rgba(255, 255, 255, .12);
+    padding-top: 12px;
+  }
 }
 
 /* ---------- Hero (home) ---------- */
@@ -5910,7 +5951,7 @@ a.stat-tile:hover {
     position:static; z-index:auto; display:block; width:100%; height:clamp(195px,56vw,330px);
     object-position:60% 35%; mask-image:none;
   }
-  .hero-banner-copy { padding-block:24px 58px; }
+  .hero-banner-copy { padding-block:28px 24px; }
   .hero-banner-copy h1 { font-size:clamp(36px,9vw,48px); }
   .hero-banner-copy .hero-lead { max-width:490px; margin-bottom:20px; }
   .hero-actions { gap:10px; }
@@ -5931,6 +5972,9 @@ a.stat-tile:hover {
 .hero-service-hub .hero-trust { margin:13px 0 0; }
 .hero-service-hub .hero-ribbon { position:static; width:auto; height:auto; transform:none; box-shadow:none; background:none; color:inherit; font:inherit; letter-spacing:normal; text-transform:none; }
 #heroLawyerStatus:not([hidden])::before { content:"·"; margin-inline:5px; }
+@media (max-width:760px) {
+  .hero-service-hub { margin-top:14px; }
+}
 @media(max-width:650px) {
   .hero-service-hub { padding:14px; }
   .hero-search-field input { font-size:.86rem; }
@@ -5973,8 +6017,6 @@ a.stat-tile:hover {
 .help-option-link:hover { color:#126359; }
 @media(max-width:760px) { .help-options-grid { grid-template-columns:1fr; } }
 
-.footer-credits { display:grid; gap:5px; }
-.footer-credits a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
 
 
 /* Public navigation */

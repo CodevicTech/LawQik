@@ -143,6 +143,14 @@ details p { padding: 0 0 15px 16px; font-size: .9rem; }
 .footer-main a:hover, .footer-end a:hover { text-decoration: underline; }
 .footer-brand > span > span { color: #aed0bc; }
 .footer-end { display: flex; justify-content: space-between; gap: 20px; padding-block: 14px; border-top: 1px solid #345249; }
+.footer-social { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 6px 12px; }
+.footer-social a { display: inline-grid; place-items: center; width: 42px; height: 42px; color: #d5e2f2; border: 1px solid #56708b; border-radius: 50%; }
+.footer-social a:hover, .footer-social a:focus-visible { color: #fff; border-color: #f4cf81; }
+.site-footer .footer-partner { color: #cddaea; font-size: .83rem; padding-block: 6px 16px; }
+.footer-partner a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+    .site-footer .footer-partner { border-top: 1px solid #345249; padding-top: 12px; }
+}
 .page-top { background: #eaf0f7; padding-block: 47px; }
 .page-top h1 { font-size: clamp(2.8rem, 6vw, 5rem); margin-block: 11px; }
 .page-top p:not(.eyebrow) { max-width: 640px; }

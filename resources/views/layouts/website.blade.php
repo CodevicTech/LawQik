@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="@yield('description', 'Find an advocate, explore legal services and get help with your legal documents on LawQik.')">
     <title>@yield('title', 'LawQik | Legal help for real life')</title>
-    <link rel="stylesheet" href="{{ asset('assets/lawqik.css') }}?v=mobile-hero1">
+    <link rel="stylesheet" href="{{ asset('assets/lawqik.css') }}?v=footer1">
     @stack('styles')
     <link rel="icon" href="{{ asset('assets/lawqik-app-mark.png') }}">
     <script src="{{ asset('assets/lawqik.js') }}" defer></script>
@@ -83,7 +83,10 @@
         <div><strong>Explore</strong><a href="{{ route('website.services') }}">Legal services</a><a href="{{ route('website.questions') }}">Public Q&amp;A</a><a href="{{ route('website.resources') }}">Legal resources</a><a href="{{ route('website.app') }}">LawQik app</a></div>
     </div>
     <div class="shell footer-end"><span>© {{ now()->year }} LawQik</span><a href="{{ route('admin.login') }}">Staff access</a></div>
+    <nav class="shell footer-social" aria-label="Social media" data-footer-social-standalone></nav>
+    <p class="shell footer-partner">Technology partner <a href="https://codevictech.in">Codevic Technologies</a></p>
 </footer>
+<script type="module" src="{{ asset('assets/footer-social.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

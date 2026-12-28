@@ -214,8 +214,7 @@
     .home-search .search-input { padding-inline: .6rem; }
     .home-search .search-input input { font-size: .82rem; }
     .home-search .button { min-height: 46px; }
-    .home-portrait { grid-row: 1; height: clamp(195px, 56vw, 330px); }
-    .home-hero-copy { grid-row: 2; }
+    .home-portrait { height: clamp(195px, 56vw, 330px); }
     .home-section .section-heading { align-items: start; gap: .85rem; margin-bottom: 18px; }
 }
 

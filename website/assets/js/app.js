@@ -1193,11 +1193,10 @@
           </div>
         </div>
         <div class="footer-bottom">
-          <div class="footer-credits">
-            <span>© ${year} LawQik. All rights reserved.</span>
-            <span>Technology partner <a href="https://codevictech.in">Codevic Technologies</a></span>
-          </div>
+          <span class="footer-copyright">© ${year} LawQik. All rights reserved.</span>
           <span class="legal-note">LawQik is a technology platform that connects clients with independent advocates. It is not a law firm and does not itself provide legal advice. AI Lawyer output is general legal information, not advice from an advocate.</span>
+          <nav class="footer-social" aria-label="Social media" data-footer-social></nav>
+          <span class="footer-partner">Technology partner <a href="https://codevictech.in">Codevic Technologies</a></span>
         </div>
       </div>
     </footer>`;
@@ -1405,6 +1404,7 @@
     try {
       const contacts = await api.get('/apps/client/contacts', { auth: false });
       mountSupport(contacts?.whatsapp);
+      mountFooterSocial(contacts);
       resolvedMenu = buildMenu(contacts);
       const desktop = $('#serviceMenu');
       if (desktop) desktop.innerHTML = serviceMenuMarkup(resolvedMenu);
@@ -1413,6 +1413,14 @@
     } catch {
       /* Keep the built-in menu and the "All business services" fallback link. */
     }
+  }
+
+  function mountFooterSocial(contacts) {
+    const container = $('[data-footer-social]');
+    if (!container) return;
+    import('/assets/js/footer-social.js')
+      .then(({ renderFooterSocial }) => renderFooterSocial(container, contacts))
+      .catch(() => {});
   }
 
   const visuals = fetch('/api/v1/home-visuals')
@@ -1442,7 +1450,10 @@
       header.innerHTML = headerMarkup(active);
       applyMenu(header);
     }
-    if (footer) footer.innerHTML = footerMarkup();
+    if (footer) {
+      footer.innerHTML = footerMarkup();
+      mountFooterSocial(null);
+    }
     hydrateIcons(document);
     bindHeader();
     mountSupport();

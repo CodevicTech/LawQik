@@ -1,7 +1,7 @@
 @extends('layouts.website')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/lawqik-home.css') }}?v=mobile-hero2">
+    <link rel="stylesheet" href="{{ asset('assets/lawqik-home.css') }}?v=mobile-hero3">
 @endpush
 
 @section('content')
