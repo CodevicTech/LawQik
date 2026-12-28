@@ -34,6 +34,14 @@ p { color: var(--muted); }
 .topline-inner { min-height: 35px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: .68rem; letter-spacing: .13em; font-weight: 650; }
 .topline a { font-size: .76rem; letter-spacing: 0; }
 .topline a span { color: #edcc90; margin-left: 4px; }
+.topline-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.topline-links a:first-child { color: #f4cf81; font-weight: 700; }
+@media (max-width: 760px) {
+    .topline-inner { justify-content: center; padding-block: 4px; }
+    .topline-trust, .topline-app { display: none; }
+    .topline-links { justify-content: center; gap: 3px 14px; }
+    .topline-links a { display: inline-flex; align-items: center; min-height: 24px; font-size: .75rem; }
+}
 .site-header { background: var(--paper); border-bottom: 1px solid var(--line); position: relative; z-index: 3; }
 .nav { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 1.7rem; font-weight: 800; letter-spacing: -.085em; line-height: 1; flex: none; }

@@ -1,7 +1,7 @@
 @extends('layouts.website')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/lawqik-home.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/lawqik-home.css') }}?v=mobile-hero2">
 @endpush
 
 @section('content')
@@ -22,17 +22,19 @@
                     </div>
                 </form>
                 <div class="home-hero-links">
-                    <a class="text-link" href="{{ route('website.ask') }}">Ask a free question <span aria-hidden="true">↗</span></a>
+                    <a class="home-feature-link" href="{{ route('website.service', 'chat') }}">Private consultations</a>
+                    <a class="home-feature-link" href="{{ route('website.ask') }}">Free public questions</a>
+                    <a class="home-feature-link" href="#review">Document review</a>
                     <a class="text-link" href="{{ route('website.search') }}">Search all of LawQik <span aria-hidden="true">↗</span></a>
                     <a class="text-link" href="#get-the-app">App features &amp; download <span aria-hidden="true">↓</span></a>
                 </div>
             </div>
 
             <div class="home-portrait{{ $hero ? ' home-portrait-custom' : '' }}">
-                @if ($hero)
+                @if ($hero && $hero->image_url !== '/assets/img/advocate-video-consult.jpg')
                     <img src="{{ $hero->image_url }}" alt="{{ $hero->title }}" fetchpriority="high">
                 @else
-                    <img src="{{ asset('assets/lawqik-video-consultation.jpg') }}" alt="An advocate speaks with a client on a mobile video call" width="1448" height="1086" fetchpriority="high">
+                    <img src="{{ asset('assets/lawqik-video-consultation.jpg') }}?v=consultation2" alt="An advocate discusses a document with a client" width="1536" height="1024" fetchpriority="high">
                 @endif
             </div>
         </div>

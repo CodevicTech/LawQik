@@ -288,8 +288,10 @@
   if (!section) return;
   if (hero) {
     const image = section.querySelector('.hero-banner-image');
-    image.src = hero.image_url;
-    image.alt = hero.title;
+    if (hero.image_url !== '/assets/img/advocate-video-consult.jpg') {
+      image.src = hero.image_url;
+      image.alt = hero.title;
+    }
     if (hero.title !== 'Legal help is one step away.') section.querySelector('h1').textContent = hero.title;
     section.querySelector('.hero-lead').textContent = hero.subtitle || '';
   }

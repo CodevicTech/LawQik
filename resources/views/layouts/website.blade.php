@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="@yield('description', 'Find an advocate, explore legal services and get help with your legal documents on LawQik.')">
     <title>@yield('title', 'LawQik | Legal help for real life')</title>
-    <link rel="stylesheet" href="{{ asset('assets/lawqik.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/lawqik.css') }}?v=mobile-hero1">
     @stack('styles')
     <link rel="icon" href="{{ asset('assets/lawqik-app-mark.png') }}">
     <script src="{{ asset('assets/lawqik.js') }}" defer></script>
@@ -14,7 +14,16 @@
 <body>
 @php($home = route('website.home'))
 <a class="skip-link" href="#main">Skip to content</a>
-<div class="topline"><div class="shell topline-inner"><span>LEGAL SUPPORT ACROSS INDIA</span><a href="{{ route('website.app') }}">LawQik app <span aria-hidden="true">↗</span></a></div></div>
+<div class="topline">
+    <div class="shell topline-inner">
+        <span class="topline-trust">LEGAL SUPPORT ACROSS INDIA</span>
+        <div class="topline-links">
+            <a href="{{ route('website.lawyer.register') }}">Register as a lawyer</a>
+            <a href="mailto:support@lawqik.com">Support: support@Lawqik.com</a>
+            <a class="topline-app" href="{{ route('website.app') }}">LawQik app <span aria-hidden="true">↗</span></a>
+        </div>
+    </div>
+</div>
 <header class="site-header">
     <div class="shell nav">
         <a class="brand" href="{{ $home }}" aria-label="LawQik home">
