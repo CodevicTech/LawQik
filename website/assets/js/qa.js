@@ -733,12 +733,6 @@
     subject.addEventListener('input', updateCount);
     updateCount();
     CATEGORIES.forEach(name => $('#qaAskCategory').add(new Option(name, name)));
-    window.App.loadCatalog().then(catalog => {
-      for (const state of catalog.states || []) {
-        if (state.name) region.add(new Option(state.name, state.name));
-      }
-    }).catch(() => { /* The state is optional. */ });
-
     function showAccount() {
       const signedIn = Auth.isLoggedIn();
       $('#askAccount').hidden = signedIn;

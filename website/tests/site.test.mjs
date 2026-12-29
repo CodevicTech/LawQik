@@ -839,6 +839,9 @@ test('the public question page keeps private account fields separate from publis
   const page = fs.readFileSync(path.join(ROOT, 'ask-a-free-question/index.html'), 'utf8');
   const question = page.split('id="qaAskForm"')[1].split('</form>')[0];
   for (const field of ['qaRegion', 'qaAskCategory', 'qaAskTitle', 'qaAskBody', 'qaAlias']) assert.ok(question.includes(field));
+  const regions = question.split('id="qaRegion"')[1].split('</select>')[0];
+  assert.equal((regions.match(/<option>/g) || []).length, 36);
+  assert.ok(regions.includes('Keep private') && regions.includes('Kerala'));
   assert.doesNotMatch(question, /type="(email|tel|password)"/);
   assert.match(page, /form="qaAskForm" id="qaAskSubmit" disabled/);
   const shared = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
