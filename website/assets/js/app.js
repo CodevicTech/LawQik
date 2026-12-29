@@ -1141,6 +1141,7 @@
             </div>
             <a class="nav-link ${active === 'lawyers' ? 'is-active' : ''}" href="/lawyers/">Find Lawyers</a>
             <a class="nav-link ${active === 'qa' ? 'is-active' : ''}" href="/qa/">Free Q&amp;A</a>
+            <a class="nav-link ${active === 'codes' ? 'is-active' : ''}" href="/bns-bnss-search/">BNS/BNSS Search</a>
             <a class="nav-link ask-nav" href="/ask-a-free-question/">Ask a Free Question</a>
           </nav>
           <div class="header-actions" id="headerActions">${actions}</div>
@@ -1160,6 +1161,7 @@
           <div class="m-group">
             <a href="/lawyers/">${icon('users')} Find Lawyers</a>
             <a href="/qa/">${icon('message-circle')} Free Q&amp;A</a>
+            <a href="/bns-bnss-search/">${icon('book-open')} BNS/BNSS Search</a>
             <a href="/#how-it-works">${icon('help-circle')} How it works</a>
             <a href="/services/">${icon('book-open')} Service guides</a>
             <a href="/#get-the-app">${icon('download')} Get the LawQik app</a>

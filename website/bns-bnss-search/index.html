@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BNS/BNSS Search | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/bns-bnss-search/">
+  <meta name="description" content="Search published BNS and BNSS sections by number or keyword.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
+  <script src="/assets/js/codes.js" defer></script>
+</head>
+<body class="codes-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+  <main id="main" class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / BNS/BNSS Search</nav>
+    <section class="ask-sheet">
+      <h1>BNS/BNSS Search</h1>
+      <p>Search the Bharatiya Nyaya Sanhita (BNS) and Bharatiya Nagarik Suraksha Sanhita (BNSS).</p>
+      <form role="search" id="codeSearch">
+        <div class="field"><label for="act">Law</label>
+          <select class="select" id="act" name="act"><option value="">Both laws</option><option>BNS</option><option>BNSS</option></select>
+        </div>
+        <div class="field"><label for="q">Section number or keyword</label>
+          <input class="input" id="q" name="q" type="search" maxlength="150" required placeholder="e.g. 173, theft or bail">
+        </div>
+        <button class="btn btn-primary" type="submit">Search</button>
+      </form>
+    </section>
+    <p role="status" id="searchStatus"></p>
+    <div id="sections"></div>
+    <button class="btn btn-outline" type="button" id="moreCodes" hidden>Load more sections</button>
+  </main>
+  <div id="site-footer"></div>
+</body>
+</html>

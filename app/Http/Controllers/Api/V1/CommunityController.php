@@ -194,6 +194,28 @@ class CommunityController extends Controller
         return ApiResponse::success($items);
     }
 
+    public function publicCodes(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'q' => ['required', 'string', 'max:150'],
+            'act' => ['nullable', Rule::in(['BNS', 'BNSS'])],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+        ]);
+        $query = DB::table('community_posts')->where('section', 'codes')->whereNull('hidden_at')
+            ->where(fn ($q) => $q->whereNull('demo_key')->orWhere('demo_key', 'not like', 'community-preview-%'))
+            ->whereRaw("title ~ '^BNSS? Section [0-9]+[A-Z]?$'")
+            ->when($data['act'] ?? null, fn ($q, $act) => $q->where('title', 'like', $act.' Section %'));
+        LegalSectionSearch::apply($query, trim($data['q']), 'title', 'body');
+        $rows = $query->orderBy('title')->orderBy('id')->simplePaginate(10, ['title', 'body']);
+
+        return ApiResponse::success([
+            'sections' => $rows->getCollection()->map(fn ($row) => [
+                'title' => $row->title, 'body' => LegalSectionSearch::displayBody($row->body),
+            ]),
+            'more' => $rows->hasMorePages(),
+        ]);
+    }
+
     public function questionGuide(): JsonResponse
     {
         return ApiResponse::success([

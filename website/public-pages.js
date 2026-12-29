@@ -14,7 +14,7 @@ const hubs = {
   'ai-lawyer': 'AI legal information', 'business-services': 'Business services',
 };
 const staticUrls = ['/', '/services/', ...Object.keys(hubs).map(k => `/services/${k}/`),
-  '/lawyers/', '/qa/', '/ask-a-free-question/', '/app/', '/register-lawyer/', '/contact/', '/grievance/', ...Object.keys(policies)];
+  '/lawyers/', '/qa/', '/bns-bnss-search/', '/ask-a-free-question/', '/app/', '/register-lawyer/', '/contact/', '/grievance/', ...Object.keys(policies)];
 const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   .replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const text = value => String(value ?? '').replace(/\s+/g,' ').trim();

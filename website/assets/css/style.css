@@ -6344,3 +6344,15 @@ body.no-scroll .whatsapp-support { display: none; }
 @media(max-width:1040px) { .ask-lawyer-track { grid-auto-columns: calc((100% - 32px)/3); } }
 @media(max-width:780px) { .ask-lawyer-track { grid-auto-columns: calc((100% - 16px)/2); } }
 @media(max-width:540px) { .ask-lawyer-track { grid-auto-columns: 85%; } }
+
+.codes-page main { max-width: 900px; min-height: 55vh; padding-block: 28px 64px; }
+.codes-page h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin-bottom: 10px; }
+#codeSearch { display: grid; grid-template-columns: 155px 1fr auto; align-items: end; gap: 14px; margin-top: 24px; }
+#codeSearch .field { margin: 0; }
+#codeSearch :is(input,select,button) { min-height: 48px; }
+#searchStatus { margin: 20px 0 12px; }
+#sections details { border: 1px solid var(--border); background: white; border-radius: 12px; margin-bottom: 12px; }
+#sections summary { padding: 18px; font-weight: 700; cursor: pointer; color: var(--navy); }
+#sections p { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 18px 18px; line-height: 1.75; }
+#moreCodes[hidden] { display: none; }
+@media (max-width: 680px) { #codeSearch { grid-template-columns: 1fr; } }

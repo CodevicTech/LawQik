@@ -14,6 +14,18 @@ use Illuminate\Support\Facades\Queue;
 
 class PublicCommunityApiTest extends AdminTestCase
 {
+    public function test_public_code_search_only_returns_published_bns_and_bnss_sections(): void
+    {
+        $user = $this->userWithRoles(['customer']);
+        foreach (['BNS', 'BNSS', 'BSA'] as $act) {
+            DB::table('community_posts')->insert(['user_id' => $user->id, 'section' => 'codes', 'title' => $act.' Section 9876', 'body' => 'SampleSearchFixture']);
+        }
+        DB::table('community_posts')->insert(['user_id' => $user->id, 'section' => 'codes', 'title' => 'BNS Section 9877', 'body' => 'SampleSearchFixture', 'hidden_at' => now()]);
+        $this->getJson('/api/v1/community/codes?q=9876')->assertOk()->assertJsonCount(2, 'data.sections');
+        $this->getJson('/api/v1/community/codes?q=samplesearchfixture&act=BNS')->assertOk()->assertJsonCount(1, 'data.sections')->assertJsonPath('data.sections.0.title', 'BNS Section 9876');
+        $this->getJson('/api/v1/community/codes?q=9877')->assertOk()->assertJsonCount(0, 'data.sections');
+    }
+
     public function test_examples_are_not_searchable_or_bookable_lawyer_accounts(): void
     {
         $guide = $this->getJson('/api/v1/community/question-guide')->assertOk()->assertJsonCount(10, 'data.sample_lawyers');

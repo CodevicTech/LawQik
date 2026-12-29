@@ -144,6 +144,7 @@ Route::prefix(config('api.version', 'v1'))
         // rules as the public website: no hidden posts, no preview content and
         // only answers from approved, active advocates).
         Route::prefix('community')->controller(CommunityController::class)->group(function (): void {
+            Route::get('/codes', 'publicCodes')->middleware('throttle:60,1');
             Route::get('/question-guide', 'questionGuide');
             Route::get('/public-posts', 'publicPosts');
             Route::get('/public-posts/{post}', 'publicPost')->whereNumber('post');
