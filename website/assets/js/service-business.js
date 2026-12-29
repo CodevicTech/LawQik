@@ -80,9 +80,7 @@
         grid.innerHTML = `<div class="notice" style="grid-column:1/-1">${icon('info')}<span>Business services are not available right now. Please try again shortly.</span></div>`;
         return;
       }
-      const groups = window.App.businessGroups(state.services.filter(svc => svc.featured_business));
-      const other = state.services.filter(svc => !svc.featured_business);
-      if (other.length) groups.push({ name: 'Drafting and specialist services', items: other });
+      const groups = window.App.businessGroups(state.services);
       if (filters) {
         if (!groups.some(group => group.name === activeGroup)) {
           activeGroup = groups.find(group => group.items.includes(selectedService()))?.name;
@@ -281,7 +279,7 @@
         .get('/apps/client/contacts', { auth: false })
         .then((data) => {
           state.services = (data && Array.isArray(data.custom_services) ? data.custom_services : []).filter(Boolean);
-          if (fixedService) state.services = state.services.filter(s => s.public_id === fixedService);
+          state.services = state.services.filter(s => fixedService ? s.public_id === fixedService : window.App.isBusinessService(s));
           state.loadError = '';
           if (previous && state.services.some((svc) => svc.public_id === previous)) {
             state.selected = previous;

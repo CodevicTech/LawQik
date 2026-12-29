@@ -21,6 +21,24 @@ class NotificationService
         'lawyer.service_reviewed', 'lawyer_price.approve', 'lawyer_price.reject', 'call.missed',
     ];
 
+    public static function answerEmailEnabled(): bool
+    {
+        return ! in_array(config('mail.default'), [null, '', 'log', 'array'], true);
+    }
+
+    public function questionAnswered(User $owner, int $post, int $answer): void
+    {
+        $channels = ['in_app'];
+        if (self::answerEmailEnabled() && $owner->email_verified_at && $owner->email) {
+            $channels[] = 'email';
+        }
+        foreach ($channels as $channel) {
+            $this->notify($owner, 'community.answer', 'A lawyer answered your question',
+                'Open Free legal questions and select My Questions to read the reply.',
+                ['post_id' => $post, 'answer_id' => $answer], $channel);
+        }
+    }
+
     public static function mobilePushEnabled(): bool
     {
         return config('services.fcm.delivery') === 'enabled'
@@ -77,7 +95,7 @@ class NotificationService
             dispatch(new DispatchNotification($notification->id));
         }
 
-        if ($channel === 'in_app') {
+        if ($channel === 'in_app' && $eventType !== 'community.answer') {
             $channels = NotificationPreference::query()->where('user_id', $user->id)
                 ->where('event_type', '*')->where('is_enabled', true)->whereIn('channel', ['push', 'email', 'sms'])
                 ->pluck('channel');

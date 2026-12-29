@@ -849,21 +849,19 @@
       ],
     },
     {
-      title: 'Documents and drafting',
+      title: 'Document review',
       items: [
         { name: 'AI document analysis', href: '/services/document-review/', icon: 'file-search', desc: 'Upload a document and receive an analysis report.', appCard: 'Document Analysis' },
         { name: 'Expert document review', href: '/services/document-review/', icon: 'user-check', desc: 'Request advocate review of your uploaded document.', appCard: 'Expert Review' },
-        { name: 'Draft a document', href: '/services/legal-drafting/', icon: 'pen', desc: 'Order an advocate-drafted document.' },
         { name: 'Court order explanations', href: '/services/instant-legal-advice/?type=chat', icon: 'gavel', desc: 'Discuss a court order with an advocate.', appCard: 'Court Orders' },
       ],
     },
     {
-      title: 'Property and contracts',
+      title: 'Property services',
       items: [
         { name: 'Property title review', href: '/services/document-review/', icon: 'home', desc: 'Discuss ownership and title documents.', appCard: 'Property Title Review' },
         { name: 'Sale deed review', href: '/services/document-review/', icon: 'file-text', desc: 'Get help reviewing a sale deed.', appCard: 'Sale Deed Review' },
         { name: 'Rental agreement', href: '/services/legal-drafting/', icon: 'file-text', desc: 'Ask about drafting or reviewing a rental agreement.', appCard: 'Rental Agreement' },
-        { name: 'Contract review', href: '/services/document-review/', icon: 'file-search', desc: 'Discuss the terms of a contract.', appCard: 'Contract Review' },
       ],
     },
     {
@@ -879,6 +877,15 @@
     },
   ];
 
+  const CONTRACT_REVIEW = {
+    name: 'Contract review', href: '/services/document-review/?document=Contract%20Review',
+    icon: 'file-search', desc: 'Review the terms of a business contract.',
+  };
+
+  function isBusinessService(service) {
+    return service.featured_business === true || /\b(gst|trademarks?|udyam|fssai|msme|incorporation|company|business|startup|corporate|vendor|shareholder|licences?|licenses?|llp|proprietorship|partnership firm|contract review)\b/i.test(service.title || '');
+  }
+
   function businessGroups(services) {
     const groups = [
       ['Company registration', /company|proprietor|partnership|incorporation|\bllp\b/i],
@@ -886,6 +893,7 @@
       ['Trademarks and IP', /trademark|trade mark|copyright|patent/i],
       ['Licences and permits', /licen|food|fssai|shops|import|export|permit/i],
       ['MSME and compliance', /udyam|msme|compliance/i],
+      ['Business contracts', /contract|shareholder|founder|vendor/i],
       ['Other business services', /.*/],
     ].map(([name, pattern]) => ({ name, pattern, items: [] }));
     for (const service of services) {
@@ -894,11 +902,15 @@
     return groups.filter(group => group.items.length);
   }
 
-  function businessMenu(groups) {
-    return groups.map(group => `<details class="business-fold">
+  function groupedMenu(groups, href, label) {
+    return groups.map(group => `<details class="service-fold">
       <summary>${esc(group.name)}</summary>
-      ${group.items.map(menuItemMarkup).join('')}
-    </details>`).join('') + '<a class="business-all" href="/services/business-services/">All business services ↗</a>';
+      <div class="service-fold-links">${group.items.map(menuItemMarkup).join('')}</div>
+    </details>`).join('') + `<a class="service-all" href="${href}">${label} ${icon('arrow-right')}</a>`;
+  }
+
+  function businessMenu(groups) {
+    return groupedMenu(groups, '/services/business-services/', 'All business services');
   }
 
   function specialistIcon(title) {
@@ -940,20 +952,6 @@
     </a>`;
   }
 
-  function serviceCategoryMarkup(category) {
-    if (category.wide) {
-      const linksId = category.key === 'specialists' ? ' id="menuSpecialistLinks"' : '';
-      return `<div class="menu-category is-wide" data-menu-group="${esc(category.key)}">
-        <p class="menu-cat-title">${esc(category.title)}</p>
-        <div class="menu-cat-links"${linksId}>${category.items.map(menuItemMarkup).join('')}</div>
-      </div>`;
-    }
-    return `<div class="menu-category" data-menu-group="${esc(category.key)}">
-      <p class="menu-cat-title">${esc(category.title)}</p>
-      ${category.items.map(menuItemMarkup).join('')}
-    </div>`;
-  }
-
   /* Combines the built-in services with the admin-managed catalogue:
      document types, label/visibility/order overrides for app service cards,
      business services, document drafting options and specialist services.
@@ -964,7 +962,7 @@
     const customServices = contacts && Array.isArray(contacts.custom_services) ? contacts.custom_services.filter((svc) => svc && svc.public_id) : [];
     const documentTypes = contacts && Array.isArray(contacts.document_types) ? contacts.document_types.filter((type) => type && typeof type.name === 'string' && type.name.trim()) : [];
 
-    const baseNames = new Set();
+    const baseNames = new Set(['contract review']);
     for (const category of SERVICE_CATEGORIES) {
       for (const item of category.items) baseNames.add(String(item.name || '').trim().toLowerCase());
     }
@@ -986,7 +984,7 @@
 
     const toCustomItem = (svc) => ({
       name: String(svc.title || 'Specialist service').trim(),
-      href: `/services/business-services/?service=${encodeURIComponent(svc.public_id)}`,
+      href: `/services/${isBusinessService(svc) ? 'business-services' : 'legal-drafting'}/?service=${encodeURIComponent(svc.public_id)}`,
       icon: specialistIcon(svc.title),
       fee: Number(svc.total_minor) > 0 ? '₹' + (svc.total_minor / 100).toLocaleString('en-IN') : '',
       desc: String(svc.description || svc.expertise || 'Specialist service'),
@@ -994,13 +992,19 @@
 
     const customTitles = new Set(customServices.map((svc) => String(svc.title || '').trim().toLowerCase()));
     const docTypeItems = [];
+    const businessDocs = [];
+    const contractConfig = cards['Contract Review'];
+    if (contractConfig?.active !== false && !customTitles.has('contract review')) {
+      businessDocs.push({ ...CONTRACT_REVIEW, name: contractConfig?.label?.trim() || CONTRACT_REVIEW.name });
+    }
     const seenTypes = new Set();
     for (const type of documentTypes) {
       const name = type.name.trim();
       const key = name.toLowerCase();
       if (seenTypes.has(key) || baseNames.has(key) || customTitles.has(key)) continue;
       seenTypes.add(key);
-      docTypeItems.push({
+      const isBusiness = isBusinessService({ title: name });
+      (isBusiness ? businessDocs : docTypeItems).push({
         name,
         href: `/services/document-review/?document=${encodeURIComponent(name)}`,
         icon: documentTypeIcon(name),
@@ -1008,52 +1012,49 @@
       });
     }
 
-    const business = customServices.filter((svc) => svc.featured_business === true);
-    const drafting = customServices.filter((svc) => svc.document_drafting === true && svc.featured_business !== true);
-    const specialists = customServices.filter((svc) => svc.featured_business !== true && svc.document_drafting !== true);
+    const business = customServices.filter(isBusinessService);
+    const legal = customServices.filter(service => !isBusinessService(service));
+    const drafting = legal.filter(service => service.document_drafting === true);
+    const specialists = legal.filter(service => !service.document_drafting);
 
     const extras = [];
     if (docTypeItems.length) {
-      extras.push({ key: 'document-types', title: 'Document types', wide: true, items: docTypeItems });
+      extras.push({ key: 'document-types', title: 'Document types', items: docTypeItems });
     }
-    const groups = businessGroups(business).map(group => ({
-      name: group.name, items: group.items.map(toCustomItem),
+    const groups = businessGroups([...business, ...businessDocs.map(item => ({ title: item.name, item }))]).map(group => ({
+      name: group.name, items: group.items.map(service => service.item || toCustomItem(service)),
     }));
-    const propertyIndex = categories.findIndex(category => category.title === 'Property and contracts');
+    const propertyIndex = categories.findIndex(category => category.title === 'Property services');
     if (propertyIndex >= 0) {
       const [property] = categories.splice(propertyIndex, 1);
-      extras.unshift({ ...property, wide: true });
+      extras.unshift(property);
     }
 
-    if (drafting.length) {
-      extras.push({ key: 'document-drafting', title: 'Document drafting', wide: true, items: drafting.map(toCustomItem) });
-    }
+    extras.push({
+      key: 'document-drafting', title: 'Document drafting',
+      items: [
+        { name: 'Draft a document', href: '/services/legal-drafting/', icon: 'pen', desc: 'Order an advocate-drafted document.' },
+        ...drafting.map(toCustomItem),
+      ],
+    });
     if (specialists.length) {
-      extras.push({ key: 'specialists', title: 'Specialist services', wide: true, items: specialists.map(toCustomItem) });
+      extras.push({ key: 'specialists', title: 'Specialist services', items: specialists.map(toCustomItem) });
     }
 
     return { categories, extras, groups };
   }
 
   function serviceMenuMarkup(menu) {
-    return (
-      [...menu.categories, ...menu.extras].map(serviceCategoryMarkup).join('') +
-      `<div class="menu-foot">
-        <span>Not sure what you need? Talk to an advocate first.</span>
-        <a href="/services/instant-legal-advice/">Book now ${icon('arrow-right')}</a>
-      </div>`
-    );
+    const sections = [...menu.categories, ...menu.extras];
+    const groups = sections.filter(section => section.title !== 'Free help and orders')
+      .concat(sections.filter(section => section.title === 'Free help and orders')).map(category => ({
+      name: category.title, items: category.items,
+    }));
+    return groupedMenu(groups, '/services/instant-legal-advice/', 'Book a consultation');
   }
 
   function mobileServicesMarkup(menu) {
-    return [...menu.categories, ...menu.extras]
-      .map(
-        (category) => `<p class="m-label">${esc(category.title)}</p>
-        <div class="m-group">${category.items
-          .map((item) => `<a href="${esc(item.href)}">${icon(item.icon)} ${menuLabel(item)}</a>`)
-          .join('')}</div>`,
-      )
-      .join('');
+    return serviceMenuMarkup(menu);
   }
 
   let resolvedMenu = null;
@@ -1699,6 +1700,7 @@
     copyText,
     SERVICES,
     businessGroups,
+    isBusinessService,
     consultationPackages,
     uuid,
     updateBell,

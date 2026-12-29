@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\NotificationService;
 use App\Support\ApiResponse;
 use App\Support\LegalSectionSearch;
 use Illuminate\Database\Query\Builder;
@@ -192,6 +194,14 @@ class CommunityController extends Controller
         return ApiResponse::success($items);
     }
 
+    public function questionGuide(): JsonResponse
+    {
+        return ApiResponse::success([
+            'email_enabled' => NotificationService::answerEmailEnabled(),
+            'sample_lawyers' => DB::table('sample_lawyers')->orderBy('id')->limit(10)->get(['name', 'practice', 'city']),
+        ]);
+    }
+
     public function respond(Request $request, int $post): JsonResponse
     {
         $entry = DB::table('community_posts')->whereNull('hidden_at')->find($post);
@@ -204,6 +214,18 @@ class CommunityController extends Controller
             'parent_id' => [$advice ? 'prohibited' : 'nullable', 'integer', Rule::exists('community_responses', 'id')->where('post_id', $post)],
         ]);
         $id = DB::table('community_responses')->insertGetId([...$data, 'user_id' => $request->user()->id, 'post_id' => $post, 'created_at' => now(), 'updated_at' => now()]);
+
+        if ($advice && $entry->user_id !== $request->user()->id) {
+            try {
+                $owner = User::find($entry->user_id);
+                if ($owner) {
+                    app(NotificationService::class)->questionAnswered($owner, $post, $id);
+                }
+            } catch (\Throwable $error) {
+                // A delivery outage must not cause the lawyer to post a duplicate answer.
+                report($error);
+            }
+        }
 
         return ApiResponse::success(['id' => $id], status: 201);
     }

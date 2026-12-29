@@ -12,6 +12,7 @@ use App\Services\FirebasePushService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -79,9 +80,27 @@ class DispatchNotification implements ShouldBeUnique, ShouldQueue
                     return;
                 }
                 $announcement = ($notification->data['sent_by_admin'] ?? false) && ! ($notification->data['mirrored_delivery'] ?? false);
+                if ($notification->event_type === 'community.answer') {
+                    $reply = DB::table('community_responses as r')
+                        ->join('community_posts as q', 'q.id', '=', 'r.post_id')
+                        ->join('lawyer_profiles as l', 'l.user_id', '=', 'r.user_id')
+                        ->where('l.verification_status', 'approved')->where('l.is_active', true)
+                        ->where('r.id', $notification->data['answer_id'])->where('q.id', $notification->data['post_id'])
+                        ->where('q.user_id', $recipient->id)->where('q.section', 'advice')
+                        ->whereNull('q.hidden_at')->whereNull('r.hidden_at')
+                        ->first(['q.title', 'q.id', 'r.body', 'l.display_name']);
+                    if (! $reply) {
+                        $notification->update(['status' => 'failed']);
+
+                        return;
+                    }
+                    $message = "Your question: {$reply->title}\n\nAnswered by {$reply->display_name}\n\n{$reply->body}\n\n"
+                        ."Read the discussion: https://lawqik.com/qa/{$reply->id}/\n"
+                        .'You can also open My Questions in the LawQik app.';
+                }
                 Mail::purge(config('mail.default'));
                 Mail::raw($announcement ? $notification->body : $message,
-                    fn ($mail) => $mail->to($recipient->email)->subject($announcement ? $notification->title : 'LawQik update'));
+                    fn ($mail) => $mail->to($recipient->email)->subject(($announcement || $notification->event_type === 'community.answer') ? $notification->title : 'LawQik update'));
             } else {
                 Http::withToken((string) config('services.otp.sms_api_key'))->withoutRedirecting()->timeout(10)
                     ->post(config('services.otp.sms_endpoint'), ['to' => $recipient->phone_e164, 'message' => $message])->throw();

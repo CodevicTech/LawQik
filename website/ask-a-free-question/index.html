@@ -109,6 +109,15 @@
         </section>
         <div class="ask-publish">
           <div class="form-error" id="qaAskError" role="alert"></div>
+          <section class="ask-terms" aria-labelledby="askTermsTitle">
+            <h2 id="askTermsTitle">Before you publish</h2>
+            <ul>
+              <li>Your question and any answers will be published online. Leave out identifying details.</li>
+              <li>Replies depend on lawyer availability. The estimated wait is <strong>12–14 hours</strong>. An answer is not guaranteed.</li>
+              <li>Read replies in the LawQik app under <strong>Free legal questions → My Questions</strong>. <span id="askEmailInfo">Email delivery depends on availability and your account settings.</span></li>
+              <li>For a private conversation, <a href="/services/instant-legal-advice/?type=chat">choose a paid consultation</a>.</li>
+            </ul>
+          </section>
           <p class="hint">By publishing you agree to the <a href="/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</p>
           <button class="btn btn-gold btn-lg" form="qaAskForm" id="qaAskSubmit" disabled>Post my question for free <span data-icon="arrow-right"></span></button>
         </div>
@@ -126,8 +135,25 @@
           <p>For confidential details or a document you need to discuss, book a paid consultation.</p>
           <a class="btn btn-gold" href="/services/instant-legal-advice/?type=chat">Chat with a lawyer</a>
         </section>
+        <section class="ask-guide ask-example" aria-labelledby="exampleTitle">
+          <span class="eyebrow">Sample Q&amp;A</span>
+          <h2 id="exampleTitle">What should I bring to a consultation about my rental deposit?</h2>
+          <p><strong>Example answer</strong></p>
+          <p>Bring your rental agreement, proof of the deposit and any messages about its return. Note when you moved out and handed back the keys.</p>
+        </section>
       </aside>
     </div>
+    <section class="ask-lawyers" id="askLawyers" aria-labelledby="askLawyerTitle" aria-roledescription="carousel" hidden>
+      <div class="ask-lawyer-head">
+        <h2 id="askLawyerTitle">Lawyer profiles</h2>
+        <div>
+          <button type="button" aria-label="Previous lawyer" aria-controls="askLawyerTrack" id="lawyerPrev"><span data-icon="chevron-left"></span></button>
+          <button type="button" aria-label="Next lawyer" aria-controls="askLawyerTrack" id="lawyerNext"><span data-icon="chevron-right"></span></button>
+        </div>
+      </div>
+      <p id="askSampleNote" class="muted">Profiles marked “Sample” are fictional examples and cannot be booked.</p>
+      <div class="ask-lawyer-track" id="askLawyerTrack" tabindex="0" aria-label="Browse lawyer profiles"></div>
+    </section>
   </main>
   <div id="site-footer"></div>
 </body>

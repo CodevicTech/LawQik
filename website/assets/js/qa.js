@@ -724,7 +724,44 @@
     location.assign('/ask-a-free-question/');
   }
 
+  async function loadQuestionGuide() {
+    const [guide, directory] = await Promise.allSettled([
+      api.get('/community/question-guide', { auth: false }),
+      api.get('/lawyers/search', { auth: false, query: { per_page: 10, sort: 'rating' } }),
+    ]);
+    $('#askEmailInfo').textContent = guide.value?.email_enabled
+      ? 'We also email each answer to your verified address when email notifications are enabled.'
+      : 'Email delivery is currently unavailable. Check the discussion for replies.';
+    const samples = guide.value?.sample_lawyers || [];
+    const lawyers = directory.value?.data || [];
+    if (!samples.length && !lawyers.length) return;
+    const track = $('#askLawyerTrack');
+    const previous = $('#lawyerPrev');
+    const next = $('#lawyerNext');
+    $('#askSampleNote').hidden = !samples.length;
+    track.innerHTML = lawyers.map(item => window.App.lawyerCard(item, { showSave: false })).join('') +
+      samples.map(item => `<article class="sample-profile">
+        <div><span class="sample-initials" aria-hidden="true">${esc(initials(item.name))}</span><span class="sample-tag">Sample</span></div>
+        <h3>${esc(item.name)}</h3><p>${esc(item.practice)}</p><span class="muted">${esc(item.city)}</span>
+      </article>`).join('');
+    $('#askLawyers').hidden = false;
+    const update = () => {
+      previous.disabled = track.scrollLeft < 2;
+      next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+    };
+    const move = direction => {
+      const step = track.children[1]?.offsetLeft - track.children[0].offsetLeft || track.clientWidth;
+      track.scrollBy({ left: direction * step, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    };
+    previous.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  }
+
   function initQuestionForm(form) {
+    loadQuestionGuide();
     const submit = $('#qaAskSubmit');
     const error = $('#qaAskError');
     const subject = $('#qaAskTitle');

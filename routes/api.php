@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\VerificationController;
 use App\Http\Controllers\Api\V1\WebhookController;
 use App\Http\Controllers\Api\V1\WrittenAdviceOrderController;
+use App\Http\Controllers\WebsiteController;
 use App\Support\ApiResponse;
 use App\Support\PracticeCourts;
 use Illuminate\Support\Facades\Route;
@@ -47,7 +48,7 @@ Route::get('/', $apiIndex);
 
 Route::prefix($apiVersion)->group(function () use ($apiIndex): void {
     Route::get('/', $apiIndex);
-    Route::get('/home-visuals', [\App\Http\Controllers\WebsiteController::class, 'visuals']);
+    Route::get('/home-visuals', [WebsiteController::class, 'visuals']);
     Route::get('/health', fn () => ApiResponse::success([
         'status' => 'ok',
         'version' => config('api.version'),
@@ -143,6 +144,7 @@ Route::prefix(config('api.version', 'v1'))
         // rules as the public website: no hidden posts, no preview content and
         // only answers from approved, active advocates).
         Route::prefix('community')->controller(CommunityController::class)->group(function (): void {
+            Route::get('/question-guide', 'questionGuide');
             Route::get('/public-posts', 'publicPosts');
             Route::get('/public-posts/{post}', 'publicPost')->whereNumber('post');
         });

@@ -6232,27 +6232,28 @@ body.no-scroll .whatsapp-support { display: none; }
   .qa-public-head h2 { font-size: 1.2rem; }
 }
 
-.business-fold { border-bottom: 1px solid var(--border); min-width: 0; }
-.business-fold summary, .business-all {
+.service-fold { border-bottom: 1px solid var(--border); min-width: 0; }
+.service-fold summary, .service-all {
   display: flex; justify-content: space-between; align-items: center;
-  cursor: pointer; padding: 11px 6px; gap: 6px;
-  font-size: .88rem; font-weight: 650; color: var(--navy);
+  cursor: pointer; padding: 12px; gap: 8px; list-style: none;
+  font-size: .92rem; font-weight: 650; color: var(--navy);
 }
-.business-fold summary::-webkit-details-marker { display: none; }
-.business-fold summary::after { content: '+'; color: #936100; font-size: 1.1rem; }
-.business-fold[open] summary::after { content: '−'; }
-.business-fold[open] summary, .business-fold summary:hover { background: #fff7e4; }
-.business-fold a { display: flex; align-items: center; gap: 7px; padding: 9px 5px; overflow-wrap: anywhere; }
-.menu-fee { margin-left: auto; white-space: nowrap; color: #23664a; font-weight: 700; font-size: .78rem; }
+.service-fold summary::-webkit-details-marker { display: none; }
+.service-fold summary::after { content: '+'; color: #936100; font-size: 1.1rem; }
+.service-fold[open] summary::after { content: '−'; }
+.service-fold[open] summary, .service-fold summary:hover { background: #fff7e4; border-radius: 9px; }
+.service-fold-links a {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+  color: var(--navy); font-weight: 500; font-size: .9rem; overflow-wrap: anywhere;
+}
+.service-fold-links a:hover, .service-fold-links a:focus-visible { background: #edf4fc; }
+.service-fold-links a > span:nth-child(2) { flex: 1; min-width: 0; }
+.menu-fee { margin-left: auto; white-space: nowrap; color: #23664a; font-weight: 700; font-size: .8rem; }
+.service-all { margin-top: 8px; color: #164c7a; }
+.service-all .icon { width: 17px; height: 17px; }
+.mobile-services .service-fold .menu-ico { display: none; }
 .business-group-title { grid-column: 1/-1; padding: 12px 0; border-bottom: 1px solid var(--border); margin: 0; }
-#mobileBusinessGroups .business-fold, #mobileBusinessGroups .business-all { grid-column: 1/-1; }
-#mobileBusinessGroups .business-fold .menu-ico { display: none; }
 
-#serviceMenu a:has(.menu-fee), #mobileBusinessGroups a:has(.menu-fee) { flex-wrap: wrap; }
-#serviceMenu a:has(.menu-fee) span:nth-child(2) { flex: 1 1 105px; }
-#serviceMenu .business-fold a { gap: 6px; padding-inline: 4px; }
-#mobileBusinessGroups .business-fold summary { padding-inline: 12px; }
-#mobileBusinessGroups .business-fold a { padding-left: 20px; }
 #mobileBusinessGroups .menu-fee { max-width: 100%; }
 
 .business-groups { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -6262,11 +6263,8 @@ body.no-scroll .whatsapp-support { display: none; }
 
 .menu-rate:not(:empty) { display: block; font-size: .78rem; color: #23664a; margin-top: 3px; font-weight: 600; }
 
-#serviceMenu { grid-template-columns: repeat(3,minmax(0,1fr)); }
-#businessMenu { display: block; width: min(520px, 96vw); left: 50%; transform: translateX(-50%); right: auto; }
-#businessMenu .business-fold a { padding: 8px; }
-#businessMenu .business-fold summary { padding: 12px; }
-#mobileBusinessGroups { padding: 12px; }
+#serviceMenu, #businessMenu { display: block; width: min(520px, 96vw); left: 50%; transform: translateX(-50%); right: auto; }
+#mobileBusinessGroups, #mobileServiceGroups { padding: 12px; }
 .site-header .ask-nav { background: #fff3cf; color: #633c00; border-radius: 9px; }
 .site-header .ask-nav:hover { background: #ffdf87; }
 @media (min-width:1041px) and (max-width:1180px) {
@@ -6317,3 +6315,32 @@ body.no-scroll .whatsapp-support { display: none; }
 @media (max-width: 760px) {
   .ask-page #whatsappSupport { display: none; }
 }
+
+.ask-example { margin-top: 20px; }
+.ask-example h2 { font-size: 1.18rem; line-height: 1.45; }
+.ask-example p:first-of-type { color: #11634d; font-size: .84rem; margin-bottom: 6px; }
+.ask-example p:last-child { margin: 0; }
+.ask-terms { padding: 18px 20px; background: #f3f7fc; border-radius: 12px; margin-bottom: 15px; }
+.ask-terms h2 { font: 700 1rem var(--font-sans); margin-bottom: 10px; }
+.ask-terms ul { margin: 0; padding-left: 19px; list-style: disc; font-size: .9rem; line-height: 1.55; }
+.ask-terms li + li { margin-top: 8px; }
+.ask-lawyers { margin-top: 38px; }
+.ask-lawyer-head, .sample-profile > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ask-lawyer-head h2 { margin: 0; font-size: clamp(1.35rem,3vw,1.9rem); }
+.ask-lawyer-head > div { display: flex; gap: 8px; }
+.ask-lawyer-head button { width: 42px; height: 42px; border-radius: 50%; background: white; border: 1px solid var(--border); color: var(--navy); display: grid; place-items: center; cursor: pointer; }
+.ask-lawyer-head button:disabled { opacity: .4; cursor: default; }
+.ask-lawyer-head button:enabled:hover { background: var(--navy); color: white; }
+.ask-lawyers > p { font-size: .9rem; margin: 10px 0 0; }
+.ask-lawyer-track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 48px)/4); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 16px 0; scrollbar-width: thin; scrollbar-color: #bdcbda transparent; }
+.ask-lawyer-track > * { scroll-snap-align: start; min-width: 0; }
+.sample-profile { background: white; border: 1px solid var(--border); padding: 21px; border-radius: 16px; }
+.sample-initials { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; font-weight: 700; color: #153c6a; background: #e4eefb; }
+.sample-profile:nth-child(even) .sample-initials { color: #11634d; background: #dff6ee; }
+.sample-tag { font-size: .78rem; font-weight: 600; background: #fff3cf; color: #704500; padding: 4px 10px; border-radius: 20px; }
+.sample-profile h3 { margin: 16px 0 6px; font-size: 1.12rem; }
+.sample-profile p { margin-bottom: 3px; font-size: .94rem; }
+.sample-profile .muted { font-size: .86rem; }
+@media(max-width:1040px) { .ask-lawyer-track { grid-auto-columns: calc((100% - 32px)/3); } }
+@media(max-width:780px) { .ask-lawyer-track { grid-auto-columns: calc((100% - 16px)/2); } }
+@media(max-width:540px) { .ask-lawyer-track { grid-auto-columns: 85%; } }

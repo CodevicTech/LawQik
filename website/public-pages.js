@@ -222,7 +222,7 @@ export async function publicResponse(url,api) {
       if(path.startsWith('/services/')){
         const items=await catalogue(api);
         const current=items.find(x=>x.public_id===param.get('service'));
-        if(path==='/services/business-services/' && param.get('service')) {
+        if(param.get('service')) {
           if(current) return {redirect:current.path};
           fail(404);
         }

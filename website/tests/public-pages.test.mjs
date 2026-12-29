@@ -61,6 +61,7 @@ test('anonymous publishing follows edits, pagination, new records and withdrawal
       for (const path of ['/qa/42/', '/qa/42/old-title/']) {
         assert.deepEqual(await get(path), {redirect:'/qa/42/rental-question/',status:308});
       }
+      assert.equal((await get('/services/legal-drafting/?service=SVC32')).redirect, dynamic[2]);
       assert.ok((await get('/services/')).body.includes('New service'));
       assert.ok((await get('/lawyers/')).body.includes('/lawyers/33/'));
       assert.ok((await get('/qa/')).body.includes('/qa/40/another-question/'));

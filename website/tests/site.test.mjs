@@ -504,14 +504,14 @@ test('home page carries portal parity sections without removing existing ones', 
     assert.ok(home.includes(marker), `home page should include ${marker}`);
   }
   assert.ok(!home.includes('id="all-services"'), 'the all-services directory section should be removed from home');
-  for (const category of ['Consult a lawyer', 'Documents and drafting', 'Property and contracts', 'Free help and orders', 'Specialist services']) {
+  for (const category of ['Consult a lawyer', 'Document review', 'Property services', 'Free help and orders', 'Specialist services']) {
     assert.ok(appJs.includes(category), `main menu should show the ${category} category`);
   }
   for (const service of ['Chat with a lawyer', 'Book a fixed session', 'Audio consultation', 'Video consultation', 'AI document analysis', 'Expert document review', 'Draft a document', 'Court order explanations', 'Property title review', 'Sale deed review', 'Rental agreement', 'Contract review', 'Traffic challan review', 'Free AI chat', 'AI credits', 'My consultations and orders', 'Public questions and answers']) {
     assert.ok(appJs.includes(service), `main menu should list ${service}`);
   }
   assert.ok(appJs.includes("'/apps/client/contacts'"), 'main menu loads backend specialist services');
-  assert.ok(appJs.includes('id="menuSpecialistLinks"'), 'main menu has a specialist services category');
+  assert.ok(appJs.includes('service-fold-links'), 'service groups share one submenu design');
   assert.ok(homeJs.includes("'/apps/client/contacts'"), 'home loads the app download link and business services');
   assert.ok(homeJs.includes('homeBusinessServices'), 'home renders business service cards');
   assert.ok(appJs.includes("href=\"/register-lawyer/\""), 'header and footer link to lawyer registration');
@@ -777,16 +777,28 @@ test('main menu merges admin-managed services, document types and service-card s
 
   assert.deepEqual(menu.groups[0].items.map((item) => item.name), ['Factory Licence']);
   assert.ok(menu.groups[0].items[0].href.includes('/services/business-services/?service=PUB_BIZ'));
-  assert.deepEqual(byKey['document-drafting'].items.map((item) => item.name), ['Will Draft']);
-  assert.ok(byKey['document-drafting'].items[0].href.includes('?service=PUB_DRAFT'));
+  assert.deepEqual(byKey['document-drafting'].items.map((item) => item.name), ['Draft a document', 'Will Draft']);
+  assert.ok(byKey['document-drafting'].items[1].href.includes('/legal-drafting/?service=PUB_DRAFT'));
   assert.deepEqual(byKey['specialists'].items.map((item) => item.name), ['Arbitration Help']);
   assert.ok(byKey['specialists'].items[0].href.includes('?service=PUB_SPEC'));
 
   const desktopHtml = builder.serviceMenuMarkup(menu);
+  assert.ok(!desktopHtml.includes('/services/business-services/') && !desktopHtml.includes('Contract review'));
+  assert.ok(builder.businessMenu(menu.groups).includes('Contract review'));
+  assert.ok(!builder.businessMenu(menu.groups).includes('Will Draft'));
   assert.ok(!desktopHtml.includes('Factory Licence') && desktopHtml.includes('New Admin Doc Type'));
   assert.ok(desktopHtml.includes('Chat now') && !desktopHtml.includes('>Find a Lawyer<'));
   const mobileHtml = builder.mobileServicesMarkup(menu);
+  assert.equal(mobileHtml, desktopHtml);
   assert.ok(!mobileHtml.includes('Factory Licence') && mobileHtml.includes('Will Draft') && mobileHtml.includes('Arbitration Help'));
+
+  const mixed = builder.buildMenu({ custom_services: [
+    { public_id: 'GST', title: 'GST Filing', document_drafting: true },
+    { public_id: 'LIC', title: 'Trade Licence' },
+  ] });
+  assert.doesNotMatch(builder.serviceMenuMarkup(mixed), /GST Filing|Trade Licence/);
+  assert.match(builder.businessMenu(mixed.groups), /GST Filing/);
+  assert.match(builder.businessMenu(mixed.groups), /Trade Licence/);
 
   const xss = builder.buildMenu({
     custom_services: [{ public_id: 'PUB_XSS', title: '<img src=x onerror=alert(1)>', description: 'x' }],

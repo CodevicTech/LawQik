@@ -4,10 +4,50 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Jobs\DispatchNotification;
+use App\Models\Notification;
+use App\Services\FirebasePushService;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 
 class PublicCommunityApiTest extends AdminTestCase
 {
+    public function test_examples_are_not_searchable_or_bookable_lawyer_accounts(): void
+    {
+        $guide = $this->getJson('/api/v1/community/question-guide')->assertOk()->assertJsonCount(10, 'data.sample_lawyers');
+        $sample = $guide->json('data.sample_lawyers.0');
+        $this->assertSame(['name', 'practice', 'city'], array_keys($sample));
+        $this->assertDatabaseMissing('lawyer_profiles', ['display_name' => $sample['name']]);
+        $this->getJson('/api/v1/lawyers/search?search='.urlencode($sample['name']))->assertOk()->assertJsonCount(0, 'data.data');
+    }
+
+    public function test_answer_notification_includes_the_reply_only_for_its_verified_owner(): void
+    {
+        Queue::fake();
+        config(['mail.default' => 'test_answers', 'mail.mailers.test_answers' => ['transport' => 'array']]);
+        $customer = $this->userWithRoles(['customer'], ['email_verified_at' => now()]);
+        $lawyer = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $this->lawyerProfile($lawyer);
+        $post = $this->actingAs($customer, 'sanctum')->postJson('/api/v1/community/questions', [
+            'title' => 'Example rental question', 'body' => 'What documents should I bring to a consultation?',
+        ])->assertCreated()->json('data.id');
+        $this->actingAs($lawyer, 'sanctum')->postJson("/api/v1/community/posts/$post/responses", [
+            'body' => 'Bring a copy of your rental agreement.',
+        ])->assertCreated();
+        $rows = Notification::where('user_id', $customer->id)->where('event_type', 'community.answer')->get();
+        $this->assertEqualsCanonicalizing(['email', 'in_app'], $rows->pluck('channel')->all());
+        $mail = $rows->firstWhere('channel', 'email');
+        (new DispatchNotification($mail->id))->handle(app(FirebasePushService::class));
+        $sent = Mail::mailer('test_answers')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+        $this->assertSame($customer->email, $sent->getTo()[0]->getAddress());
+        $this->assertStringContainsString('Bring a copy of your rental agreement.', $sent->getTextBody());
+        $customer->email_verified_at = null;
+        app(NotificationService::class)->questionAnswered($customer, $post, $mail->data['answer_id']);
+        $this->assertSame(1, Notification::where('user_id', $customer->id)->where('channel', 'email')->count());
+    }
+
     public function test_guests_can_read_public_questions_without_customer_identity(): void
     {
         $customer = $this->userWithRoles(['customer'], [
