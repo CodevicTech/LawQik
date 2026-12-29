@@ -20,6 +20,21 @@ class PricingAvailabilityTest extends TestCase
         $this->seed();
     }
 
+    public function test_chat_quotes_match_the_public_packages(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $subcategory = ExpertiseSubcategory::query()->firstOrFail();
+        $packages = collect($this->getJson('/api/v1/consultation-packages')->assertOk()->json('data'))
+            ->where('type_code', 'chat')->pluck('price_minor', 'duration_minutes');
+        foreach ([15 => 29900, 30 => 54900, 45 => 74900] as $duration => $price) {
+            $this->assertSame($price, $packages[$duration]);
+            $this->actingAs($customer, 'sanctum')->postJson('/api/v1/pricing/quote', [
+                'consultation_type_code' => 'chat', 'subcategory_id' => $subcategory->id,
+                'duration_minutes' => $duration,
+            ])->assertOk()->assertJsonPath('data.base_minor', $price);
+        }
+    }
+
     public function test_customer_can_get_a_price_quote_with_tax_and_commission_snapshot(): void
     {
         $customer = $this->userWithRoles(['customer']);

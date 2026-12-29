@@ -369,7 +369,7 @@
     renderPrice();
 
     Promise.all([
-      api.get('/consultation-packages', { auth: false }).catch(() => null),
+      window.App.consultationPackages().catch(() => null),
       loadCatalog().catch(() => null),
     ]).then(([packages, catalog]) => {
       state.loadingPackages = false;

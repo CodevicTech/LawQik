@@ -116,7 +116,7 @@
       clearFormError(errorBox);
       fee.textContent = 'Loading consultation fees…';
       try {
-        const [catalog, rows] = await Promise.all([loadCatalog(), api.get('/consultation-packages', { auth: false })]);
+        const [catalog, rows] = await Promise.all([loadCatalog(), window.App.consultationPackages()]);
         const categories = catalog?.categories || catalog;
         packages = (Array.isArray(rows) ? rows : []).filter(row =>
           modes.has(row.type_code) && durations.includes(Number(row.duration_minutes))

@@ -4,6 +4,8 @@
 
   const { api, Auth, $, toast, setBusy, showFormError, clearFormError, errorText, fieldValue, queryParam, safeNext, bindPasswordToggles } = window.App;
 
+  const inlineAuth = Boolean(document.querySelector('[data-inline-auth]'));
+
   function isLocalHost() {
     return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
   }
@@ -53,7 +55,7 @@
     const form = $('#loginForm');
     if (!form) return;
 
-    if (Auth.isLoggedIn()) {
+    if (Auth.isLoggedIn() && !inlineAuth) {
       window.location.replace(nextTarget());
       return;
     }
@@ -61,7 +63,7 @@
     const errorBox = $('#loginError');
     const submit = $('#loginSubmit');
     const identifier = $('#identifier');
-    if (identifier) identifier.focus();
+    if (identifier && !inlineAuth) identifier.focus();
 
     const registerLink = $('#registerLink');
     if (registerLink && queryParam('next')) {
@@ -99,6 +101,11 @@
           { auth: false },
         );
         Auth.setSession(result.token, result.user);
+        if (inlineAuth) {
+          form.reset();
+          setBusy(submit, false);
+          return;
+        }
         toast('Welcome back!', 'success');
         const next = nextTarget();
         window.location.href = next === '/login/' ? '/dashboard/' : next;
@@ -113,7 +120,7 @@
     const form = $('#registerForm');
     if (!form) return;
 
-    if (Auth.isLoggedIn()) {
+    if (Auth.isLoggedIn() && !inlineAuth) {
       window.location.replace(nextTarget());
       return;
     }
@@ -170,6 +177,11 @@
       try {
         const result = await api.post('/auth/register/customer', payload, { auth: false });
         Auth.setSession(result.token, result.user);
+        if (inlineAuth) {
+          form.reset();
+          setBusy(submit, false);
+          return;
+        }
         toast('Your LawQik account is ready.', 'success');
         window.location.href = nextTarget();
       } catch (error) {
@@ -265,7 +277,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
-    window.App.mountChrome({ active: '' });
+    if (!inlineAuth) window.App.mountChrome({ active: '' });
     bindPasswordToggles();
     if (await initGoogleAuthentication()) return;
     initLogin();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Free Legal Q&amp;A — Ask a question, read advocate answers | LawQik</title>
   <link rel="canonical" href="https://lawqik.com/qa/">
-  <meta name="description" content="Ask a free legal question and read answers from verified advocates on LawQik. Community Q&amp;A is public, separate from paid consultations, written advice and AI Lawyer.">
+  <meta name="description" content="Ask a free legal question and read answers from verified advocates on LawQik. Community Q&amp;A is public, separate from paid consultations and AI Lawyer.">
   <meta name="theme-color" content="#011F42">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/style.css">
@@ -17,7 +17,7 @@
   <div id="site-header"></div>
 
   <main id="main">
-    <section class="page-hero">
+    <section class="page-hero qa-hero">
       <div class="container">
         <nav class="breadcrumbs" aria-label="Breadcrumb">
           <a href="/">Home</a>
@@ -26,14 +26,8 @@
         </nav>
         <div class="page-hero-grid">
           <div>
-            <span class="eyebrow">Free Q&amp;A</span>
-            <h1>Ask a legal question. Read answers from real advocates.</h1>
-            <p class="lead">LawQik’s Community Q&amp;A is a free, public place to ask a general legal question and learn from answers written by verified advocates. It is separate from paid consultations, written advice and AI Lawyer.</p>
-            <ul class="page-hero-points">
-              <li><span data-icon="help-circle"></span> Free to ask and read</li>
-              <li><span data-icon="user-check"></span> Answers from verified advocates</li>
-              <li><span data-icon="globe"></span> Public — never post private details</li>
-            </ul>
+            <h1>Free legal Q&amp;A</h1>
+            <p class="lead">Ask a question or browse answers from verified advocates. Questions are public, so leave out private details.</p>
           </div>
           <div class="page-hero-media is-contain">
             <img src="/assets/img/community-qa.svg?v=2" alt="Illustration of a free public question being answered by an advocate" width="800" height="560">
@@ -47,30 +41,48 @@
 
         <!-- Guest view -->
         <div id="qaGuest" class="hide">
-          <div class="section-head is-center reveal" style="margin-bottom:30px">
-            <span class="eyebrow">How Community Q&amp;A works</span>
-            <h2>A free answer starts with a clear question.</h2>
-            <p>Read public questions and answers below, or sign in to ask your own. Answers are written by verified advocates, but they are general information for everyone reading — not legal advice on your specific matter.</p>
-          </div>
-
-          <div class="qa-public reveal" id="qaPublic" aria-labelledby="qaPublicTitle">
+          <div class="qa-public directory-layout" id="qaPublic" aria-labelledby="qaPublicTitle">
+            <aside class="filter-card" id="publicFilters" aria-label="Filter public questions">
+              <h3><span data-icon="search"></span> Find a question</h3>
+              <div class="field">
+                <label for="publicSort">Sort by</label>
+                <select id="publicSort" class="select"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="replies">Most replies</option></select>
+              </div>
+              <div class="field">
+                <label for="publicCategory">Category</label>
+                <select id="publicCategory" class="select"><option value="">All categories</option></select>
+              </div>
+              <div class="field">
+                <label for="publicSearch">Search</label>
+                <input class="input" type="search" id="publicSearch" placeholder="Words from the question" maxlength="200" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="publicStatus">Answers</label>
+                <select class="select" id="publicStatus">
+                  <option value="">All questions</option>
+                  <option value="Answered">Answered</option>
+                  <option value="Unanswered">Unanswered</option>
+                </select>
+              </div>
+</aside>
+            <div>
             <div class="qa-public-head">
-              <h3 id="qaPublicTitle">Free questions and answers</h3>
-              <span class="badge badge-outline">Public · read-only</span>
+              <h2 id="qaPublicTitle">Community questions</h2>
+              <a class="btn btn-gold btn-sm" href="/ask-a-free-question/">Ask a free question</a>
             </div>
-            <p class="muted" style="margin:-4px 0 18px">Recent public questions from the community. Sign in to ask your own question or join the full discussion.</p>
-            <div id="qaPublicList" class="grid grid-2" aria-live="polite">
+            <div id="qaPublicList" aria-live="polite">
               <div class="qa-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
               <div class="qa-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>
             </div>
             <div class="pagination" id="qaPublicPagination"></div>
+            </div>
             <div class="notice notice-gold" style="margin-top:18px">
               <span data-icon="lock"></span>
               <span><strong>Sign in to ask a question.</strong> Public questions and answers are open to everyone. Sign in with a free account to post your own question or take part in the full community discussion.</span>
             </div>
             <div class="row mt-3">
-              <a class="btn btn-gold" href="/login/?next=%2Fqa%2F">Sign in to ask a question <span data-icon="arrow-right"></span></a>
-              <a class="btn btn-outline" href="/register/?next=%2Fqa%2F">Create a free account</a>
+              <a class="btn btn-gold" href="/ask-a-free-question/">Ask a free question <span data-icon="arrow-right"></span></a>
+              <a class="btn btn-outline" href="/register/?next=%2Fask-a-free-question%2F">Create a free account</a>
             </div>
           </div>
 
@@ -121,8 +133,8 @@
                 <span><strong>Sign in to ask and join the discussion.</strong> Public questions and answers are open to read; sign in with a free account to post your own question and see the full member discussion. Creating an account is free.</span>
               </div>
               <div class="row mt-3">
-                <a class="btn btn-gold" href="/login/?next=%2Fqa%2F">Sign in to ask a question <span data-icon="arrow-right"></span></a>
-                <a class="btn btn-outline" href="/register/?next=%2Fqa%2F">Create a free account</a>
+                <a class="btn btn-gold" href="/ask-a-free-question/">Ask a free question <span data-icon="arrow-right"></span></a>
+                <a class="btn btn-outline" href="/register/?next=%2Fask-a-free-question%2F">Create a free account</a>
               </div>
             </div>
 
@@ -148,7 +160,7 @@
           <div class="notice notice-navy mt-4 reveal" style="align-items:flex-start">
             <span data-icon="info"></span>
             <span>
-              <strong>Community Q&amp;A is not a consultation.</strong> Answers are public general information from advocates, not a paid consultation, written legal advice or AI output. If you need advice you can rely on for your own matter, <a href="/services/instant-legal-advice/"><strong>book a fixed-length consultation</strong></a>, request <a href="/services/written-advice/"><strong>written advice</strong></a>, or use <a href="/services/ai-lawyer/"><strong>AI Lawyer</strong></a> for general information.
+              <strong>Community Q&amp;A is not a consultation.</strong> Answers are public general information from advocates, not a paid consultation, written legal advice or AI output. If you need advice you can rely on for your own matter, <a href="/services/instant-legal-advice/"><strong>book a fixed-length consultation</strong></a> or use <a href="/services/ai-lawyer/"><strong>AI Lawyer</strong></a> for general information.
             </span>
           </div>
         </div>
@@ -158,6 +170,14 @@
           <div class="directory-layout">
             <aside class="filter-card" aria-label="Search community questions">
               <h3><span data-icon="search"></span> Find a question</h3>
+              <div class="field">
+                <label for="qaSort">Sort by</label>
+                <select id="qaSort" class="select"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="replies">Most replies</option></select>
+              </div>
+              <div class="field">
+                <label for="qaCategory">Category</label>
+                <select id="qaCategory" class="select"><option value="">All categories</option></select>
+              </div>
               <div class="field">
                 <label for="qaSearch">Search</label>
                 <input class="input" type="search" id="qaSearch" placeholder="Words from the question" maxlength="200" autocomplete="off">
@@ -230,7 +250,7 @@
           </details>
           <details class="faq-item">
             <summary>Is an answer the same as legal advice? <span data-icon="chevron-down"></span></summary>
-            <div class="faq-body"><p>No. A community answer is general information for anyone reading, not legal advice on your specific matter and not a consultation. For advice you can rely on, book a <a href="/services/instant-legal-advice/">private consultation</a> or request <a href="/services/written-advice/">written advice</a>.</p></div>
+            <div class="faq-body"><p>No. A community answer is general information for anyone reading, not legal advice on your specific matter and not a consultation. For advice you can rely on, book a <a href="/services/instant-legal-advice/">private consultation</a>.</p></div>
           </details>
           <details class="faq-item">
             <summary>What should I avoid posting? <span data-icon="chevron-down"></span></summary>
@@ -254,17 +274,17 @@
           <div>
             <span class="eyebrow eyebrow-light">Your question is specific?</span>
             <h2>Get private advice from a verified advocate.</h2>
-            <p>Community answers are general. For advice on your documents, deadlines or dispute, book a fixed-length consultation or request written advice.</p>
+            <p>Community answers are general. For advice on your documents, deadlines or dispute, book a chat, voice or video consultation.</p>
           </div>
           <div class="cta-actions">
             <a class="btn btn-gold btn-lg btn-block" href="/services/instant-legal-advice/">Talk to a lawyer</a>
-            <a class="btn btn-outline-light btn-block" href="/services/written-advice/">Get written advice</a>
+
           </div>
         </div>
       </div>
     </section>
   <section class="section-sm"><div class="container guide-copy"><h2>Example of a public question</h2><p>“My draft rental agreement mentions a maintenance charge but gives no amount. What should I ask the landlord to clarify before signing?” This gives an advocate the issue and the decision you face without revealing anyone’s identity.</p><p>Keep names, addresses, case numbers and document images out of your post. Public questions and answers can appear in search engines. Use a private consultation for advice about a specific document.</p></div></section>
-<nav class="container next-links" aria-label="Related pages"><a href="/services/instant-legal-advice/">Consult a lawyer</a><a href="/services/written-advice/">Written legal advice</a><a href="/privacy/">Privacy policy</a></nav>
+<nav class="container next-links" aria-label="Related pages"><a href="/services/instant-legal-advice/">Consult a lawyer</a><a href="/privacy/">Privacy policy</a></nav>
   </main>
 
   <div id="site-footer"></div>

@@ -15,24 +15,20 @@
     initials,
     debounce,
     queryParam,
-    loginUrl,
     setBusy,
     showFormError,
     clearFormError,
     emptyState,
-    modal,
     initReveal,
     mediaUrl,
   } = window.App;
 
-  const CATEGORIES = ['Civil', 'Family Matter', 'Criminal', 'Property', 'Consumer', 'Employment', 'Taxation', 'Other'];
+  const CATEGORIES = ['Civil', 'Bail', 'Family Matter', 'Criminal', 'Property', 'Consumer', 'Employment', 'Taxation', 'Other'];
   const CACHE_KEY = 'lawqik.qa.posts.v1';
   const POST_SCAN_LIMIT = 10;
 
   const state = {
     page: 1,
-    q: '',
-    status: '',
     loading: false,
     listSeq: 0,
     dirty: false,
@@ -45,7 +41,6 @@
     answersNext: false,
     answersLoading: false,
     answerSubmitting: false,
-    askOpen: false,
   };
 
   let els = {};
@@ -138,28 +133,41 @@
   }
 
   /* --------------------------- Public view --------------------------- */
-  function publicCard(post) {
+  function byline(post) {
+    return [post.public_name || 'Anonymous', post.public_state].filter(Boolean).map(esc).join(' · ');
+  }
+
+  function questionCard(post, member) {
     const id = encodeURIComponent(post.id);
     const count = Number(post.response_count || 0);
-    return `<article class="qa-card public-question-card">
+    const link = member ? `href="/qa/?post=${id}" data-post="${esc(post.id)}"` : `href="/qa/${id}/"`;
+    return `<article class="qa-card qa-thread">
       <div class="qa-card-top">
-        ${post.category ? `<span class="badge badge-outline">${esc(post.category)}</span>` : ''}
-        ${count
-          ? `<span class="badge badge-success">${icon('check-circle')} Answered</span>`
-          : `<span class="badge badge-warning">${icon('clock')} Unanswered</span>`}
+        <span class="qa-ribbon">${esc(post.category || 'Other')}</span>
+        <span class="small muted">${esc(timeAgo(post.created_at))}</span>
       </div>
-      <h3><a href="/qa/${id}/" data-public-post="${esc(post.id)}">${esc(post.title)}</a></h3>
-      <p class="qa-body">${esc(excerpt(post.answer_body || post.body, 200))}</p>
-      <div class="qa-meta">
-        <span>${icon('clock')} ${esc(timeAgo(post.created_at))}</span>
-        <span>${icon('message-circle')} ${count} ${count === 1 ? 'answer' : 'answers'}</span>
-        ${post.answer_author ? `<span>${icon('user-check')} Answered by ${esc(post.answer_author)}</span>` : ''}
+      <h3><a ${link}>${esc(post.title)}</a></h3>
+      <div class="qa-meta"><span>${icon('user')} Asked by ${byline(post)}</span></div>
+      <p class="qa-body">${esc(excerpt(post.body, 320))}</p>
+      ${count ? `<div class="qa-preview">
+        <strong>${icon('user-check')} Answered by ${esc(post.answer_author || 'a lawyer')}</strong>
+        ${post.answer_body ? `<p>${esc(excerpt(post.answer_body, 380))}</p>` : ''}
+      </div>` : '<p class="small muted">Waiting for a lawyer to answer</p>'}
+      <div class="qa-thread-footer">
+        <span>${icon('message-circle')} ${count} ${count === 1 ? 'reply' : 'replies'}</span>
+        <a class="link-arrow" ${link}>${count ? 'Read full discussion' : 'View question'} ${icon('arrow-right')}</a>
       </div>
-      <a class="link-arrow public-question-link" href="/qa/${id}/" data-public-post="${esc(post.id)}">${count ? 'Read full answer' : 'Read question'} ${icon('arrow-right')}</a>
     </article>`;
   }
 
-
+  function listQuery(page, prefix) {
+    const query = { page };
+    for (const [field, key] of Object.entries({ Search: 'q', Sort: 'sort', Status: 'status', Category: 'category' })) {
+      const value = $('#' + prefix + field).value.trim();
+      if (value) query[key] = value;
+    }
+    return query;
+  }
 
   function renderPublicList(payload) {
     const rows = (payload && Array.isArray(payload.data) && payload.data) || [];
@@ -170,13 +178,13 @@
     if (!rows.length) {
       els.publicList.innerHTML = `<div class="notice" style="grid-column:1/-1">
         ${icon('message-circle')}
-        <span>Recent advocate answers will appear here. You can still <a href="/login/?next=%2Fqa%2F"><strong>sign in to post a question</strong></a>.</span>
+        <span>No questions found. Try another search or <a href="/ask-a-free-question/"><strong>ask a question</strong></a>.</span>
       </div>`;
       els.publicPagination.innerHTML = '';
       return;
     }
 
-    els.publicList.innerHTML = rows.map(publicCard).join('');
+    els.publicList.innerHTML = rows.map(post => questionCard(post, false)).join('');
     // Public cards use the permanent question page. Member links keep the interactive thread.
 
     els.publicPagination.innerHTML = currentPage > 1 || hasNext
@@ -204,7 +212,7 @@
       els.publicList.innerHTML = '<div class="qa-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div><div class="qa-card"><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-40"></div></div>';
     }
     try {
-      const payload = await api.get('/community/public-posts', { auth: false, query: { page } });
+      const payload = await api.get('/community/public-posts', { auth: false, query: listQuery(page, 'public') });
       if (seq !== publicState.seq) return;
       publicState.loading = false;
       renderPublicList(payload);
@@ -229,6 +237,7 @@
         </div>
         <h1>${esc(post.title)}</h1>
         <div class="qa-meta" style="margin-bottom:18px">
+          <span>${icon('user')} Asked by ${byline(post)}</span>
           <span>${icon('calendar')} ${esc(formatDate(post.created_at))}</span>
           <span>${icon('message-circle')} ${count} ${count === 1 ? 'answer' : 'answers'}</span>
         </div>
@@ -282,7 +291,6 @@
             <p class="small muted" style="margin:0 0 14px">Community answers are general information for everyone reading. For advice on your documents, deadlines or dispute, talk privately to an advocate.</p>
             <div class="stack" style="gap:10px">
               <a class="btn btn-gold btn-block" href="/services/instant-legal-advice/">${icon('chat')} Book a consultation</a>
-              <a class="btn btn-outline btn-block" href="/services/written-advice/">Get written advice</a>
             </div>
           </div>
           <div class="notice notice-gold" style="align-items:flex-start">
@@ -343,7 +351,7 @@
 
     rows.forEach(cachePost);
 
-    const filtersOn = Boolean(state.q || state.status);
+    const filtersOn = Boolean(els.search.value || els.status.value || $('#qaCategory').value);
     els.count.innerHTML = rows.length
       ? `<strong>${rows.length}</strong> question${rows.length === 1 ? '' : 's'} on this page${filtersOn ? ' matching your filters' : ''}${hasNext ? ' · more available' : ''}`
       : filtersOn
@@ -364,26 +372,7 @@
       const emptyAsk = $('#qaEmptyAsk');
       if (emptyAsk) emptyAsk.addEventListener('click', openAsk);
     } else {
-      els.list.innerHTML = rows
-        .map((post) => {
-          const category = post.category ? `<span class="badge badge-outline">${esc(post.category)}</span>` : '';
-          return `<article class="qa-card">
-            <div class="qa-card-top">
-              ${category}
-              ${statusBadge(post)}
-            </div>
-            <h3><a href="/qa/?post=${encodeURIComponent(post.id)}" data-post="${esc(post.id)}">${esc(post.title)}</a></h3>
-            <p class="qa-body">${esc(excerpt(post.body))}</p>
-            <div class="qa-meta">
-              <span>${icon('user')} ${esc(post.author || 'LawQik member')}</span>
-              <span>${icon('clock')} ${esc(timeAgo(post.created_at))}</span>
-              <span>${icon('eye')} ${Number(post.views || 0)} view${Number(post.views || 0) === 1 ? '' : 's'}</span>
-              <span>${icon('message-circle')} ${Number(post.response_count || 0)} answer${Number(post.response_count || 0) === 1 ? '' : 's'}</span>
-              ${post.answer_author ? `<span>${icon('user-check')} Answered by ${esc(post.answer_author)}</span>` : ''}
-            </div>
-          </article>`;
-        })
-        .join('');
+      els.list.innerHTML = rows.map(post => questionCard(post, true)).join('');
     }
 
     els.pagination.innerHTML = currentPage > 1 || hasNext
@@ -423,9 +412,7 @@
       els.list.innerHTML = '<div class="skeleton skeleton-card" style="height:120px;margin-bottom:14px"></div><div class="skeleton skeleton-card" style="height:120px"></div>';
     }
     els.count.textContent = 'Loading questions…';
-    const query = { section: 'advice', page };
-    if (state.q.trim()) query.q = state.q.trim();
-    if (state.status) query.status = state.status;
+    const query = { section: 'advice', ...listQuery(page, 'qa') };
     try {
       const payload = await api.get('/community/posts', { query });
       if (seq !== state.listSeq) return;
@@ -560,7 +547,7 @@
         </div>
         <h1>${esc(post.title)}</h1>
         <div class="qa-meta" style="margin-bottom:18px">
-          <span>${icon('user')} ${esc(post.author || 'LawQik member')}</span>
+          <span>${icon('user')} ${byline(post)}</span>
           <span>${icon('calendar')} ${esc(formatDate(post.created_at))}</span>
           <span>${icon('eye')} ${views} view${views === 1 ? '' : 's'}</span>
           <span>${icon('message-circle')} ${Number(post.response_count || 0)} answer${Number(post.response_count || 0) === 1 ? '' : 's'}</span>
@@ -589,7 +576,6 @@
             <p class="small muted" style="margin:0 0 14px">Community answers are general information for everyone reading. For advice on your documents, deadlines or dispute, talk privately to an advocate.</p>
             <div class="stack" style="gap:10px">
               <a class="btn btn-gold btn-block" href="/services/instant-legal-advice/">${icon('chat')} Book a consultation</a>
-              <a class="btn btn-outline btn-block" href="/services/written-advice/">Get written advice</a>
             </div>
           </div>
           <div class="notice notice-gold" style="align-items:flex-start">
@@ -735,87 +721,76 @@
 
   /* ------------------------------- Ask ------------------------------- */
   function openAsk() {
-    if (state.askOpen) return;
-    if (!Auth.isLoggedIn()) {
-      window.location.href = loginUrl();
-      return;
+    location.assign('/ask-a-free-question/');
+  }
+
+  function initQuestionForm(form) {
+    const submit = $('#qaAskSubmit');
+    const error = $('#qaAskError');
+    const subject = $('#qaAskTitle');
+    const region = $('#qaRegion');
+    const updateCount = () => { $('#subjectCount').textContent = subject.value.length + ' / 70'; };
+    subject.addEventListener('input', updateCount);
+    updateCount();
+    CATEGORIES.forEach(name => $('#qaAskCategory').add(new Option(name, name)));
+    window.App.loadCatalog().then(catalog => {
+      for (const state of catalog.states || []) {
+        if (state.name) region.add(new Option(state.name, state.name));
+      }
+    }).catch(() => { /* The state is optional. */ });
+
+    function showAccount() {
+      const signedIn = Auth.isLoggedIn();
+      $('#askAccount').hidden = signedIn;
+      $('#askReady').hidden = !signedIn;
+      $('#askIdentity').textContent = signedIn && isCustomer()
+        ? 'Signed in as ' + (user().name || 'a LawQik customer') + '. Only your chosen nickname and state appear with your question.'
+        : 'Please sign in with a customer account to publish a question.';
+      submit.disabled = !signedIn || !isCustomer() || submit.classList.contains('is-loading');
+      if (signedIn) {
+        $('#loginForm').reset();
+        $('#registerForm').reset();
+      }
     }
-    if (!isCustomer()) {
-      toast('Only customer accounts can ask a community question.', 'info');
-      return;
-    }
-    state.askOpen = true;
-    const dialog = modal({
-      title: 'Ask a free legal question',
-      wide: true,
-      body: `<form id="qaAskForm" novalidate>
-        <p class="hint" style="margin:0 0 16px">Keep it general. Your question and its answers are visible to signed-in members — never include names, contact details, case numbers or anything confidential.</p>
-        <div class="field">
-          <label for="qaAskTitle">Your question</label>
-          <input class="input" type="text" id="qaAskTitle" maxlength="200" placeholder="e.g. Can my employer withhold my salary during the notice period?" autocomplete="off">
-        </div>
-        <div class="field">
-          <label for="qaAskCategory">Topic</label>
-          <select class="select" id="qaAskCategory">
-            ${CATEGORIES.map((category) => `<option value="${esc(category)}">${esc(category)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="field" style="margin-bottom:10px">
-          <label for="qaAskBody">Background</label>
-          <textarea class="textarea" id="qaAskBody" rows="5" maxlength="5000" placeholder="What happened, what documents are involved and what you want to understand. Leave out identifying details."></textarea>
-        </div>
-        <div class="form-error" id="qaAskError" role="alert"></div>
-      </form>`,
-      footer: `<button class="btn btn-outline" type="button" data-close>Cancel</button>
-               <button class="btn btn-gold" type="button" id="qaAskSubmit">${icon('send')} Post question</button>`,
+    $('#switchAccount').addEventListener('click', () => {
+      const create = $('#registerForm').hidden;
+      $('#registerForm').hidden = !create;
+      $('#loginForm').hidden = create;
+      $('#switchAccount').textContent = create ? 'Already registered? Sign in' : 'New to LawQik? Create a free account';
+      $(create ? '#name' : '#identifier').focus();
     });
-    const close = () => {
-      state.askOpen = false;
-      dialog.close();
-    };
-    $('[data-close]', dialog.element).addEventListener('click', close);
-    const titleInput = $('#qaAskTitle', dialog.element);
-    if (titleInput) titleInput.focus();
-    const submit = $('#qaAskSubmit', dialog.element);
-    submit.addEventListener('click', async () => {
-      const errorBox = $('#qaAskError', dialog.element);
-      clearFormError(errorBox);
-      const title = String($('#qaAskTitle', dialog.element).value || '').trim();
-      const body = String($('#qaAskBody', dialog.element).value || '').trim();
-      const category = String($('#qaAskCategory', dialog.element).value || 'Other');
+    window.addEventListener('lawqik:auth', () => {
+      showAccount();
+      if (Auth.isLoggedIn()) {
+        $('#askReady').focus();
+        toast('Review your question before publishing.', 'success');
+      }
+    });
+    showAccount();
 
-      if (title.length < 10) {
-        showFormError(errorBox, 'Write your question in at least 10 characters.');
-        titleInput.focus();
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled || !Auth.isLoggedIn() || !isCustomer()) return;
+      clearFormError(error);
+      const title = subject.value.trim();
+      const body = $('#qaAskBody').value.trim();
+      if (title.length < 10 || body.length < 20) {
+        showFormError(error, 'Use at least 10 characters for the subject and 20 for the question.');
+        (title.length < 10 ? subject : $('#qaAskBody')).focus();
         return;
       }
-      if (body.length < 20) {
-        showFormError(errorBox, 'Add a little more background — at least 20 characters.');
-        $('#qaAskBody', dialog.element).focus();
-        return;
-      }
-
-      setBusy(submit, true, '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Posting…');
+      const question = { title, body, category: $('#qaAskCategory').value,
+        public_name: $('#qaAlias').value.trim(), public_state: region.value };
+      setBusy(submit, true, 'Posting…');
       try {
-        const result = await api.post('/community/questions', { title, body, category }, { idempotency: true });
-        close();
-        toast('Your question is live. Verified advocates can now answer it.', 'success');
-        state.dirty = true;
-        if (result && result.id) {
-          cachePost({ id: result.id, title, body, category, author: user().name || 'You', created_at: new Date().toISOString(), views: 0, response_count: 0 });
-          openDetail(result.id, { push: true });
-        } else {
-          loadList(1);
-        }
-      } catch (error) {
+        const result = await api.post('/community/questions', question, { idempotency: true });
+        if (result?.id) cachePost({ ...question, id: result.id, response_count: 0, created_at: new Date().toISOString() });
+        form.reset();
+        location.replace(result?.id ? '/qa/?post=' + encodeURIComponent(result.id) : '/qa/');
+      } catch (err) {
         setBusy(submit, false);
-        if (error.status === 401) {
-          close();
-          Auth.clear();
-          showGuest();
-          return;
-        }
-        showFormError(errorBox, error.message || 'Your question could not be posted. Please try again.');
+        if (err.status === 401) Auth.clear();
+        showFormError(error, err.status === 401 ? 'Sign in again to publish. Your question is still here.' : err.message || 'Please try again.');
       }
     });
   }
@@ -858,8 +833,8 @@
   function route() {
     const post = queryParam('post') || queryParam('id');
     const asking = !post && queryParam('ask') === '1';
-    if (asking && !Auth.isLoggedIn()) {
-      window.location.replace('/login/?next=' + encodeURIComponent('/qa/?ask=1'));
+    if (asking) {
+      window.location.replace('/ask-a-free-question/');
       return;
     }
     if (!Auth.isLoggedIn()) {
@@ -876,15 +851,13 @@
     } else {
       showAuthed();
       loadList(1);
-      if (asking) {
-        history.replaceState(null, '', '/qa/');
-        openAsk();
-      }
     }
   }
 
   function init() {
-    window.App.mountChrome({ active: 'qa' });
+    const askForm = $('#qaAskForm');
+    window.App.mountChrome({ active: askForm ? 'ask' : 'qa' });
+    if (askForm) return initQuestionForm(askForm);
     initReveal();
 
     els = {
@@ -919,27 +892,13 @@
     const back = $('#qaBack');
     if (back) back.addEventListener('click', goBackToList);
 
-    const debounced = debounce(() => {
-      state.q = els.search.value;
-      loadList(1);
-    }, 350);
-
-    if (els.search) {
-      els.search.addEventListener('input', debounced);
-      els.search.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          state.q = els.search.value;
-          loadList(1);
-        }
-      });
-    }
-
-    if (els.status) {
-      els.status.addEventListener('change', () => {
-        state.status = els.status.value;
-        loadList(1);
-      });
+    for (const [prefix, load] of [['qa', loadList], ['public', loadPublicList]]) {
+      const category = $('#' + prefix + 'Category');
+      CATEGORIES.forEach(name => category.add(new Option(name, name)));
+      $('#' + prefix + 'Search').addEventListener('input', debounce(() => load(1), 350));
+      for (const field of ['Category', 'Status', 'Sort']) {
+        $('#' + prefix + field).addEventListener('change', () => load(1));
+      }
     }
 
     window.addEventListener('popstate', route);

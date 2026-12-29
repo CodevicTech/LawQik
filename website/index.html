@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LawQik — Online legal advice, consultations and document review</title>
   <link rel="canonical" href="https://lawqik.com/">
-  <meta name="description" content="Find an advocate, book a private consultation, request written advice or ask a free public legal question on LawQik.">
+  <meta name="description" content="Find an advocate, book a private consultation, register a business or ask a free public legal question on LawQik.">
   <meta name="theme-color" content="#011F42">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/style.css?v=footer1">
@@ -24,7 +24,7 @@
           <h1>Legal help is<br>one step away.</h1>
           <p class="hero-lead">Ask a question for free, day or night. For private advice, book a chat, voice call or video call with a lawyer.</p>
           <div class="hero-actions">
-            <a class="btn btn-gold btn-lg" href="/qa/?ask=1">Ask a lawyer free <span data-icon="message-circle"></span></a>
+            <a class="btn btn-gold btn-lg" href="/ask-a-free-question/">Ask a lawyer free <span data-icon="message-circle"></span></a>
             <a class="btn btn-outline-light btn-lg" href="#instant-booking">Book a consultation <span data-icon="arrow-right"></span></a>
           </div>
           <ul class="hero-features" aria-label="LawQik features">
@@ -58,6 +58,7 @@
       <div class="container">
         <div class="card home-booking-card">
           <div class="home-booking-intro">
+            <span class="booking-live" role="status" hidden></span>
             <h2 id="instantBookingTitle">Book an instant consultation</h2>
             <p>Choose chat, voice or video with an advocate. Review the total before you pay.</p>
             <ol class="home-booking-steps" aria-label="Booking steps">
@@ -129,17 +130,11 @@
 <section class="section" id="services">
   <div class="container">
     <div class="section-head"><h2>Choose a legal service</h2></div>
-    <div class="grid grid-4">
+    <div class="grid grid-3">
       <a class="service-card card card-hover" href="/services/instant-legal-advice/">
         <div class="sc-media"><span class="sc-tag">Most used</span><img src="/assets/img/service-instant-photo.jpg" alt="An advocate speaks with a client on a laptop video call" loading="lazy" width="900" height="600"></div>
-        <div class="sc-body"><h3>Instant legal advice</h3><p>Talk through your options in a 15, 30 or 45 minute consultation.</p>
+        <div class="sc-body"><h3>Instant legal advice</h3><p>Get advice by chat, voice or video in a 15, 30 or 45 minute session.</p>
           <div class="sc-foot"><span class="price" id="instantFromPrice">See fees</span><span data-icon="arrow-right"></span></div>
-        </div>
-      </a>
-      <a class="service-card card card-hover" href="/services/written-advice/">
-        <div class="sc-media"><span class="sc-tag">Fixed fee</span><img src="/assets/img/service-written-photo.jpg" alt="An advocate writes a legal opinion beside a navy envelope" loading="lazy" width="900" height="600"></div>
-        <div class="sc-body"><h3>Written legal advice</h3><p>Send your question and receive a written opinion from an advocate.</p>
-          <div class="sc-foot"><span class="price" id="writtenFromPrice">See fees</span><span data-icon="arrow-right"></span></div>
         </div>
       </a>
       <a class="service-card card card-hover" href="/services/document-review/">
@@ -178,7 +173,7 @@
   <div class="container process-layout">
     <div class="process-intro">
       <h2 id="process-title">How it works</h2>
-      <p>Book a consultation, request written advice or get help with a document.</p>
+      <p>Book a consultation, register a business or get help with a document.</p>
       <a class="btn btn-gold" href="/services/">Explore legal services <span data-icon="arrow-right"></span></a>
     </div>
     <ol class="process-steps" role="list">
@@ -221,7 +216,7 @@
         <span class="help-option-icon" data-icon="message-circle"></span>
         <h3>Ask a free question</h3>
         <p>Post a general legal question in public. Keep personal details out of your post.</p>
-        <a class="help-option-link" href="/qa/?ask=1">Go to Free Q&amp;A <span data-icon="arrow-right"></span></a>
+        <a class="help-option-link" href="/ask-a-free-question/">Go to Free Q&amp;A <span data-icon="arrow-right"></span></a>
       </article>
     </div>
   </div>
@@ -241,7 +236,7 @@
       <a class="split-media" href="/qa/"><img src="/assets/img/community-mobile.jpg" alt="A man types a legal question on his phone with paperwork nearby" width="1672" height="941" loading="lazy"></a>
       <div><p>Ask a general question in public. Keep names, contact details and private documents out of your post.</p>
         <div id="homeQuestions" class="stack mt-2"></div>
-        <a class="btn btn-navy mt-2" href="/qa/?ask=1">Ask a free question</a>
+        <a class="btn btn-navy mt-2" href="/ask-a-free-question/">Ask a free question</a>
       </div>
     </div>
   </div>
@@ -271,9 +266,9 @@
           <span class="ribbon-icon" data-icon="message-circle"></span>
           <span><strong>Free legal Q&amp;A</strong><small>Ask a public question.</small></span>
         </a>
-        <a class="service-ribbon" href="/services/written-advice/">
+        <a class="service-ribbon" href="/services/business-services/">
           <span class="ribbon-icon" data-icon="file-text"></span>
-          <span><strong>Written advice</strong><small>Request a legal opinion.</small></span>
+          <span><strong>Business services</strong><small>Registration, GST and licences.</small></span>
         </a>
       </div>
       <div class="app-preview">

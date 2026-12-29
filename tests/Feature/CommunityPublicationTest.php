@@ -39,10 +39,13 @@ class CommunityPublicationTest extends AdminTestCase
         $question = $this->postJson('/api/v1/community/questions', ['title' => 'Lease renewal', 'body' => 'What records should I keep?', 'category' => 'Civil'])
             ->assertCreated()->json('data.id');
         $this->getJson('/api/v1/community/posts?section=advice&status=Unanswered&q=Lease')
-            ->assertOk()->assertJsonPath('data.data.0.category', 'Civil');
+            ->assertOk()->assertJsonPath('data.data.0.category', 'Civil')
+            ->assertJsonPath('data.data.0.author', 'Anonymous');
         $path = "/api/v1/community/posts/{$question}/responses";
         $this->postJson($path, ['body' => 'Client answer'])->assertForbidden();
         Sanctum::actingAs($lawyer);
+        $this->getJson('/api/v1/community/posts?section=advice&q=Lease')
+            ->assertOk()->assertJsonPath('data.data.0.author', 'Anonymous');
         $this->postJson($path, ['body' => 'Keep the agreement.'])->assertCreated();
         $this->getJson($path)->assertOk()->assertJsonPath('data.data.0.author', $lawyer->name);
         $this->getJson('/api/v1/community/posts?section=advice&status=Answered&q=Lease')

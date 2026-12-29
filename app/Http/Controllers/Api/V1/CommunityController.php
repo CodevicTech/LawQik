@@ -15,7 +15,7 @@ class CommunityController extends Controller
 {
     public const SECTIONS = ['news', 'codes', 'judgments', 'learning'];
 
-    public const ADVICE_CATEGORIES = ['Civil', 'Family Matter', 'Criminal', 'Property', 'Consumer', 'Employment', 'Taxation', 'Other'];
+    public const ADVICE_CATEGORIES = ['Civil', 'Bail', 'Family Matter', 'Criminal', 'Property', 'Consumer', 'Employment', 'Taxation', 'Other'];
 
     public const NEWS_CATEGORIES = [
         'general' => 'General',
@@ -96,7 +96,7 @@ class CommunityController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate(['section' => ['required', Rule::in([...self::SECTIONS, 'advice'])], 'q' => ['nullable', 'string', 'max:200'], 'status' => ['nullable', Rule::in(['Answered', 'Unanswered'])], 'category' => ['nullable', Rule::in(array_keys(self::NEWS_CATEGORIES))]]);
+        $data = $request->validate(['section' => ['required', Rule::in([...self::SECTIONS, 'advice'])], 'q' => ['nullable', 'string', 'max:200'], 'status' => ['nullable', Rule::in(['Answered', 'Unanswered'])], 'category' => ['nullable', Rule::in($request->input('section') === 'advice' ? self::ADVICE_CATEGORIES : array_keys(self::NEWS_CATEGORIES))], 'sort' => ['nullable', Rule::in(['newest', 'oldest', 'replies'])]]);
         $mine = $data['section'] === 'advice' && $request->boolean('mine');
         $userId = $request->user()->id;
         $answers = DB::table('community_responses as answer')->whereNull('answer.hidden_at')
@@ -115,15 +115,19 @@ class CommunityController extends Controller
                     $query->whereAny(['p.title', 'p.body'], 'ilike', '%'.$data['q'].'%');
                 }
             })
-            ->when($data['section'] === 'news' && isset($data['category']), fn ($query) => $query->where('p.category', $data['category']))
+            ->when(in_array($data['section'], ['news', 'advice'], true) && isset($data['category']), fn ($query) => $query->where('p.category', $data['category']))
             ->when(! empty($data['status']), function ($query) use ($data, $answers): void {
                 $query->whereExists((clone $answers)->select('answer.id'), 'and', $data['status'] === 'Unanswered');
             })
+            ->when($data['section'] === 'advice' && ($data['sort'] ?? '') === 'replies', fn ($query) => $query->orderByDesc('response_count'))
             ->when(
-                $data['section'] === 'codes',
+                $data['section'] === 'codes' || ($data['section'] === 'advice' && ($data['sort'] ?? '') === 'oldest'),
                 fn ($query) => $query->orderBy('p.id'),
                 fn ($query) => $query->orderByDesc('p.id'),
-            )->select('p.id', 'p.title', 'p.body', 'p.created_at', 'u.name as author', 'p.demo_key', 'p.category', 'p.cover_url')
+            )->select('p.id', 'p.title', 'p.body', 'p.created_at', 'p.demo_key', 'p.category', 'p.cover_url')
+            ->selectRaw($data['section'] === 'advice'
+                ? "coalesce(nullif(trim(p.public_name), ''), 'Anonymous') as author"
+                : 'u.name as author')
             ->selectSub((clone $answers)->selectRaw('count(*)'), 'response_count')
             ->addSelect('p.views', 'p.news_content')
             ->when($mine, fn ($query) => $query->addSelect('p.hidden_at'))
@@ -131,6 +135,8 @@ class CommunityController extends Controller
             ->selectSub((clone $answers)->leftJoin('attachments as avatar', 'avatar.id', '=', 'advocate.avatar_attachment_id')
                 ->selectRaw('case when avatar.is_private = false then avatar.disk_path end')->latest('answer.id')->limit(1), 'answer_avatar')
             ->selectSub((clone $answers)->select('advocate.name')->latest('answer.id')->limit(1), 'answer_author')
+            ->when($data['section'] === 'advice', fn ($query) => $query->addSelect('p.public_name', 'p.public_state')
+                ->selectSub((clone $answers)->select('answer.body')->latest('answer.id')->limit(1), 'answer_body'))
             ->simplePaginate(20);
 
         $result = $posts->toArray();
@@ -141,7 +147,7 @@ class CommunityController extends Controller
             if (str_starts_with($post->demo_key ?? '', 'community-preview-')) {
                 $post->title = preg_replace('/^Demo(?: question| judgment summary)?:\s*/i', '', $post->title);
                 if ($data['section'] !== 'advice') {
-                    $post->title = 'Illustration Â· '.$post->title;
+                    $post->title = 'Illustration · '.$post->title;
                 }
             }
         }
@@ -160,7 +166,7 @@ class CommunityController extends Controller
 
     public function question(Request $request): JsonResponse
     {
-        $data = $request->validate(['title' => ['required', 'string', 'max:200'], 'body' => ['required', 'string', 'max:5000'], 'category' => ['nullable', Rule::in(self::ADVICE_CATEGORIES)]]);
+        $data = $request->validate(['title' => ['required', 'string', 'max:200'], 'body' => ['required', 'string', 'max:5000'], 'category' => ['nullable', Rule::in(self::ADVICE_CATEGORIES)], 'public_name' => ['nullable', 'string', 'max:40'], 'public_state' => ['nullable', 'string', 'max:50']]);
         $id = DB::table('community_posts')->insertGetId([...$data, 'category' => $data['category'] ?? 'Other', 'section' => 'advice', 'user_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
 
         return ApiResponse::success(['id' => $id], status: 201);
@@ -211,11 +217,14 @@ class CommunityController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:200'],
             'category' => ['nullable', Rule::in(self::ADVICE_CATEGORIES)],
+            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'replies'])],
+            'status' => ['nullable', Rule::in(['Answered', 'Unanswered'])],
             'answered' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'between:1,20'],
         ]);
         $search = mb_substr(trim((string) ($filters['q'] ?? '')), 0, 200);
-        $answeredOnly = $request->boolean('answered');
+        $status = $filters['status'] ?? ($request->boolean('answered') ? 'Answered' : null);
+        $sort = $filters['sort'] ?? ($status === 'Answered' ? 'answered' : 'newest');
         $perPage = (int) ($filters['per_page'] ?? 12);
 
         $publicAnswers = $this->publicAnswersQuery();
@@ -224,19 +233,17 @@ class CommunityController extends Controller
         $posts = $this->publicQuestionsQuery()
             ->when($search !== '', fn ($query) => $query->whereAny(['q.title', 'q.body'], 'ilike', '%'.addcslashes($search, '\\%_').'%'))
             ->when(isset($filters['category']), fn ($query) => $query->where('q.category', $filters['category']))
-            ->when($answeredOnly, fn ($query) => $query->whereExists(
-                (clone $publicAnswers)->whereColumn('a.post_id', 'q.id')->selectRaw('1'),
+            ->when($status, fn ($query) => $query->whereExists(
+                (clone $publicAnswers)->whereColumn('a.post_id', 'q.id')->selectRaw('1'), 'and', $status === 'Unanswered',
             ))
-            ->select('q.id', 'q.title', 'q.body', 'q.category', 'q.created_at', 'q.views')
+            ->select('q.id', 'q.title', 'q.body', 'q.category', 'q.public_name', 'q.public_state', 'q.created_at', 'q.views')
             ->selectSub((clone $publicAnswers)->whereColumn('a.post_id', 'q.id')->selectRaw('count(*)'), 'response_count')
             ->selectSub((clone $latestAnswer)->select('p.display_name'), 'answer_author')
             ->selectSub((clone $latestAnswer)->select('a.body'), 'answer_body')
             ->selectSub((clone $latestAnswer)->select('a.created_at'), 'answered_at')
-            ->when(
-                $answeredOnly,
-                fn ($query) => $query->orderByDesc('answered_at')->orderByDesc('q.id'),
-                fn ($query) => $query->orderByDesc('q.id'),
-            )
+            ->when($sort === 'answered', fn ($query) => $query->orderByDesc('answered_at'))
+            ->when($sort === 'replies', fn ($query) => $query->orderByDesc('response_count'))
+            ->orderBy('q.id', $sort === 'oldest' ? 'asc' : 'desc')
             ->simplePaginate($perPage);
 
         return ApiResponse::success($posts->toArray());
@@ -249,7 +256,7 @@ class CommunityController extends Controller
     {
         $question = $this->publicQuestionsQuery()
             ->where('q.id', $post)
-            ->first(['q.id', 'q.title', 'q.body', 'q.category', 'q.created_at', 'q.views']);
+            ->first(['q.id', 'q.title', 'q.body', 'q.category', 'q.public_name', 'q.public_state', 'q.created_at', 'q.views']);
         abort_if($question === null, 404);
 
         $answers = $this->publicAnswersQuery()
@@ -262,6 +269,8 @@ class CommunityController extends Controller
             'title' => $question->title,
             'body' => $question->body,
             'category' => $question->category,
+            'public_name' => $question->public_name,
+            'public_state' => $question->public_state,
             'created_at' => $question->created_at,
             'views' => $question->views,
             'response_count' => $answers->count(),

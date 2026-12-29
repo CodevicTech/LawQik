@@ -14,7 +14,7 @@ const hubs = {
   'ai-lawyer': 'AI legal information', 'business-services': 'Business services',
 };
 const staticUrls = ['/', '/services/', ...Object.keys(hubs).map(k => `/services/${k}/`),
-  '/lawyers/', '/qa/', '/app/', '/register-lawyer/', '/contact/', '/grievance/', ...Object.keys(policies)];
+  '/lawyers/', '/qa/', '/ask-a-free-question/', '/app/', '/register-lawyer/', '/contact/', '/grievance/', ...Object.keys(policies)];
 const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   .replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const text = value => String(value ?? '').replace(/\s+/g,' ').trim();
@@ -103,7 +103,7 @@ function servicePage(item,items) {
   const price=fee>0?new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(fee/100):'Check the current fee below';
   const fields=(item.fields || []).map(f=>f.label).filter(Boolean);
   const related=(guide?.related || ['business-services','legal-drafting','instant-legal-advice'])
-    .filter(key=>hubs[key] || items.some(s=>s.slug===key)).map(serviceLink);
+    .filter(key=>key!=='written-advice' && (hubs[key] || items.some(s=>s.slug===key))).map(serviceLink);
   const booking=read('services/business-services/index.html').split('<div class="booking-card is-sticky" id="businessCard">')[1]
     .split('</form>')[0].replace('<form id="bizForm"',`<form id="bizForm" data-service-id="${esc(item.public_id)}"`)
     .replace('Tell us about your business','Request this service').replace('Pick a service on the left to get started.','Checking availability…')
@@ -127,10 +127,10 @@ function listing(items) {
 }
 function guideIndex(items) {
   const title='Online legal services in India';
-  const description='Compare live consultations, written opinions, document services and help with registrations. Choose a service to check the fee and prepare your request.';
+  const description='Compare live consultations, document services and help with registrations. Choose a service to check the fee and prepare your request.';
   return page('/services/',title,description,hero(title,description)+`<section class="section-sm"><div class="container guide-copy">
-    <h2>Talk through a problem</h2><p>Choose a consultation to ask follow-up questions in real time. Choose written advice if you need an opinion to refer back to.</p>
-    ${links(['instant-legal-advice','written-advice','ai-lawyer'].map(serviceLink))}
+    <h2>Talk through a problem</h2><p>Choose a consultation to ask follow-up questions in real time. Choose chat for written answers, or book a voice or video session.</p>
+    ${links(['instant-legal-advice','ai-lawyer'].map(serviceLink))}
     <h2>Prepare or review a document</h2><p>Start with document review if you already have a draft. For a new document, choose drafting and describe the terms you want it to cover.</p>
     ${links(['document-review','legal-drafting'].map(serviceLink))}
     ${listing(items.filter(s=>!s.featured_business))}
@@ -156,20 +156,21 @@ function publicProfile(person) {
     .replace(/<title>[\s\S]*?<meta name="description"[^>]+>/,()=>documentHead(profile(person.id),title,person.bio || title))
     .replace('Loading advocate profile…',()=>esc(name))
     .replace('<div class="panel" id="aboutPanel"></div>',()=>`<div class="panel" id="aboutPanel"><h2>About ${esc(name)}</h2><p>${esc(person.bio)}</p>${facts}</div>`)
-    .replace('</main>',()=>nav([anchor('/lawyers/','Compare advocates'),serviceLink('instant-legal-advice'),serviceLink('written-advice')])+'</main>');
+    .replace('</main>',()=>nav([anchor('/lawyers/','Compare advocates'),serviceLink('instant-legal-advice')])+'</main>');
 }
 function discussion(p) {
   if(!p || !idOK(p.id)) fail(404);
   const answers=(p.answers || []).map(a=>{
     const author=esc(a.advocate || 'Advocate');
-    return `<article class="card card-pad mt-2"><strong>${author}</strong><p class="published-body">${esc(a.body)}</p></article>`;
+    return `<article class="card card-pad mt-2"><strong>Answered by ${author}</strong><p class="published-body">${esc(a.body)}</p></article>`;
   }).join('');
   return page(question(p),p.title,`Public legal question about ${p.category || 'legal advice'} on LawQik. ${p.title}`,
     hero(p.title,p.category || 'Public question',anchor('/qa/','Free legal questions'))+
-    `<section class="section-sm"><div class="container guide-copy"><p class="published-body">${esc(p.body)}</p>
-    <h2>Advocate answers</h2>${answers || '<p>This question has no public answers yet.</p>'}
+    `<section class="section-sm"><div class="container guide-copy"><p class="muted">Asked by ${[p.public_name || 'Anonymous', p.public_state].filter(Boolean).map(esc).join(' · ')}</p>
+    <p class="published-body">${esc(p.body)}</p>
+    <h2>Advocate answers</h2><p>${p.answers?.length || 0} ${p.answers?.length === 1 ? 'reply' : 'replies'}</p>${answers || '<p>This question has no public answers yet.</p>'}
     <p class="mt-3">${anchor('/qa/?post='+p.id,'Open the community discussion')}</p></div></section>`+
-    nav([anchor('/qa/','Browse questions'),serviceLink('instant-legal-advice'),serviceLink('written-advice')]),['public-page']);
+    nav([anchor('/qa/','Browse questions'),serviceLink('instant-legal-advice')]),['public-page']);
 }
 function publishedPolicy(path,data) {
   if(!data?.title || !data?.body?.trim()) return null;

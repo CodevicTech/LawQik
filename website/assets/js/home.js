@@ -12,7 +12,7 @@
     const target = $('#instantFromPrice');
     if (!target) return;
     try {
-      const packages = await api.get('/consultation-packages', { auth: false });
+      const packages = await window.App.consultationPackages();
       const prices = (packages || [])
         .map((pkg) => Number(pkg.price_minor))
         .filter((value) => Number.isFinite(value) && value > 0);
@@ -39,11 +39,6 @@
         : `From ${money(Number.isFinite(total) && total > 0 ? total : amount, currency)}`;
     };
     await Promise.allSettled([
-      api.get('/written-advice/fees', { auth: false }).then((res) => {
-        const list = Array.isArray(res) ? res : [];
-        const fee = list.find((item) => item && item.is_active !== false) || list[0];
-        if (fee) set('writtenFromPrice', { amount: fee.amount_minor, tax: fee.tax_minor, total: fee.total_minor }, fee.currency || 'INR');
-      }),
       api.get('/document-analysis/fees', { auth: false }).then((res) => {
         const fee = res && res.ai_only;
         if (fee) set('documentFromPrice', { amount: fee.base_minor ?? fee.amount_minor, tax: fee.tax_minor, total: fee.total_minor }, fee.currency || 'INR');
@@ -138,7 +133,7 @@
       if (!rows.length) {
         target.innerHTML = `<div class="notice">
           ${icon('message-circle')}
-          <span>No community questions yet. <a href="/qa/?ask=1"><strong>Be the first to ask</strong></a>.</span>
+          <span>No community questions yet. <a href="/ask-a-free-question/"><strong>Be the first to ask</strong></a>.</span>
         </div>`;
         return;
       }
@@ -185,15 +180,12 @@
       target.innerHTML = `<div class="notice" style="grid-column:1/-1">${icon('info')}<span>Specialist services are being updated. <a href="/services/business-services/"><strong>Open Business Services</strong></a> to see what is available.</span></div>`;
       return;
     }
-    const keywords = ['company', 'gst', 'food', 'trademark', 'udyam', 'msme', 'licen', 'registration', 'compliance'];
-    const rank = (svc) => {
-      const title = String(svc.title || '').toLowerCase();
-      return keywords.some((word) => title.includes(word)) ? 0 : 1;
-    };
-    const ranked = [...services].sort(
-      (a, b) => Number(b.featured_business === true) - Number(a.featured_business === true) || rank(a) - rank(b),
-    );
-    target.innerHTML = ranked.slice(0, 6).map(businessCard).join('');
+    const featured = services.filter(service => service.featured_business);
+    const groups = window.App.businessGroups(featured);
+    const highlights = groups.map(group => group.items[0]);
+    const filing = featured.find(service => /gst filing/i.test(service.title));
+    if (filing && !highlights.includes(filing)) highlights.splice(2, 0, filing);
+    target.innerHTML = highlights.map(businessCard).join('');
   }
 
   function applyAppDownload(downloadUrl) {
@@ -219,37 +211,8 @@
     }
   }
 
-  function loadHeroActivity() {
-    const consultations = $('#heroConsultationStatus');
-    const lawyers = $('#heroLawyerStatus');
-    if (!consultations || !lawyers) return;
-
-    async function refresh() {
-      if (!document.hidden) {
-        const options = { auth: false, signal: AbortSignal.timeout(6000) };
-        const [sessions, advocates] = await Promise.allSettled([
-          api.get('/instant-consultation-activity', options),
-          api.get('/lawyers/search', { ...options, query: { online_only: 1, per_page: 1 } }),
-        ]);
-        const ongoing = sessions.value?.ongoing;
-        const online = advocates.value?.meta?.total;
-        consultations.textContent = Number.isSafeInteger(ongoing) && ongoing > 0
-          ? `${ongoing.toLocaleString('en-IN')} instant ${ongoing === 1 ? 'consultation' : 'consultations'} in progress`
-          : 'Consultations on LawQik';
-        lawyers.hidden = !Number.isSafeInteger(online) || online <= 0;
-        lawyers.textContent = Number.isSafeInteger(online) && online > 0
-          ? `${online.toLocaleString('en-IN')} ${online === 1 ? 'advocate' : 'advocates'} online`
-          : 'Chat, voice and video';
-      }
-      window.setTimeout(refresh, 30000);
-    }
-
-    refresh();
-  }
-
   document.addEventListener('DOMContentLoaded', () => {
     window.App.mountChrome({ active: 'home' });
-    loadHeroActivity();
     loadPackages();
     loadServiceFees();
     loadLawyers();

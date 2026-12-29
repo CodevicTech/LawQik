@@ -13,7 +13,7 @@ class ConsultationPackageSeeder extends Seeder
     public function run(): void
     {
         $prices = [
-            'chat' => [15 => 49900, 30 => 99800, 45 => 149700],
+            'chat' => [15 => 29900, 30 => 54900, 45 => 74900],
             'voice' => [15 => 79900, 30 => 159800, 45 => 239700],
             'video' => [15 => 99900, 30 => 199800, 45 => 299700],
         ];

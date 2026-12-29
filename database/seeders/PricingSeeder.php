@@ -15,12 +15,12 @@ class PricingSeeder extends Seeder
     public function run(): void
     {
         $effectiveFrom = '2020-01-01 00:00:00+00';
-        $amounts = ['chat' => 49900, 'voice' => 79900, 'video' => 99900];
+        $amounts = ['chat' => 29900, 'voice' => 79900, 'video' => 99900];
 
         foreach ($amounts as $code => $amountMinor) {
             $type = ConsultationType::query()->where('code', $code)->firstOrFail();
 
-            PriceRule::query()->updateOrCreate(
+            PriceRule::query()->firstOrCreate(
                 [
                     'scope_type' => 'global',
                     'scope_id' => null,

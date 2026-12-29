@@ -802,13 +802,6 @@
       tag: 'Live pricing',
     },
     {
-      name: 'Written Legal Advice',
-      href: '/services/written-advice/',
-      icon: 'file-text',
-      desc: 'A considered written opinion with follow-ups.',
-      tag: 'Fixed fee',
-    },
-    {
       name: 'Document Review',
       href: '/services/document-review/',
       icon: 'file-search',
@@ -847,37 +840,30 @@
     {
       title: 'Consult a lawyer',
       items: [
-        { name: 'Chat with a lawyer', href: '/services/instant-legal-advice/?type=chat', icon: 'chat', desc: 'Start a private text consultation with an advocate.', appCard: 'Chat with a Lawyer' },
+        { name: 'Chat with a lawyer', mode: 'chat', href: '/services/instant-legal-advice/?type=chat', icon: 'chat', desc: 'Start a private text consultation with an advocate.', appCard: 'Chat with a Lawyer' },
+        { name: 'Audio consultation', mode: 'voice', href: '/services/instant-legal-advice/?type=voice', icon: 'phone', desc: 'Talk through your issue with an advocate by voice.', appCard: 'Voice Call' },
+        { name: 'Video consultation', mode: 'video', href: '/services/instant-legal-advice/?type=video', icon: 'video', desc: 'Speak face to face with an advocate.', appCard: 'Video Call' },
         { name: 'Book a fixed session', href: '/services/instant-legal-advice/', icon: 'calendar', desc: 'Choose an advocate, appointment time, and chat duration.' },
-        { name: 'Audio consultation', href: '/services/instant-legal-advice/?type=voice', icon: 'phone', desc: 'Talk through your issue with an advocate by voice.', appCard: 'Voice Call' },
-        { name: 'Video consultation', href: '/services/instant-legal-advice/?type=video', icon: 'video', desc: 'Speak face to face with an advocate.', appCard: 'Video Call' },
-        { name: 'Written advice', href: '/services/written-advice/', icon: 'file-text', desc: 'Get a private written response from an advocate.', appCard: 'Written Advice' },
+        { name: 'Traffic challan review', href: '/services/instant-legal-advice/?type=chat', icon: 'scale', desc: 'Discuss a traffic challan with an advocate.', appCard: 'Traffic Challan Review' },
         { name: 'Find a lawyer', href: '/lawyers/', icon: 'users', desc: 'Browse verified advocates and choose one for your matter.', appCard: 'Find a Lawyer' },
-        { name: 'By expertise', href: '/lawyers/', icon: 'filter', desc: 'Search advocates by practice area, city or language.', appCard: 'By Expertise' },
       ],
     },
     {
       title: 'Documents and drafting',
       items: [
-        { name: 'Document support', href: '/services/instant-legal-advice/?type=chat', icon: 'chat', desc: 'Discuss a document with an advocate in chat.', appCard: 'Document Support' },
         { name: 'AI document analysis', href: '/services/document-review/', icon: 'file-search', desc: 'Upload a document and receive an analysis report.', appCard: 'Document Analysis' },
         { name: 'Expert document review', href: '/services/document-review/', icon: 'user-check', desc: 'Request advocate review of your uploaded document.', appCard: 'Expert Review' },
         { name: 'Draft a document', href: '/services/legal-drafting/', icon: 'pen', desc: 'Order an advocate-drafted document.' },
         { name: 'Court order explanations', href: '/services/instant-legal-advice/?type=chat', icon: 'gavel', desc: 'Discuss a court order with an advocate.', appCard: 'Court Orders' },
-        { name: 'RTI drafting', href: '/services/business-services/', icon: 'file-text', desc: 'Get help preparing a Right to Information request.', appCard: 'RTI Drafting' },
-        { name: 'Legal notice', href: '/services/legal-drafting/', icon: 'pen', desc: 'Request help preparing a notice.', appCard: 'Legal Notice' },
       ],
     },
     {
-      title: 'Property and business',
+      title: 'Property and contracts',
       items: [
         { name: 'Property title review', href: '/services/document-review/', icon: 'home', desc: 'Discuss ownership and title documents.', appCard: 'Property Title Review' },
         { name: 'Sale deed review', href: '/services/document-review/', icon: 'file-text', desc: 'Get help reviewing a sale deed.', appCard: 'Sale Deed Review' },
         { name: 'Rental agreement', href: '/services/legal-drafting/', icon: 'file-text', desc: 'Ask about drafting or reviewing a rental agreement.', appCard: 'Rental Agreement' },
-        { name: 'Startup advice', href: '/services/business-services/', icon: 'briefcase', desc: 'Discuss legal questions for a new business.', appCard: 'Startup Advice' },
-        { name: 'Company registration advice', href: '/services/business-services/', icon: 'building', desc: 'Discuss your registration options with an advocate.', appCard: 'Company Registration Advice' },
         { name: 'Contract review', href: '/services/document-review/', icon: 'file-search', desc: 'Discuss the terms of a contract.', appCard: 'Contract Review' },
-        { name: 'Traffic challan review', href: '/services/instant-legal-advice/?type=chat', icon: 'scale', desc: 'Discuss a traffic challan with an advocate.', appCard: 'Traffic Challan Review' },
       ],
     },
     {
@@ -893,13 +879,36 @@
     },
   ];
 
+  function businessGroups(services) {
+    const groups = [
+      ['Company registration', /company|proprietor|partnership|incorporation|\bllp\b/i],
+      ['GST and tax', /gst|tax|tds|itr/i],
+      ['Trademarks and IP', /trademark|trade mark|copyright|patent/i],
+      ['Licences and permits', /licen|food|fssai|shops|import|export|permit/i],
+      ['MSME and compliance', /udyam|msme|compliance/i],
+      ['Other business services', /.*/],
+    ].map(([name, pattern]) => ({ name, pattern, items: [] }));
+    for (const service of services) {
+      groups.find(group => group.pattern.test(service.title)).items.push(service);
+    }
+    return groups.filter(group => group.items.length);
+  }
+
+  function businessMenu(groups) {
+    return groups.map(group => `<details class="business-fold">
+      <summary>${esc(group.name)}</summary>
+      ${group.items.map(menuItemMarkup).join('')}
+    </details>`).join('') + '<a class="business-all" href="/services/business-services/">All business services ↗</a>';
+  }
+
   function specialistIcon(title) {
     const t = String(title || '').toLowerCase();
-    if (t.includes('company') || t.includes('registration') && !t.includes('gst')) return 'building';
+    if (t.includes('trademark')) return 'shield-check';
+    if (t.includes('udyam') || t.includes('msme')) return 'file-check';
+    if (t.includes('company') || t.includes('partnership') || t.includes('proprietor')) return 'building';
     if (t.includes('gst') || t.includes('tax')) return 'receipt';
     if (t.includes('food')) return 'clipboard-check';
-    if (t.includes('trademark') || t.includes('iso')) return 'shield-check';
-    if (t.includes('udyam') || t.includes('msme')) return 'file-check';
+    if (t.includes('iso')) return 'shield-check';
     if (t.includes('rti')) return 'file-text';
     if (t.includes('notice')) return 'send';
     if (t.includes('agreement') || t.includes('deed') || t.includes('draft') || t.includes('petition') || t.includes('will')) return 'pen';
@@ -919,10 +928,15 @@
     return 'file-search';
   }
 
+  function menuLabel(item) {
+    const price = item.mode ? `<small class="menu-rate" data-menu-mode="${esc(item.mode)}"></small>` : '';
+    return `<span>${esc(item.name)}${price}</span>`;
+  }
+
   function menuItemMarkup(item) {
     return `<a href="${esc(item.href)}" title="${esc(item.desc || '')}">
       <span class="menu-ico${item.navy ? ' is-navy' : ''}">${icon(item.icon)}</span>
-      <span>${esc(item.name)}</span>
+      ${menuLabel(item)}${item.fee ? `<small class="menu-fee">${esc(item.fee)}</small>` : ''}
     </a>`;
   }
 
@@ -974,6 +988,7 @@
       name: String(svc.title || 'Specialist service').trim(),
       href: `/services/business-services/?service=${encodeURIComponent(svc.public_id)}`,
       icon: specialistIcon(svc.title),
+      fee: Number(svc.total_minor) > 0 ? '₹' + (svc.total_minor / 100).toLocaleString('en-IN') : '',
       desc: String(svc.description || svc.expertise || 'Specialist service'),
     });
 
@@ -1001,22 +1016,23 @@
     if (docTypeItems.length) {
       extras.push({ key: 'document-types', title: 'Document types', wide: true, items: docTypeItems });
     }
-    if (business.length) {
-      extras.push({ key: 'business-services', title: 'Business services', wide: true, items: business.map(toCustomItem) });
+    const groups = businessGroups(business).map(group => ({
+      name: group.name, items: group.items.map(toCustomItem),
+    }));
+    const propertyIndex = categories.findIndex(category => category.title === 'Property and contracts');
+    if (propertyIndex >= 0) {
+      const [property] = categories.splice(propertyIndex, 1);
+      extras.unshift({ ...property, wide: true });
     }
+
     if (drafting.length) {
       extras.push({ key: 'document-drafting', title: 'Document drafting', wide: true, items: drafting.map(toCustomItem) });
     }
-    extras.push({
-      key: 'specialists',
-      title: 'Specialist services',
-      wide: true,
-      items: specialists.length
-        ? specialists.map(toCustomItem)
-        : [{ name: 'All business services', href: '/services/business-services/', icon: 'briefcase', desc: 'View every specialist and business service.', navy: true }],
-    });
+    if (specialists.length) {
+      extras.push({ key: 'specialists', title: 'Specialist services', wide: true, items: specialists.map(toCustomItem) });
+    }
 
-    return { categories, extras };
+    return { categories, extras, groups };
   }
 
   function serviceMenuMarkup(menu) {
@@ -1034,7 +1050,7 @@
       .map(
         (category) => `<p class="m-label">${esc(category.title)}</p>
         <div class="m-group">${category.items
-          .map((item) => `<a href="${esc(item.href)}">${icon(item.icon)} ${esc(item.name)}</a>`)
+          .map((item) => `<a href="${esc(item.href)}">${icon(item.icon)} ${menuLabel(item)}</a>`)
           .join('')}</div>`,
       )
       .join('');
@@ -1042,13 +1058,19 @@
 
   let resolvedMenu = null;
 
+  function isBusinessDetail(menu) {
+    const id = $('#bizForm')?.dataset.serviceId;
+    return id && menu?.groups.some(group => group.items.some(item => item.href.endsWith('service=' + encodeURIComponent(id))));
+  }
+
   function headerMarkup(active) {
     const isLoggedIn = Auth.isLoggedIn();
     const user = Auth.user;
     const name = user ? user.name || 'My account' : '';
     const email = user ? user.email || user.phone_e164 || '' : '';
     const photo = user && user.profile_photo_url ? mediaUrl(user.profile_photo_url) : '';
-    const serviceActive = active === 'services' ? 'is-active' : '';
+    const businessActive = location.pathname.startsWith('/services/business-services/') || isBusinessDetail(resolvedMenu);
+    const serviceActive = active === 'services' && !businessActive ? 'is-active' : '';
     const menu = resolvedMenu || buildMenu(null);
 
     const actions = isLoggedIn
@@ -1102,23 +1124,37 @@
             <img class="brand-logo" src="/assets/img/lawqik_wordmark.png" alt="LawQik">
           </a>
           <nav class="main-nav" aria-label="Primary">
-            <div class="nav-item" id="servicesNav">
-              <button class="nav-link nav-drop-btn ${serviceActive}" type="button" aria-expanded="false" aria-haspopup="true">
-                Services ${icon('chevron-down')}
+            <div class="nav-item service-nav" id="servicesNav">
+              <button class="nav-link nav-drop-btn ${serviceActive}" aria-controls="serviceMenu" type="button" aria-expanded="false" aria-haspopup="true">
+                Legal Services ${icon('chevron-down')}
               </button>
               <div class="dropdown-menu service-menu" id="serviceMenu">
                 ${serviceMenuMarkup(menu)}
               </div>
             </div>
+            <div class="nav-item service-nav" id="businessNav">
+              <button class="nav-link nav-drop-btn ${businessActive ? 'is-active' : ''}" type="button" aria-controls="businessMenu" aria-expanded="false">
+                Business Services ${icon('chevron-down')}
+              </button>
+              <div class="dropdown-menu service-menu" id="businessMenu">${businessMenu(menu.groups)}</div>
+            </div>
             <a class="nav-link ${active === 'lawyers' ? 'is-active' : ''}" href="/lawyers/">Find Lawyers</a>
             <a class="nav-link ${active === 'qa' ? 'is-active' : ''}" href="/qa/">Free Q&amp;A</a>
-            <a class="nav-link" href="/#how-it-works">How it works</a>
-            <a class="nav-link" href="/services/">Service guides</a>
+            <a class="nav-link ask-nav" href="/ask-a-free-question/">Ask a Free Question</a>
           </nav>
           <div class="header-actions" id="headerActions">${actions}</div>
           <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">${icon('menu')}</button>
         </div>
         <div class="mobile-nav" id="mobileNav">
+          <a class="ask-nav" href="/ask-a-free-question/">${icon('message-circle')} Ask a Free Question</a>
+          <details class="mobile-services">
+            <summary>Legal Services ${icon('chevron-down')}</summary>
+            <div id="mobileServiceGroups">${mobileServicesMarkup(menu)}</div>
+          </details>
+          <details class="mobile-services">
+            <summary>Business Services ${icon('chevron-down')}</summary>
+            <div id="mobileBusinessGroups">${businessMenu(menu.groups)}</div>
+          </details>
           <p class="m-label">Explore</p>
           <div class="m-group">
             <a href="/lawyers/">${icon('users')} Find Lawyers</a>
@@ -1128,10 +1164,6 @@
             <a href="/#get-the-app">${icon('download')} Get the LawQik app</a>
             <a href="/register-lawyer/">${icon('shield-check')} Register as a lawyer</a>
           </div>
-          <details class="mobile-services">
-            <summary>Services ${icon('chevron-down')}</summary>
-            <div id="mobileServiceGroups">${mobileServicesMarkup(menu)}</div>
-          </details>
           <div class="m-actions">${mobileActions}</div>
         </div>
       </header>`;
@@ -1146,7 +1178,7 @@
             <a class="footer-brand" href="/">
               <img src="/assets/img/lawqik_wordmark.png" alt="LawQik">
             </a>
-            <p>Clear legal help for real-life questions. Consult verified advocates, get written advice, review documents and keep your matters moving — all in one place.</p>
+            <p>Clear legal help for real-life questions. Chat with advocates, review documents or ask a free public question.</p>
             <div class="footer-badges">
               <span>${icon('shield-check')} Verified advocates</span>
               <span>${icon('lock')} Private by design</span>
@@ -1188,7 +1220,7 @@
             <p style="margin-bottom:16px">Start with a fixed-price consultation, or ask a free question and let advocates respond.</p>
             <div class="stack" style="gap:10px">
               <a class="btn btn-gold btn-sm" href="/services/instant-legal-advice/">Talk to a lawyer ${icon('arrow-right')}</a>
-              <a class="btn btn-outline-light btn-sm" href="/qa/">Ask a free question</a>
+              <a class="btn btn-outline-light btn-sm" href="/ask-a-free-question/">Ask a free question</a>
             </div>
           </div>
         </div>
@@ -1230,35 +1262,20 @@
     if (headerGlobalsBound) return;
     headerGlobalsBound = true;
 
-    document.addEventListener('click', (event) => {
-      const servicesNav = $('#servicesNav');
-      if (servicesNav && !servicesNav.contains(event.target)) {
-        servicesNav.classList.remove('is-open');
-        const btn = $('.nav-drop-btn', servicesNav);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
+    function closeMenus(except) {
+      for (const item of $$('.site-header .nav-item.is-open')) {
+        if (except && item.contains(except)) continue;
+        item.classList.remove('is-open');
+        const trigger = $('button[aria-expanded]', item);
+        trigger?.setAttribute('aria-expanded', 'false');
+        if (!except && item.contains(document.activeElement)) trigger?.focus();
       }
-      const userMenu = $('#userMenu');
-      if (userMenu && !userMenu.contains(event.target)) {
-        userMenu.classList.remove('is-open');
-        const btn = $('.user-chip', userMenu);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
-    });
-
+    }
+    document.addEventListener('click', event => closeMenus(event.target));
+    document.addEventListener('focusin', event => closeMenus(event.target));
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
-      const servicesNav = $('#servicesNav');
-      if (servicesNav) {
-        servicesNav.classList.remove('is-open');
-        const btn = $('.nav-drop-btn', servicesNav);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
-      const userMenu = $('#userMenu');
-      if (userMenu) {
-        userMenu.classList.remove('is-open');
-        const btn = $('.user-chip', userMenu);
-        if (btn) btn.setAttribute('aria-expanded', 'false');
-      }
+      closeMenus();
       if ($('#mobileNav.is-open')) {
         $('#navToggle')?.click();
         $('#navToggle')?.focus();
@@ -1286,32 +1303,19 @@
       header.innerHTML = headerMarkup(active);
       applyMenu(header);
       bindHeader();
+      showMenuPrices();
     });
   }
 
   function bindHeader() {
     ensureHeaderGlobals();
 
-    const servicesNav = $('#servicesNav');
     const navToggle = $('#navToggle');
     const mobileNav = $('#mobileNav');
-    const userMenu = $('#userMenu');
-
-    if (servicesNav) {
-      const button = $('.nav-drop-btn', servicesNav);
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const open = servicesNav.classList.toggle('is-open');
-        button.setAttribute('aria-expanded', String(open));
-      });
-    }
-
-    if (userMenu) {
-      const button = $('.user-chip', userMenu);
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const open = userMenu.classList.toggle('is-open');
-        button.setAttribute('aria-expanded', String(open));
+    for (const item of $$('.site-header .nav-item')) {
+      const button = $('button[aria-expanded]', item);
+      button?.addEventListener('click', () => {
+        button.setAttribute('aria-expanded', String(item.classList.toggle('is-open')));
       });
     }
 
@@ -1399,6 +1403,28 @@
   /* Adds the catalog services managed in the admin portal to the Services
      mega menu and the mobile menu so every service is reachable from the
      main menu. */
+  let packageRequest;
+  function consultationPackages() {
+    return packageRequest ||= api.get('/consultation-packages', { auth: false }).catch(error => {
+      packageRequest = null;
+      throw error;
+    });
+  }
+
+  async function showMenuPrices() {
+    try {
+      const packages = await consultationPackages();
+      for (const row of packages) {
+        if (Number(row.duration_minutes) !== 15 || !['chat', 'voice', 'video'].includes(row.type_code) || !(row.price_minor > 0)) continue;
+        for (const fee of document.querySelectorAll(`[data-menu-mode="${row.type_code}"]`)) {
+          fee.textContent = money(row.price_minor, row.currency || 'INR') + ' / 15 min + GST';
+        }
+      }
+    } catch {
+      // Booking will request a fresh quote if the public catalogue is unavailable.
+    }
+  }
+
   async function loadMenuServices() {
     if (!$('#serviceMenu') && !$('#mobileServiceGroups')) return;
     try {
@@ -1406,10 +1432,18 @@
       mountSupport(contacts?.whatsapp);
       mountFooterSocial(contacts);
       resolvedMenu = buildMenu(contacts);
+      if (isBusinessDetail(resolvedMenu)) {
+        $('#servicesNav button')?.classList.remove('is-active');
+        $('#businessNav button')?.classList.add('is-active');
+      }
       const desktop = $('#serviceMenu');
       if (desktop) desktop.innerHTML = serviceMenuMarkup(resolvedMenu);
       const mobile = $('#mobileServiceGroups');
       if (mobile) mobile.innerHTML = mobileServicesMarkup(resolvedMenu);
+      for (const target of $$('#businessMenu, #mobileBusinessGroups')) {
+        target.innerHTML = businessMenu(resolvedMenu.groups);
+      }
+      showMenuPrices();
     } catch {
       /* Keep the built-in menu and the "All business services" fallback link. */
     }
@@ -1430,11 +1464,9 @@
     visuals.then(data => {
       const labels = data?.editor?.menu;
       if (!labels) return;
-      const nav = header.querySelector('.main-nav');
-      if (nav) nav.style.flexWrap = 'wrap';
       const links = {'/lawyers/':'lawyers','/qa/':'qa','/#how-it-works':'process','/services/':'guides'};
-      header.querySelectorAll('a.nav-link, #mobileNav a, #servicesNav button.nav-drop-btn, .mobile-services summary').forEach(link => {
-        const label = labels[link.matches('button,summary') ? 'services' : links[link.getAttribute('href')]];
+      header.querySelectorAll('a.nav-link, #mobileNav a').forEach(link => {
+        const label = labels[links[link.getAttribute('href')]];
         const node = Array.from(link.childNodes).find(n => n.nodeType === 3 && n.textContent.trim());
         if (node && label) node.textContent = ' ' + label;
       });
@@ -1666,7 +1698,45 @@
     formatBytes,
     copyText,
     SERVICES,
+    businessGroups,
+    consultationPackages,
     uuid,
     updateBell,
   };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const badge = document.querySelector('.booking-live');
+    if (!badge) return;
+    const hero = document.getElementById('heroLawyerStatus');
+    const sessions = document.getElementById('heroConsultationStatus');
+    let timer;
+    let sequence = 0;
+
+    async function refreshAvailability() {
+      clearTimeout(timer);
+      const current = ++sequence;
+      if (document.hidden) return;
+      const options = { auth: false, signal: AbortSignal.timeout(6000) };
+      const [lawyers, activity] = await Promise.allSettled([
+        api.get('/lawyers/search', { ...options, query: { online_only: 1, per_page: 1 } }),
+        sessions && api.get('/instant-consultation-activity', options),
+      ]);
+      if (current !== sequence) return;
+      const count = lawyers.value?.meta?.total;
+      const online = Number.isSafeInteger(count) && count > 0;
+      for (const node of [badge, hero].filter(Boolean)) {
+        node.hidden = !online;
+        node.textContent = online ? `${count.toLocaleString('en-IN')} ${count === 1 ? 'lawyer' : 'lawyers'} online` : '';
+      }
+      if (sessions) {
+        const ongoing = activity.value?.ongoing;
+        sessions.textContent = Number.isSafeInteger(ongoing) && ongoing > 0
+          ? `${ongoing.toLocaleString('en-IN')} instant ${ongoing === 1 ? 'consultation' : 'consultations'} in progress`
+          : 'Consultations on LawQik';
+      }
+      timer = setTimeout(refreshAvailability, 30000);
+    }
+    document.addEventListener('visibilitychange', refreshAvailability);
+    refreshAvailability();
+  });
 })();

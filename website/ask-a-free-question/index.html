@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask a Free Legal Question | LawQik</title>
+  <link rel="canonical" href="https://lawqik.com/ask-a-free-question/">
+  <meta name="description" content="Ask a free public legal question on LawQik. Choose a topic, describe what happened and get general guidance from advocates.">
+  <meta name="theme-color" content="#011F42">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/app.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
+  <script src="/assets/js/qa.js" defer></script>
+</head>
+<body class="ask-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="site-header"></div>
+  <main id="main" class="container">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/qa/">Free Q&amp;A</a> / Ask a question</nav>
+    <h1>Ask a free legal question</h1>
+    <p>Describe your situation in your own words. Verified advocates can answer in the public Q&amp;A.</p>
+    <div class="ask-layout">
+      <div class="ask-sheet">
+        <form method="post" id="qaAskForm" autocomplete="off">
+          <h2><span>1</span> Your question</h2>
+          <div class="ask-pair">
+            <div class="field"><label for="qaAskCategory">Area of law</label>
+              <select class="select" id="qaAskCategory" required><option value="">Select a category</option></select>
+            </div>
+            <div class="field"><label for="qaRegion">State or union territory (optional)</label>
+              <select class="select" id="qaRegion"><option value="">Keep private</option></select>
+            </div>
+          </div>
+          <div class="field"><label for="qaAskTitle">Subject <small id="subjectCount">0 / 70</small></label>
+            <input class="input" id="qaAskTitle" placeholder="Can I recover my rental deposit?" minlength="10" maxlength="70" required>
+          </div>
+          <div class="field"><label for="qaAskBody">What happened?</label>
+            <textarea class="textarea" id="qaAskBody" rows="5" minlength="20" maxlength="5000" required aria-describedby="askWarning" placeholder="Include the timeline, steps you have taken and what you want to know."></textarea>
+            <p class="hint" id="askWarning">This will be public. Leave out names, phone numbers, addresses and case numbers.</p>
+          </div>
+          <div class="field"><label for="qaAlias">Public nickname (optional)</label>
+            <input class="input" id="qaAlias" maxlength="40" placeholder="Anonymous">
+          </div>
+        </form>
+        <section data-inline-auth>
+          <h2><span>2</span> Your account <small><span data-icon="lock"></span> Private</small></h2>
+          <div id="askAccount">
+            <p>Sign in or create a free account to post. Your draft stays on this page.</p>
+            <button class="ask-switch" type="button" id="switchAccount">Already registered? Sign in</button>
+            <form method="post" id="registerForm">
+              <div class="field"><label for="name">Full name</label><input class="input" id="name" name="name" autocomplete="name" maxlength="150" required></div>
+              <div class="ask-pair">
+                <div class="field"><label for="email">Email address</label><input class="input" id="email" type="email" name="email" autocomplete="email" maxlength="190" required></div>
+                <div class="field"><label for="phone">Mobile number (optional)</label><input class="input" id="phone" name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit Indian number"></div>
+                <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required></div>
+                <div class="field"><label for="confirmation">Confirm password</label><input class="input" id="confirmation" name="password_confirmation" type="password" autocomplete="new-password" required></div>
+              </div>
+              <div class="form-error" id="registerError" role="alert"></div>
+              <button class="btn btn-navy" id="registerSubmit">Create free account</button>
+            </form>
+            <form method="post" id="loginForm" hidden>
+              <div class="ask-pair">
+                <div class="field"><label for="identifier">Email or phone</label><input class="input" id="identifier" name="identifier" autocomplete="username" required></div>
+                <div class="field"><label for="loginPassword">Password</label><input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" required></div>
+              </div>
+              <div class="form-error" id="loginError" role="alert"></div>
+              <button class="btn btn-navy" id="loginSubmit">Sign in to review</button>
+            </form>
+          </div>
+          <div id="askReady" tabindex="-1" hidden><p id="askIdentity"></p></div>
+        </section>
+        <div class="ask-publish">
+          <div class="form-error" id="qaAskError" role="alert"></div>
+          <p class="hint">By publishing you agree to the <a href="/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+          <button class="btn btn-gold btn-lg" form="qaAskForm" id="qaAskSubmit" disabled>Post my question for free <span data-icon="arrow-right"></span></button>
+        </div>
+      </div>
+      <aside>
+        <section class="ask-guide">
+          <span class="eyebrow">Community Q&amp;A</span>
+          <h2>What happens next?</h2>
+          <p>Your question appears publicly. Advocates can reply with general guidance. Return to the discussion to read their answers.</p>
+          <a class="link-arrow" href="/qa/">Browse community questions <span data-icon="arrow-right"></span></a>
+        </section>
+        <section class="ask-private">
+          <span data-icon="lock"></span>
+          <h2>Need a private answer?</h2>
+          <p>For confidential details or a document you need to discuss, book a paid consultation.</p>
+          <a class="btn btn-gold" href="/services/instant-legal-advice/?type=chat">Chat with a lawyer</a>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+</body>
+</html>

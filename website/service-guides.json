@@ -1,6 +1,6 @@
 {
   "company-registration": {
-    "title": "Company Registration",
+    "title": "Company Registration Consultation",
     "intro": "Describe your proposed company so a specialist can help you compare structures and organise registration documents.",
     "topic": "Who will run the company?",
     "details": "List the founders, what each person will do and where the business will operate. If you have already picked a structure, explain why and what you still need to decide.",
@@ -45,7 +45,7 @@
     "publicId": "01K0000000B000000000000003"
   },
   "food-licence": {
-    "title": "Food Licence",
+    "title": "FSSAI Basic Registration",
     "intro": "Explain your food business, premises and sales channels to get help preparing a food licence application.",
     "topic": "Describe how food reaches the customer",
     "details": "Tell the reviewer where food is prepared, stored, packed and sold. Identify each kitchen or outlet and mention delivery platforms. For an existing operation, include the type of licence you already have and your reason for requesting help.",
@@ -75,13 +75,13 @@
     "publicId": "01K0000000B000000000000005"
   },
   "udyam-registration": {
-    "title": "Udyam Registration Certificate",
-    "intro": "Request help with Udyam registration for your MSME and explain whether you are starting a new application or checking an existing record.",
+    "title": "Udyam Document Review",
+    "intro": "Udyam registration is free through the government portal. This optional service covers a review of your business details before you apply.",
     "topic": "Start with your current status",
     "details": "Describe the enterprise, its main activity and the state where it operates. Mention any earlier application or certificate and the specific point where you need help. You can summarise an error without pasting a full identity number.",
     "example": "Our workshop repairs and makes furniture. We have an earlier registration record and want help checking the activity description before requesting a certificate.",
     "question": "What does the displayed price cover?",
-    "answer": "The amount shown is for LawQik assistance. If you only want a copy of a certificate, explain that before booking and confirm whether the service fits your request.",
+    "answer": "The fee covers document review only. You submit your own application on the government portal.",
     "related": [
       "company-registration",
       "gst-registration",

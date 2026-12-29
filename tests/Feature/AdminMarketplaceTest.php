@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\Attachment;
+use App\Models\ConsultationPackage;
 use App\Models\ConsultationType;
 use App\Models\ExpertiseSubcategory;
 use App\Models\LawyerProfile;
@@ -52,15 +53,70 @@ class AdminMarketplaceTest extends AdminTestCase
         $this->postJson($url, $payload, $this->idempotencyHeader())->assertConflict();
     }
 
+    public function test_catalogue_upgrade_reprices_defaults_and_preserves_custom_fees(): void
+    {
+        $gst = ServiceFee::query()->where('title', 'GST Registration')->firstOrFail();
+        $gst->update(['amount_minor' => 99900, 'total_minor' => 99900, 'lawyer_payout_minor' => 99900]);
+        $custom = ServiceFee::query()->where('title', 'GST Filing')->firstOrFail();
+        $custom->update(['amount_minor' => 110000, 'total_minor' => 110000, 'lawyer_payout_minor' => 110000]);
+        $chat = ConsultationPackage::query()->whereHas('consultationType', fn ($query) => $query->where('code', 'chat'))
+            ->where('duration_minutes', 15)->firstOrFail();
+        $chat->update(['price_minor' => 49900]);
+        $migration = require database_path('migrations/2026_12_29_100001_expand_business_services_and_chat_fees.php');
+        $migration->up();
+        $this->assertSame(29900, $chat->refresh()->price_minor);
+        $this->assertSame(79900, $gst->refresh()->total_minor);
+        $this->assertSame(79900, $gst->lawyer_payout_minor);
+        $this->assertSame(110000, $custom->refresh()->total_minor);
+    }
+
     public function test_featured_business_services_use_admin_prices_without_resetting_on_seed(): void
     {
         $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
         $featured = collect($catalogue)->where('featured_business', true);
         $this->assertSame([
-            'Company Registration', 'GST Registration', 'GST Filing', 'Food Licence',
-            'Trademark Registration', 'Udyam Registration Certificate',
-        ], $featured->pluck('title')->all());
-        $this->assertSame([99900], $featured->pluck('total_minor')->unique()->values()->all());
+            'Company Registration Consultation', 'GST Registration', 'GST Filing', 'FSSAI Basic Registration',
+            'Trademark Registration', 'Udyam Document Review',
+        ], $featured->take(6)->pluck('title')->all());
+        $fees = $featured->pluck('total_minor', 'title');
+        $this->assertSame(79900, $fees['GST Filing']);
+        $this->assertSame(449900, $fees['Private Limited Company Registration']);
+        $this->assertSame(199900, $fees['Trademark Registration']);
+        $this->assertSame(149900, $fees['Import Export Code (IEC)']);
+        foreach ($featured as $entry) {
+            $this->assertSame([
+                'Contact person’s full name',
+                'WhatsApp number',
+                'Preferred contact date',
+                'Preferred contact time (IST)',
+                'Company or proposed business name',
+                'State or union territory',
+                'Type of business',
+                'Describe your business',
+            ], array_column(array_slice($entry['fields'], 0, 8), 'label'));
+            $this->assertStringContainsString('within 12 hours', $entry['payment_note']);
+        }
+
+        $entry = $featured->first();
+        $customer = $this->userWithRoles();
+        $booking = app(ConsultationService::class)->createInstant($customer, [
+            'custom_service' => $entry['public_id'],
+            'service_form_revision' => $entry['form_revision'],
+            'service_answers' => ['Asha Rao', '+919876543210', '2027-01-12', '11:30', 'Example Retail', 'Karnataka', 'Retail', 'A local clothing shop', 'Example Retail'],
+        ]);
+        $this->assertSame(99900, $booking->total_minor);
+        $this->assertContains(['label' => 'WhatsApp number', 'value' => '+919876543210'], $booking->fresh()->metadata['order_answers']);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/consultations/'.$booking->public_id)
+            ->assertOk()->assertJsonPath('data.order_answers.1.value', '+919876543210');
+        $booking->update(['metadata' => collect($booking->metadata)->except('order_answers')->all()]);
+        $this->getJson('/api/v1/consultations/'.$booking->public_id)
+            ->assertOk()->assertJsonPath('data.order_answers.1.value', '+919876543210');
+        app(ConsultationService::class)->activateAfterPayment($booking);
+        $booking->refresh();
+        $this->assertTrue($booking->metadata['business_callback_pending']);
+        $this->assertNull($booking->expires_at);
+        $this->assertNull(app(ConsultationService::class)->assignNext($booking));
+        $this->assertStringContainsString("Describe your business:\nA local clothing shop", $booking->metadata['notes']);
 
         $fee = ServiceFee::query()->where('public_id', $featured->first()['public_id'])->firstOrFail();
         $this->actingAs($this->adminUser())
@@ -73,7 +129,7 @@ class AdminMarketplaceTest extends AdminTestCase
 
         $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
         $featured = collect($catalogue)->where('featured_business', true);
-        $this->assertCount(6, $featured);
+        $this->assertCount(25, $featured);
         $updated = $featured->firstWhere('public_id', $fee->public_id);
         $this->assertSame('Company Incorporation', $updated['title']);
         $this->assertSame(104900, $updated['total_minor']);
