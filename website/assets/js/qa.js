@@ -146,7 +146,7 @@
         <span class="qa-ribbon">${esc(post.category || 'Other')}</span>
         <span class="small muted">${esc(timeAgo(post.created_at))}</span>
       </div>
-      <h3><a ${link}>${esc(post.title)}</a></h3>
+      <h3><a href="/qa/${id}/">${esc(post.title)}</a></h3>
       <div class="qa-meta"><span>${icon('user')} Asked by ${byline(post)}</span></div>
       <p class="qa-body">${esc(excerpt(post.body, 320))}</p>
       ${count ? `<div class="qa-preview">

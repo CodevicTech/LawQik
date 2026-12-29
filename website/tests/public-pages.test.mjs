@@ -24,6 +24,10 @@ test('anonymous publishing follows edits, pagination, new records and withdrawal
         data={data:active?[lawyer,{id:9,is_active:false,verification_status:'approved'}]:[]};
         break;
       case '/lawyers/33': if(active) data=lawyer; break;
+      case '/community/code-index': data=active?['BNSS Section 173']:[]; break;
+      case '/community/codes/bnss/173':
+        if(active) data={title:'BNSS Section 173',body:'Example heading.\n\n'+state+' <script>alert(1)</script>'};
+        break;
       case '/community/public-posts':
         data=active?(route.searchParams.get('page')==='1'?{data:[{id:40,title:'Another question'}],next_page_url:'next'}:{data:[post]}):{data:[]};
         break;
@@ -37,12 +41,18 @@ test('anonymous publishing follows edits, pagination, new records and withdrawal
   t.after(()=>api.close());
   const get=path=>publicResponse(new URL(path,'https://lawqik.com'),'http://127.0.0.1:'+api.address().port);
   assert.deepEqual(await get('/privacy-policy/'), {redirect:'/privacy/',status:308});
-  const dynamic=['/lawyers/33/','/qa/42/rental-question/','/services/specialist/SVC32/'];
+  const dynamic=['/lawyers/33/','/qa/42/rental-question/','/services/specialist/SVC32/','/bns-bnss-search/bnss/section-173/'];
   const policies=['/privacy/','/terms/','/refund-policy/'];
   for(state of ['initial','published','edited','removed']){
     const active=state==='published'||state==='edited';
     const xml=(await get('/sitemap.xml')).body;
     assert.ok(!xml.includes('/lawyers/9/') && !xml.includes('/checkout/'));
+    assert.equal(xml.includes('https://lawqik.com/bns-bnss-search/bnss/'),active);
+    if(active) {
+      assert.ok((await get('/bns-bnss-search/bnss/')).body.includes('href="'+dynamic[3]+'"'));
+      assert.ok((await get('/qa/?post=42')).body.includes('rel="canonical" href="https://lawqik.com'+dynamic[1]+'"'));
+      assert.equal((await get(dynamic[3].slice(0,-1))).redirect,dynamic[3]);
+    }
     for(const path of dynamic){
       assert.equal(xml.includes('https://lawqik.com'+path),active);
       if(!active) { await assert.rejects(get(path),{status:404}); continue; }

@@ -6356,3 +6356,11 @@ body.no-scroll .whatsapp-support { display: none; }
 #sections p { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 18px 18px; line-height: 1.75; }
 #moreCodes[hidden] { display: none; }
 @media (max-width: 680px) { #codeSearch { grid-template-columns: 1fr; } }
+.section-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:10px; }
+.section-grid a { padding:14px 10px; border:1px solid var(--border); border-radius:10px; text-align:center; background:white; font-weight:650; color:var(--navy); }
+.section-grid a:hover,.section-grid a:focus-visible { background:#fff3cf; }
+.page-hero .guide-copy .breadcrumbs a { color:#ffdb87; }
+.next-links a { overflow-wrap:anywhere; max-width:100%; }
+.codes-page .next-links { padding-bottom:0; }
+#sections summary { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:.9rem; }
+#sections summary a { font-size:1.08rem; color:#114f88; text-decoration:underline; text-underline-offset:4px; }

@@ -194,6 +194,27 @@ class CommunityController extends Controller
         return ApiResponse::success($items);
     }
 
+    private function publishedCodes(): Builder
+    {
+        return DB::table('community_posts')->where('section', 'codes')->whereNull('hidden_at')
+            ->where(fn ($q) => $q->whereNull('demo_key')->orWhere('demo_key', 'not like', 'community-preview-%'))
+            ->whereRaw("title ~ '^BNSS? Section [1-9][0-9]{0,3}[A-Z]?$'");
+    }
+
+    public function codeIndex(): JsonResponse
+    {
+        return ApiResponse::success($this->publishedCodes()->distinct()->orderBy('title')->pluck('title'));
+    }
+
+    public function codeSection(string $act, string $number): JsonResponse
+    {
+        $title = strtoupper($act).' Section '.strtoupper($number);
+        $body = $this->publishedCodes()->where('title', $title)->latest('id')->value('body');
+        abort_if($body === null, 404);
+
+        return ApiResponse::success(['title' => $title, 'body' => LegalSectionSearch::displayBody($body)]);
+    }
+
     public function publicCodes(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -201,9 +222,7 @@ class CommunityController extends Controller
             'act' => ['nullable', Rule::in(['BNS', 'BNSS'])],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
         ]);
-        $query = DB::table('community_posts')->where('section', 'codes')->whereNull('hidden_at')
-            ->where(fn ($q) => $q->whereNull('demo_key')->orWhere('demo_key', 'not like', 'community-preview-%'))
-            ->whereRaw("title ~ '^BNSS? Section [0-9]+[A-Z]?$'")
+        $query = $this->publishedCodes()
             ->when($data['act'] ?? null, fn ($q, $act) => $q->where('title', 'like', $act.' Section %'));
         LegalSectionSearch::apply($query, trim($data['q']), 'title', 'body');
         $rows = $query->orderBy('title')->orderBy('id')->simplePaginate(10, ['title', 'body']);
@@ -319,6 +338,8 @@ class CommunityController extends Controller
             'views' => $question->views,
             'response_count' => $answers->count(),
             'answers' => $answers,
+            'older' => $this->publicQuestionsQuery()->where('q.id', '<', $post)->orderByDesc('q.id')->first(['q.id', 'q.title']),
+            'newer' => $this->publicQuestionsQuery()->where('q.id', '>', $post)->orderBy('q.id')->first(['q.id', 'q.title']),
         ]);
     }
 

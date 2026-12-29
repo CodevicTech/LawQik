@@ -90,9 +90,47 @@ async function records(api,kind,all=false) {
     if(!result.data.length || n>=2500) fail(503);
   }
 }
+const codeRoot = '/bns-bnss-search/';
+const acts = {
+  bns: {name:'Bharatiya Nyaya Sanhita', pdf:'https://i4c.mha.gov.in/theme/resources/actRule/BNS%202023.pdf'},
+  bnss: {name:'Bharatiya Nagarik Suraksha Sanhita', pdf:'https://www.ncrb.mha.gov.in/uploads/SankalanPortal/DownloadPDF/BNSS2023.pdf'},
+};
+const actPath = act => codeRoot + act + '/';
+const sectionPath = (act, number) => actPath(act) + 'section-' + number + '/';
+async function sections(api) {
+  const titles = await get(api, '/community/code-index');
+  if (!Array.isArray(titles)) fail(503);
+  return titles.map(title => {
+    const match = /^(bnss?) Section ([1-9]\d{0,3}[a-z]?)$/i.exec(title);
+    if (!match) fail(503);
+    const act = match[1].toLowerCase(), number = match[2].toLowerCase();
+    return {title, act, number, path:sectionPath(act,number)};
+  }).sort((a,b) => a.number.localeCompare(b.number,'en',{numeric:true}));
+}
+function actDirectory(act, entries) {
+  const title = act.toUpperCase() + ' sections';
+  const rows = entries.filter(row => row.act === act);
+  if (!rows.length) fail(404);
+  return page(actPath(act),title,acts[act].name + ' • Browse all published sections by number.',
+    hero(title,acts[act].name,anchor(codeRoot,'BNS/BNSS Search')) +
+    '<section class="container section-sm"><div class="section-grid">' +
+    rows.map(row=>anchor(row.path,row.title)).join('') + '</div></section>', ['public-page']);
+}
+function sectionPage(act,number,data) {
+  const title = act.toUpperCase() + ' Section ' + number.toUpperCase();
+  if (data?.title !== title || !data.body?.trim()) fail(404);
+  const subject = text(data.body.split(/\n\s*\n|—/)[0]).replace(/\.$/,'');
+  const name = subject && subject.length <= 120 ? title + ' – ' + subject : title;
+  return page(sectionPath(act,number),name,title + ' • ' + text(data.body),
+    hero(name,acts[act].name,anchor(actPath(act),act.toUpperCase()+' sections')) +
+    '<article class="container guide-copy section-sm"><p class="published-body">' + esc(data.body) +
+    '</p><p>' + anchor(acts[act].pdf,'View the government PDF') + '</p></article>' +
+    nav([anchor(codeRoot,'Search another section'),anchor(actPath(act),'All '+act.toUpperCase()+' sections'),
+      anchor('/ask-a-free-question/','Ask a free legal question')]), ['public-page']);
+}
 async function sitemap(api) {
-  const [services,people,posts]=await Promise.all([catalogue(api),records(api,'lawyers',true),records(api,'qa',true)]);
-  const paths=new Set([...staticUrls,...services.map(s=>s.path),...people.map(p=>profile(p.id)),...posts.map(p=>question(p))]);
+  const [services,people,posts,codes]=await Promise.all([catalogue(api),records(api,'lawyers',true),records(api,'qa',true),sections(api)]);
+  const paths=new Set([...staticUrls,...codes.flatMap(c=>[actPath(c.act),c.path]),...services.map(s=>s.path),...people.map(p=>profile(p.id)),...posts.map(p=>question(p))]);
   if(paths.size>50000) fail(503);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...paths].map(path=>`  <url><loc>${origin}${esc(path)}</loc></url>`).join('\n')}\n</urlset>`;
 }
@@ -170,7 +208,8 @@ function discussion(p) {
     <p class="published-body">${esc(p.body)}</p>
     <h2>Advocate answers</h2><p>${p.answers?.length || 0} ${p.answers?.length === 1 ? 'reply' : 'replies'}</p>${answers || '<p>This question has no public answers yet.</p>'}
     <p class="mt-3">${anchor('/qa/?post='+p.id,'Open the community discussion')}</p></div></section>`+
-    nav([anchor('/qa/','Browse questions'),serviceLink('instant-legal-advice')]),['public-page']);
+    nav([...[p.newer,p.older].filter(q=>q && idOK(q.id)).map(q=>anchor(question(q),q.title)),
+      anchor('/qa/','Browse questions'),serviceLink('instant-legal-advice')]),['public-page']);
 }
 function publishedPolicy(path,data) {
   if(!data?.title || !data?.body?.trim()) return null;
@@ -198,6 +237,14 @@ export async function publicResponse(url,api) {
   }
   const person=path.match(/^\/lawyers\/([1-9]\d*)\/$/);
   if(person) return {body:publicProfile(await get(api,'/lawyers/'+person[1]))};
+  const code = path.match(/^\/bns-bnss-search\/(bnss?)\/(?:section-([1-9]\d{0,3}[a-z]?)\/)?$/);
+  if (code) {
+    const [,act,number] = code;
+    if (url.pathname !== path) return {redirect:path,status:308};
+    return {body:number
+      ? sectionPage(act,number,await get(api,'/community/codes/'+act+'/'+number))
+      : actDirectory(act,await sections(api))};
+  }
   const post = path.match(/^\/qa\/([1-9]\d*)(?:\/[^/]+)?\/$/);
   if (post) {
     const data = await get(api, '/community/public-posts/' + post[1]);
@@ -219,6 +266,12 @@ export async function publicResponse(url,api) {
     // The interactive list remains usable even if a public preview feed times out.
     let body=read(path.slice(1)+'index.html');
     try {
+      if (path === '/qa/' && idOK(param.get('post'))) {
+        const selected = await get(api,'/community/public-posts/'+param.get('post'));
+        if (selected && String(selected.id) === param.get('post')) {
+          body = body.replace(canonical('/qa/'), () => canonical(question(selected)));
+        }
+      }
       if(path.startsWith('/services/')){
         const items=await catalogue(api);
         const current=items.find(x=>x.public_id===param.get('service'));

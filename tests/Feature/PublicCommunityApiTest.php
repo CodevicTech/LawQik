@@ -21,6 +21,13 @@ class PublicCommunityApiTest extends AdminTestCase
             DB::table('community_posts')->insert(['user_id' => $user->id, 'section' => 'codes', 'title' => $act.' Section 9876', 'body' => 'SampleSearchFixture']);
         }
         DB::table('community_posts')->insert(['user_id' => $user->id, 'section' => 'codes', 'title' => 'BNS Section 9877', 'body' => 'SampleSearchFixture', 'hidden_at' => now()]);
+        $index = $this->getJson('/api/v1/community/code-index')->assertOk()->json('data');
+        $this->assertContains('BNSS Section 9876', $index);
+        $this->assertNotContains('BNS Section 9877', $index);
+        $this->assertNotContains('BSA Section 9876', $index);
+        $this->getJson('/api/v1/community/codes/bns/9876')->assertOk()->assertJsonPath('data.body', 'SampleSearchFixture');
+        $this->getJson('/api/v1/community/codes/bns/9877')->assertNotFound();
+        $this->getJson('/api/v1/community/codes/bsa/9876')->assertNotFound();
         $this->getJson('/api/v1/community/codes?q=9876')->assertOk()->assertJsonCount(2, 'data.sections');
         $this->getJson('/api/v1/community/codes?q=samplesearchfixture&act=BNS')->assertOk()->assertJsonCount(1, 'data.sections')->assertJsonPath('data.sections.0.title', 'BNS Section 9876');
         $this->getJson('/api/v1/community/codes?q=9877')->assertOk()->assertJsonCount(0, 'data.sections');

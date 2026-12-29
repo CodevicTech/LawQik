@@ -122,6 +122,10 @@ before(async () => {
         res.writeHead(404);
         return res.end();
       }
+      if (req.url === '/api/v1/community/code-index') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, data: ['BNS Section 1', 'BNSS Section 1'] }));
+      }
       if (req.url === '/api/v1/apps/client/contacts') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ success: true, data: { custom_services: [] } }));

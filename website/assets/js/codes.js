@@ -19,9 +19,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const row = document.createElement('details');
         const title = document.createElement('summary');
         const body = document.createElement('p');
-        title.textContent = section.title;
+        title.textContent = 'Preview';
         body.textContent = section.body;
         row.open = data.sections.length === 1 && next === 1;
+        const link = document.createElement('a');
+        link.href = '/bns-bnss-search/' + section.title.toLowerCase().replace(' section ', '/section-') + '/';
+        link.textContent = section.title + ' →';
+        title.prepend(link);
         row.append(title, body);
         results.append(row);
       }
