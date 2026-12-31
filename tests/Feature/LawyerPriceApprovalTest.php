@@ -12,6 +12,27 @@ use App\Models\SystemSetting;
 
 class LawyerPriceApprovalTest extends AdminTestCase
 {
+    public function test_lawyer_can_save_nine_rates_and_invalid_batch_rolls_back(): void
+    {
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        SystemSetting::query()->updateOrCreate(['key' => 'pricing.chat_min_amount_minor'], [
+            'value' => ['value' => 40000], 'description' => 'Chat floor', 'is_public' => false,
+        ]);
+        $prices = [];
+        foreach (['voice', 'video', 'chat'] as $code) {
+            foreach ([15, 30, 45] as $minutes) {
+                $prices[] = ['consultation_type_code' => $code, 'duration_minutes' => $minutes, 'requested_amount_minor' => 60000 + $minutes];
+            }
+        }
+        $invalid = $prices;
+        $invalid[8]['requested_amount_minor'] = 100;
+        $this->actingAs($lawyer, 'sanctum')->putJson('/api/v1/lawyer/pricing', ['prices' => $invalid])->assertUnprocessable();
+        $this->assertDatabaseMissing('price_rules', ['scope_type' => 'lawyer', 'scope_id' => $profile->id]);
+        $this->putJson('/api/v1/lawyer/pricing', ['prices' => $prices])->assertOk()->assertJsonCount(9, 'data.approved_prices');
+        $this->assertSame(9, PriceRule::query()->where('scope_type', 'lawyer')->where('scope_id', $profile->id)->where('is_active', true)->count());
+    }
+
     public function test_lawyer_can_view_approved_prices_pending_requests_and_chat_floor(): void
     {
         $lawyer = $this->userWithRoles(['lawyer']);

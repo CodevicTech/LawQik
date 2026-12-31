@@ -206,6 +206,7 @@ Route::prefix(config('api.version', 'v1'))
 
                 Route::get('/pricing', [LawyerPriceRequestController::class, 'index']);
                 Route::post('/pricing/requests', [LawyerPriceRequestController::class, 'store'])->middleware('throttle:10,1');
+                Route::put('/pricing', [LawyerPriceRequestController::class, 'storeBatch'])->middleware('throttle:10,1');
 
                 Route::post('/documents', [DocumentController::class, 'store'])->middleware('idempotent');
                 Route::get('/documents', [DocumentController::class, 'index']);
