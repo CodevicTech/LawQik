@@ -576,7 +576,10 @@ class ConsultationService
 
                 return;
             }
-            $this->publishAssignmentStatus($consultation, 'searching', 'Finding an expert lawyer.');
+            $direct = $consultation->mode === 'instant' && data_get($consultation->metadata, 'preferred_lawyer_profile_id');
+            $this->publishAssignmentStatus($consultation, 'searching', $direct
+                ? 'Contacting your selected lawyer.'
+                : 'Finding an expert lawyer.');
             $this->dispatchAssignment($consultation, false);
         });
     }
