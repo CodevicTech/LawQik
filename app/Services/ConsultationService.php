@@ -310,8 +310,6 @@ class ConsultationService
             throw ApiException::conflict('Choose a time within this lawyer’s working hours.', 'APPOINTMENT_SLOT_UNAVAILABLE');
         }
 
-        $this->assertAppointmentSlotIsFree($lawyer->id, (string) $data['scheduled_at'], $durationMinutes);
-
         $documentReview = $this->documentReview($data);
         if ($documentReview !== null && ! $lawyer->offers(CatalogService::documentPreference($documentReview['type'], $subcategory->id))) {
             throw ApiException::conflict('This lawyer does not offer that document review.', 'LAWYER_SERVICE_UNAVAILABLE');
@@ -325,7 +323,9 @@ class ConsultationService
             documentReview: $documentReview,
         );
 
-        return DB::transaction(function () use ($customer, $type, $subcategory, $lawyer, $quote, $data): Consultation {
+        return DB::transaction(function () use ($customer, $type, $subcategory, $lawyer, $quote, $data, $durationMinutes): Consultation {
+            LawyerProfile::query()->lockForUpdate()->findOrFail($lawyer->id);
+            $this->assertAppointmentSlotIsFree($lawyer->id, (string) $data['scheduled_at'], $durationMinutes);
             $consultation = $this->createConsultation($customer, $type, $subcategory, $quote, [
                 'mode' => 'appointment',
                 'status' => 'pending_payment',
@@ -494,46 +494,11 @@ class ConsultationService
      * Rejects a requested appointment before payment when the lawyer already
      * has a busy slot or another live appointment overlapping that window.
      */
-    private function assertAppointmentSlotIsFree(int $lawyerProfileId, string $scheduledAt, int $durationMinutes): void
+    private function assertAppointmentSlotIsFree(int $lawyerProfileId, string $scheduledAt, int $durationMinutes, ?int $exceptId = null): void
     {
         $start = CarbonImmutable::parse($scheduledAt);
-        $end = $start->addMinutes(max(1, $durationMinutes));
-
-        $busy = LawyerBusySlot::query()
-            ->where('lawyer_profile_id', $lawyerProfileId)
-            ->whereRaw("during && tstzrange(?, ?, '[)')", [
-                $start->toIso8601String(),
-                $end->toIso8601String(),
-            ])
-            ->exists();
-
-        if ($busy) {
-            throw ApiException::conflict(
-                'That time is no longer available. Please choose another slot.',
-                'APPOINTMENT_SLOT_UNAVAILABLE',
-            );
-        }
-
-        $appointments = Consultation::query()
-            ->where('lawyer_profile_id', $lawyerProfileId)
-            ->where('mode', 'appointment')
-            ->whereNotIn('status', ['cancelled', 'completed', 'expired', 'refunded'])
-            ->whereBetween('scheduled_at', [
-                $start->subMinutes(240)->toIso8601String(),
-                $end->toIso8601String(),
-            ])
-            ->get(['scheduled_at', 'expected_duration_minutes']);
-
-        foreach ($appointments as $appointment) {
-            $existingStart = CarbonImmutable::parse($appointment->scheduled_at);
-            $existingEnd = $existingStart->addMinutes(max(1, (int) $appointment->expected_duration_minutes));
-
-            if ($start->lessThan($existingEnd) && $end->greaterThan($existingStart)) {
-                throw ApiException::conflict(
-                    'That time is already booked. Please choose another slot.',
-                    'APPOINTMENT_SLOT_UNAVAILABLE',
-                );
-            }
+        if ($this->availabilityService->overlapsBooking($lawyerProfileId, $start, $start->addMinutes($durationMinutes), $exceptId)) {
+            throw ApiException::conflict('That time is already booked. Please choose another slot.', 'APPOINTMENT_SLOT_UNAVAILABLE');
         }
     }
 
@@ -741,13 +706,7 @@ class ConsultationService
                         return false;
                     }
 
-                    return ! LawyerBusySlot::query()
-                        ->where('lawyer_profile_id', $profile->id)
-                        ->whereRaw("during && tstzrange(?, ?, '[)')", [
-                            $windowStart->toIso8601String(),
-                            $windowEnd->toIso8601String(),
-                        ])
-                        ->exists();
+                    return ! $this->availabilityService->overlapsBooking($profile->id, $windowStart, $windowEnd, $locked->id);
                 })
                 ->map(function (LawyerProfile $profile) use ($locked, $previous): array {
                     /** @var LawyerPresence $presence */
@@ -946,7 +905,7 @@ class ConsultationService
                     throw ApiException::conflict('This request is outside your availability.', 'LAWYER_UNAVAILABLE');
                 }
                 if ($scheduled) {
-                    $this->assertAppointmentSlotIsFree($freshProfile->id, $lockedConsultation->scheduled_at->toIso8601String(), (int) $lockedConsultation->expected_duration_minutes);
+                    $this->assertAppointmentSlotIsFree($freshProfile->id, $lockedConsultation->scheduled_at->toIso8601String(), (int) $lockedConsultation->expected_duration_minutes, $lockedConsultation->id);
                 }
 
                 if ($lockedConsultation->lawyer_profile_id !== null

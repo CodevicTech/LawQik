@@ -551,7 +551,7 @@ class ConsultationFlowTest extends TestCase
         $this->assertSame('offered', $offer->fresh()->status);
     }
 
-    public function test_instant_hours_modes_and_pause_leave_appointment_modes_intact(): void
+    public function test_instant_modes_and_pause_are_independent_of_personal_hours(): void
     {
         $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 10:00', 'Asia/Kolkata')->utc());
         $lawyer = $this->userWithRoles(['lawyer']);
@@ -570,8 +570,33 @@ class ConsultationFlowTest extends TestCase
         $this->assertFalse($availability->canReceiveInstant($profile->fresh(['presence']), 'video'));
         $this->travel(2)->hours();
         $profile->presence()->update(['last_seen_at' => now()]);
-        $profile->update(['accepts_instant' => true]);
-        $this->assertFalse($availability->canReceiveInstant($profile->fresh(['presence']), 'video'));
+        $profile->refresh()->update(['accepts_instant' => true]);
+        $this->assertTrue($availability->canReceiveInstant($profile->fresh(['presence']), 'video'));
+    }
+
+    public function test_personal_booking_reserves_only_the_overlapping_instant_window(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $profile = $this->lawyerProfile($this->userWithRoles(['lawyer']));
+        $this->onlinePresence($profile);
+        $sub = $this->expertiseFor($profile);
+        $created = $this->actingAs($customer, 'sanctum')->withHeaders($this->idempotencyHeader())
+            ->postJson('/api/v1/consultations/appointments', [
+                'lawyer_profile_id' => $profile->id, 'consultation_type_code' => 'video',
+                'subcategory_id' => $sub->id, 'scheduled_at' => now()->addMinutes(20)->toIso8601String(),
+                'duration_minutes' => 30,
+            ])->assertCreated();
+        $order = Consultation::where('public_id', $created->json('data.public_id'))->firstOrFail();
+        $availability = app(\App\Services\AvailabilityService::class);
+        $fresh = $profile->fresh(['presence']);
+        $this->assertTrue($availability->canReceiveInstant($fresh, 'chat', 15));
+        $this->assertFalse($availability->canReceiveInstant($fresh, 'chat', 30));
+        $this->payForConsultation($customer, $order);
+        $this->assertFalse($availability->canReceiveInstant($fresh, 'video', 45));
+        $this->assertSame('offer_sent', $order->fresh()->status);
+        $this->travel(51)->minutes();
+        $profile->presence()->update(['last_seen_at' => now()]);
+        $this->assertTrue($availability->canReceiveInstant($profile->fresh(['presence']), 'video', 15));
     }
 
     #[\PHPUnit\Framework\Attributes\TestWith(['reject'])]

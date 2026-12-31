@@ -147,9 +147,7 @@ class AvailabilityService
             ->orderBy('start_time')
             ->get();
 
-        $bookings = Consultation::query()->where('mode', 'appointment')
-            ->where(fn ($q) => $q->where('lawyer_profile_id', $profile->id)->orWhere(fn ($q) => $q->whereNull('lawyer_profile_id')->where('metadata->preferred_lawyer_profile_id', (string) $profile->id)))
-            ->whereNotIn('status', ['cancelled', 'completed', 'expired', 'refunded'])
+        $bookings = $this->appointmentsFor($profile->id)
             ->whereBetween('scheduled_at', [Carbon::parse($date)->subDay(), Carbon::parse($date)->addDays(2)])
             ->get(['scheduled_at', 'expected_duration_minutes']);
         $slots = [];
@@ -195,6 +193,24 @@ class AvailabilityService
             ->exists();
     }
 
+    private function appointmentsFor(int $profileId): \Illuminate\Database\Eloquent\Builder
+    {
+        return Consultation::query()->where('mode', 'appointment')
+            ->where(fn ($q) => $q->where('lawyer_profile_id', $profileId)
+                ->orWhere(fn ($pending) => $pending->whereNull('lawyer_profile_id')
+                    ->where('metadata->preferred_lawyer_profile_id', (string) $profileId)))
+            ->whereNotIn('status', ['cancelled', 'completed', 'expired', 'refunded', 'assignment_failed']);
+    }
+
+    public function overlapsBooking(int $profileId, CarbonInterface $start, CarbonInterface $end, ?int $exceptId = null): bool
+    {
+        return $this->hasBusySlot($profileId, $start, $end) || $this->appointmentsFor($profileId)
+            ->when($exceptId !== null, fn ($query) => $query->where('id', '!=', $exceptId))
+            ->where('scheduled_at', '<', $end->toIso8601String())
+            ->whereRaw("scheduled_at + expected_duration_minutes * interval '1 minute' > ?", [$start->toIso8601String()])
+            ->exists();
+    }
+
     public function canReceiveInstant(LawyerProfile $profile, ?string $mode = null, int $minutes = 15): bool
     {
         if (! $profile->accepts_instant || ! $profile->is_active || $profile->verification_status !== 'approved'
@@ -204,13 +220,16 @@ class AvailabilityService
             return false;
         }
         $now = now()->toImmutable();
-        if (($profile->availability()->exists() || LawyerAvailabilityOverride::where('lawyer_profile_id', $profile->id)
-            ->where('date', $now->setTimezone('Asia/Kolkata')->toDateString())->exists())
-            && ! $this->isAvailable($profile, $now, $minutes)) {
+        $local = $now->setTimezone('Asia/Kolkata');
+        if (LawyerAvailabilityOverride::where('lawyer_profile_id', $profile->id)
+            ->where('date', $local->toDateString())->where('is_blocked', true)
+            ->where(fn ($query) => $query->whereNull('start_time')
+                ->orWhere(fn ($range) => $range->where('start_time', '<', $local->addMinutes($minutes)->format('H:i:s'))
+                    ->where('end_time', '>', $local->format('H:i:s'))))->exists()) {
             return false;
         }
 
-        return ! $this->hasBusySlot($profile->id, $now, $now->addMinutes($minutes));
+        return ! $this->overlapsBooking($profile->id, $now, $now->addMinutes($minutes));
     }
 
     public function isAvailable(LawyerProfile $profile, CarbonInterface $at, int $durationMinutes = 1): bool

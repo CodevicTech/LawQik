@@ -135,6 +135,29 @@ class PricingAvailabilityTest extends TestCase
             ->assertJsonPath('data.slots.0.start', $date.'T10:00:00+00:00');
     }
 
+    public function test_two_weekdays_survive_reload_and_edit_and_both_appear_in_indian_calendar(): void
+    {
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        $sunday = now('Asia/Kolkata')->next('Sunday');
+        $monday = $sunday->copy()->addDay();
+        $slot = ['start_time' => '09:00', 'end_time' => '12:00', 'timezone' => 'Asia/Kolkata', 'is_active' => true];
+        $path = '/api/v1/lawyer/availability';
+        $data = ['accepts_instant' => true, 'instant_modes' => ['chat', 'voice', 'video'],
+            'slots' => [['day_of_week' => 1] + $slot, ['day_of_week' => 0] + $slot]];
+        $this->actingAs($lawyer, 'sanctum')->putJson($path, $data)->assertOk()->assertJsonCount(2, 'data.slots');
+        $this->getJson($path)->assertOk()->assertJsonPath('data.slots.0.day_of_week', 0)->assertJsonPath('data.slots.1.day_of_week', 1);
+        $data['slots'][0]['start_time'] = '10:30';
+        $this->putJson($path, $data)->assertOk();
+        $this->getJson($path)->assertOk()->assertJsonCount(2, 'data.slots')->assertJsonPath('data.slots.0.start_time', '09:00:00')
+            ->assertJsonPath('data.slots.1.start_time', '10:30:00');
+        foreach ([[$sunday, '09:00'], [$monday, '10:30']] as [$day, $start]) {
+            $date = $day->toDateString();
+            $this->getJson('/api/v1/lawyers/'.$profile->id.'/availability?timezone=Asia%2FKolkata&date='.$date.'&duration_minutes=30')
+                ->assertOk()->assertJsonPath('data.slots.0.start', $date.'T'.$start.':00+05:30');
+        }
+    }
+
     public function test_invalid_hours_are_rejected_and_indian_afternoon_hours_are_bookable(): void
     {
         $lawyer = $this->userWithRoles(['lawyer']);
