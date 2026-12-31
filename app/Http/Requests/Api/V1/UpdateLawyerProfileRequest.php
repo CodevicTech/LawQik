@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Services\LawyerPhoto;
 use App\Support\PracticeCourts;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,7 @@ class UpdateLawyerProfileRequest extends FormRequest
     {
         return [
             ...PracticeCourts::rules($this),
+            'photo' => LawyerPhoto::RULES,
 
             'display_name' => ['sometimes', 'string', 'max:150'],
             'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],

@@ -38,7 +38,7 @@ class ProfileService
     {
         $profile = $user->lawyerProfile()->firstOrFail();
 
-        return DB::transaction(function () use ($profile, $data): LawyerProfile {
+        return DB::transaction(function () use ($profile, $data, $user): LawyerProfile {
             $courts = $data['practice_courts'] ?? $profile->practice_courts ?? [];
             if (! in_array('high', $courts, true)) {
                 $data['high_court'] = null;
@@ -115,7 +115,9 @@ class ProfileService
                 }
             }
 
-            return $profile->fresh()->load(['expertise', 'languages', 'serviceAreas']);
+            app(LawyerPhoto::class)->replace($user, $data['photo'] ?? null);
+
+            return $this->ownLawyerProfile($user);
         });
     }
 
