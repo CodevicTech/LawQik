@@ -14,6 +14,28 @@ use Illuminate\Support\Facades\Queue;
 
 class PublicCommunityApiTest extends AdminTestCase
 {
+    public function test_lawyers_can_publish_and_edit_only_their_own_public_answer(): void
+    {
+        Queue::fake();
+        $customer = $this->userWithRoles(['customer']);
+        $author = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $other = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $this->lawyerProfile($author);
+        $this->lawyerProfile($other);
+        $post = $this->actingAs($customer, 'sanctum')->postJson('/api/v1/community/questions', [
+            'title' => 'Question about my agreement', 'body' => 'Which documents should I bring for a review?',
+        ])->assertCreated()->json('data.id');
+        $url = "/api/v1/community/posts/$post/answer";
+        $this->putJson($url, ['body' => 'No'])->assertForbidden();
+        $id = $this->actingAs($author, 'sanctum')->putJson($url, ['body' => 'First version'])->assertCreated()->json('data.id');
+        $this->getJson('/api/v1/community/posts?section=advice')->assertJsonPath('data.data.0.my_answer', 'First version');
+        $this->actingAs($other, 'sanctum')->getJson('/api/v1/community/posts?section=advice')->assertJsonPath('data.data.0.my_answer', null);
+        $this->putJson($url, ['body' => 'Second lawyer'])->assertCreated();
+        $this->actingAs($author, 'sanctum')->putJson($url, ['body' => 'Revision'])->assertOk()->assertJsonPath('data.id', $id);
+        $this->getJson("/api/v1/community/public-posts/$post")->assertOk()
+            ->assertJsonCount(2, 'data.answers')->assertSee('Revision')->assertSee('Second lawyer')->assertDontSee('First version');
+    }
+
     public function test_public_code_search_only_returns_published_bns_and_bnss_sections(): void
     {
         $user = $this->userWithRoles(['customer']);

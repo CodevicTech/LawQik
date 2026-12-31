@@ -83,6 +83,7 @@ Route::prefix(config('api.version', 'v1'))
             Route::post('/questions', 'question')->middleware(['role:customer', 'throttle:10,1']);
             Route::get('/posts/{post}/responses', 'responses')->whereNumber('post');
             Route::post('/posts/{post}/responses', 'respond')->whereNumber('post')->middleware('throttle:20,1');
+            Route::put('/posts/{post}/answer', 'publishAnswer')->whereNumber('post')->middleware(['role:lawyer', 'throttle:20,1']);
         });
 
         Route::middleware('auth:sanctum')->group(function (): void {

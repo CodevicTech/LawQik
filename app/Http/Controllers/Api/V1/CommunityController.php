@@ -131,6 +131,9 @@ class CommunityController extends Controller
                 ? "coalesce(nullif(trim(p.public_name), ''), 'Anonymous') as author"
                 : 'u.name as author')
             ->selectSub((clone $answers)->selectRaw('count(*)'), 'response_count')
+            ->when($data['section'] === 'advice' && $request->user()->hasRole('lawyer'), fn ($query) => $query
+                ->selectSub((clone $answers)->where('answer.user_id', $userId)
+                    ->select('answer.body')->latest('answer.id')->limit(1), 'my_answer'))
             ->addSelect('p.views', 'p.news_content')
             ->when($mine, fn ($query) => $query->addSelect('p.hidden_at'))
             ->selectSub((clone $saved)->selectRaw('count(*)'), 'saved')
@@ -241,6 +244,30 @@ class CommunityController extends Controller
             'email_enabled' => NotificationService::answerEmailEnabled(),
             'sample_lawyers' => DB::table('sample_lawyers')->orderBy('id')->limit(10)->get(['name', 'practice', 'city']),
         ]);
+    }
+
+    public function publishAnswer(Request $request, int $post): JsonResponse
+    {
+        $lawyer = $request->user()->lawyerProfile;
+        abort_unless($lawyer && $lawyer->is_active && $lawyer->verification_status === 'approved'
+            && $lawyer->offers('free_questions'), 403, 'An active approved lawyer with Free Questions enabled is required.');
+        $data = $request->validate(['body' => ['required', 'string', 'max:5000']]);
+
+        return DB::transaction(function () use ($post, $request, $data) {
+            $question = DB::table('community_posts')->where('section', 'advice')
+                ->whereNull('hidden_at')->lockForUpdate()->find($post);
+            abort_unless($question, 404);
+            $own = DB::table('community_responses')->where('post_id', $post)
+                ->where('user_id', $request->user()->id)->whereNull('hidden_at')
+                ->latest('id')->lockForUpdate()->first();
+            if (! $own) {
+                return $this->respond($request, $post);
+            }
+            DB::table('community_responses')->where('id', $own->id)
+                ->update(['body' => $data['body'], 'updated_at' => now()]);
+
+            return ApiResponse::success(['id' => $own->id]);
+        });
     }
 
     public function respond(Request $request, int $post): JsonResponse
