@@ -208,12 +208,26 @@ class ConsultationController extends Controller
         return ApiResponse::success(ConsultationOfferResource::collection($offers)->response()->getData(true));
     }
 
+    public function changeAssignment(Request $request, Consultation $consultation): JsonResponse
+    {
+        $input = $request->validate([
+            'action' => ['required', 'in:choose,automatic,retry'],
+            'lawyer_id' => ['required_if:action,choose', 'integer', 'min:1'],
+        ]);
+        $this->consultationService->changeAssignment($request->user(), $consultation, $input);
+
+        return $this->assignmentStatus($request, $consultation->fresh());
+    }
+
     public function assignmentStatus(Request $request, Consultation $consultation): JsonResponse
     {
         if ($consultation->customer_id !== $request->user()->id && ! $request->user()->hasAnyRole(['admin', 'staff'])) {
             throw ApiException::forbidden();
         }
 
+        $canChange = $this->consultationService->canChangeAssignment($consultation);
+        $selected = data_get($consultation->metadata, 'preferred_lawyer_profile_id');
+        $profile = $selected ? \App\Models\LawyerProfile::with('presence')->find($selected) : null;
         $payment = in_array($consultation->status, ['assignment_failed', 'expired', 'cancelled', 'refunded'], true)
             ? $consultation->payments()->whereIn('status', ['captured', 'partially_refunded', 'refunded'])->latest('id')->first()
             : null;
@@ -228,9 +242,16 @@ class ConsultationController extends Controller
             'paid_minor' => $payment?->total_minor,
             'refund_status' => $refund?->status,
             'refund_minor' => $refund?->amount_minor,
-            'selected_lawyer_name' => data_get($consultation->metadata, 'preferred_lawyer_profile_id')
-                ? \App\Models\LawyerProfile::find(data_get($consultation->metadata, 'preferred_lawyer_profile_id'))?->display_name
-                : null,
+            'selected_lawyer_name' => $profile?->display_name,
+            'can_change' => $canChange,
+            'declined' => $canChange && data_get($consultation->metadata, 'declined', false),
+            'busy' => $canChange && $profile?->isOnline() && $profile->presence->current_load >= $profile->presence->max_concurrent,
+            'alternatives' => $canChange && $request->boolean('alternatives')
+                ? $this->consultationService->alternatives($consultation)
+                    ->when($selected, fn ($q) => $q->where('id', '!=', $selected))
+                    ->orderBy('display_name')->limit(50)->get(['id', 'display_name'])
+                    ->map(fn ($p) => ['id' => $p->id, 'name' => $p->display_name])
+                : [],
             'status' => $consultation->status,
             'assignment_attempts' => $consultation->assignment_attempts,
             'callback_due_at' => data_get($consultation->metadata, 'callback_pending')

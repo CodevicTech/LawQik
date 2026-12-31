@@ -266,6 +266,37 @@ class ConsultationFlowTest extends TestCase
             ->assertJsonPath('error.code', 'CONSULTATION_NOT_ACTIVE');
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['choose'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['automatic'])]
+    public function test_declined_direct_offer_can_be_reassigned_without_new_payment(string $choice): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $first = $this->lawyerProfile($lawyer);
+        $second = $this->lawyerProfile($this->userWithRoles(['lawyer']));
+        $subcategory = $this->expertiseFor($first);
+        $this->expertiseFor($second, $subcategory);
+        $this->onlinePresence($first);
+        $this->onlinePresence($second);
+        $created = $this->actingAs($customer, 'sanctum')->withHeaders($this->idempotencyHeader())
+            ->postJson('/api/v1/consultations/instant', [
+                'consultation_type_code' => 'chat',
+                'preferred_lawyer_profile_id' => $first->id,
+                'subcategory_id' => $subcategory->id,
+            ])->assertCreated();
+        $order = Consultation::where('public_id', $created->json('data.public_id'))->firstOrFail();
+        $this->payForConsultation($customer, $order);
+        $offer = $order->offers()->firstOrFail();
+        $this->actingAs($lawyer, 'sanctum')
+            ->postJson('/api/v1/consultations/'.$order->public_id.'/offers/'.$offer->id.'/reject')->assertOk();
+        $path = '/api/v1/customer/assignment-status/'.$order->public_id;
+        $this->actingAs($customer, 'sanctum')->getJson($path.'?alternatives=1')
+            ->assertOk()->assertJsonPath('data.declined', true)->assertJsonPath('data.alternatives.0.id', $second->id);
+        $this->postJson($path, $choice === 'choose' ? ['action' => $choice, 'lawyer_id' => $second->id] : ['action' => $choice])->assertOk();
+        $this->assertSame($second->id, $order->offers()->where('status', 'offered')->firstOrFail()->lawyer_profile_id);
+        $this->assertSame(1, $order->payments()->count());
+    }
+
     public function test_selected_instant_consultation_matches_lawyer_and_accepts_offer(): void
     {
         $customer = $this->userWithRoles(['customer']);
@@ -295,6 +326,9 @@ class ConsultationFlowTest extends TestCase
         $profile->presence()->update(['status' => 'online', 'last_seen_at' => now()]);
         $service->retryWaitingAssignments();
         $this->assertSame(1, $consultation->payments()->count());
+        $this->travel(2)->minutes();
+        $service->expireDueOffers();
+        $profile->presence()->update(['last_seen_at' => now()]);
 
         $this->assertSame('offer_sent', $consultation->fresh()->status);
         $offer = ConsultationOffer::query()->where('consultation_id', $consultation->id)->firstOrFail();
@@ -450,9 +484,10 @@ class ConsultationFlowTest extends TestCase
         $this->payForConsultation($customer, $consultation);
 
         $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
-        $this->travelTo($consultation->fresh()->expires_at->addSecond());
+        $this->assertNull($consultation->fresh()->expires_at);
+        $this->travel(15)->minutes();
         app(ConsultationService::class)->expireStaleAssignments();
-        $this->assertSame('assignment_failed', $consultation->fresh()->status);
+        $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
         $this->assertDatabaseCount('consultation_offers', 0);
         $this->actingAs($lawyer, 'sanctum')
             ->getJson('/api/v1/lawyer/offers')

@@ -586,6 +586,54 @@ class ConsultationService
         });
     }
 
+    public function alternatives(Consultation $order): Builder
+    {
+        return LawyerProfile::query()->where('verification_status', 'approved')
+            ->where('is_active', true)->where('accepts_instant', true)
+            ->where(fn (Builder $q) => $q->whereNull('consultation_modes')
+                ->orWhereJsonContains('consultation_modes', $order->consultationType->code))
+            ->whereHas('expertise', fn (Builder $q) => $q->where('subcategory_id', $order->subcategory_id)->where('is_active', true))
+            ->whereNotIn('user_id', DB::table('user_blocks')->where('blocker_id', $order->customer_id)->select('blocked_id'))
+            ->whereNotIn('id', $order->offers()->where('status', 'rejected')->select('lawyer_profile_id'))
+            ->whereHas('presence', fn (Builder $q) => $q->where('status', 'online')->where('auto_assign_enabled', true)
+                ->whereColumn('current_load', '<', 'max_concurrent')
+                ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))));
+    }
+
+    public function canChangeAssignment(Consultation $row): bool
+    {
+        return $row->status === 'awaiting_assignment' && $row->mode === 'instant' && ! $row->requiresAdminAssignment()
+            && data_get($row->metadata, 'keep_waiting') && ! $this->isDocumentSupport($row)
+            && ! data_get($row->metadata, 'custom_service_id') && ! data_get($row->metadata, 'free_chat');
+    }
+
+    public function changeAssignment(User $customer, Consultation $order, array $input): void
+    {
+        DB::transaction(function () use ($customer, $order, $input): void {
+            $row = Consultation::query()->lockForUpdate()->findOrFail($order->id);
+            if ($row->customer_id !== $customer->id) {
+                throw ApiException::forbidden();
+            }
+            if (! $this->canChangeAssignment($row)) {
+                throw ApiException::conflict('Refresh the request to see its current status.', 'ASSIGNMENT_STALE');
+            }
+            $selected = data_get($row->metadata, 'preferred_lawyer_profile_id');
+            if ($input['action'] === 'choose') {
+                $selected = (int) $input['lawyer_id'];
+                if (! $this->alternatives($row)->whereKey($selected)->exists()) {
+                    throw ApiException::conflict('That lawyer is no longer available.', 'LAWYER_UNAVAILABLE');
+                }
+            } elseif ($input['action'] === 'automatic') {
+                $selected = null;
+            } elseif (data_get($row->metadata, 'declined')) {
+                throw ApiException::conflict('Please choose another lawyer.', 'LAWYER_DECLINED');
+            }
+            $row->update(['metadata' => [...$row->metadata, 'preferred_lawyer_profile_id' => $selected, 'declined' => false]]);
+            $this->recordEvent($row, 'customer', $customer->id, 'assignment_choice', $row->status, $row->status, $input);
+            $this->dispatchAssignment($row, false);
+        });
+    }
+
     public function assignNext(Consultation $consultation): ?ConsultationOffer
     {
         if ($consultation->status !== 'awaiting_assignment' || data_get($consultation->metadata, 'business_callback_pending')) {
@@ -596,7 +644,7 @@ class ConsultationService
             /** @var Consultation $locked */
             $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->requiresAdminAssignment()) {
+            if ($locked->requiresAdminAssignment() || data_get($locked->metadata, 'declined')) {
                 return null;
             }
             if ($locked->status !== 'awaiting_assignment' || $locked->expires_at?->isPast()) {
@@ -777,7 +825,9 @@ class ConsultationService
                 'offered_at' => now(),
                 'expires_at' => $appointment
                     ? now()->addMinutes(5)->min($locked->expires_at)
-                    : now()->addSeconds($this->lawyerResponseTimeoutSeconds()),
+                    : ($persistent && $preferred
+                        ? now()->addDay()
+                        : now()->addSeconds($this->lawyerResponseTimeoutSeconds())),
             ]);
 
             $this->recordEvent($locked, 'system', null, 'offer_sent', 'awaiting_assignment', 'offer_sent', [
@@ -975,7 +1025,13 @@ class ConsultationService
                 $this->transition($lockedConsultation, 'awaiting_assignment', 'lawyer', $freshProfile->user_id, 'offer_sent');
                 $this->recordEvent($lockedConsultation, 'lawyer', $freshProfile->user_id, 'offer_rejected', 'offer_sent', 'awaiting_assignment');
                 if ($lockedConsultation->mode === 'instant' && data_get($lockedConsultation->metadata, 'preferred_lawyer_profile_id')) {
-                    $this->markAssignmentFailed($lockedConsultation, 'selected_lawyer_declined');
+                    if (! $this->canChangeAssignment($lockedConsultation)) {
+                        $this->markAssignmentFailed($lockedConsultation, 'selected_lawyer_declined');
+                        return ['consultation' => $lockedConsultation->fresh(), 'offer' => $lockedOffer->fresh()];
+                    }
+                    $lockedConsultation->update(['metadata' => [...$lockedConsultation->metadata, 'declined' => true]]);
+                    $this->publishStatus($lockedConsultation, 'offer_sent', 'awaiting_assignment');
+                    $this->publishAssignmentStatus($lockedConsultation, 'declined', 'Your selected lawyer declined. Choose another lawyer or use automatic assignment.');
 
                     return ['consultation' => $lockedConsultation->fresh(), 'offer' => $lockedOffer->fresh()];
                 }
@@ -1521,6 +1577,7 @@ class ConsultationService
     public function retryWaitingAssignments(): void
     {
         Consultation::query()->where('status', 'awaiting_assignment')
+            ->where(fn (Builder $q) => $q->whereNull('metadata->declined')->orWhereJsonDoesntContain('metadata->declined', true))
             ->whereNotIn('id', Consultation::query()->manualOrders()->select('id'))
             ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))

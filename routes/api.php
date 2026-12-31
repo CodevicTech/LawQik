@@ -273,6 +273,8 @@ Route::prefix(config('api.version', 'v1'))
             Route::get('/lawyer/offers', [ConsultationController::class, 'offers'])->middleware('role:lawyer');
             Route::get('/customer/assignment-status/{consultation}', [ConsultationController::class, 'assignmentStatus'])
                 ->middleware('role:customer');
+            Route::post('/customer/assignment-status/{consultation}', [ConsultationController::class, 'changeAssignment'])
+                ->middleware(['role:customer', 'throttle:15,1']);
 
             Route::prefix('written-advice')->group(function (): void {
                 Route::post('/orders', [WrittenAdviceOrderController::class, 'store'])
