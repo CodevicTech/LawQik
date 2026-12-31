@@ -413,8 +413,8 @@ class ConsultationService
                     ->whereColumn('current_load', '<', 'max_concurrent')
                     ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90))))
                 ->whereNotIn('user_id', DB::table('user_blocks')->select('blocked_id')->where('blocker_id', $customer->id))
-                ->exists();
-            if (! $available) {
+                ->with('presence')->first();
+            if (! $available || ! $this->availabilityService->canReceiveInstant($available, $type->code, $durationMinutes)) {
                 throw ApiException::conflict('This lawyer is unavailable. Refresh the list and choose again.', 'LAWYER_UNAVAILABLE');
             }
         }
@@ -590,6 +590,8 @@ class ConsultationService
     {
         return LawyerProfile::query()->where('verification_status', 'approved')
             ->where('is_active', true)->where('accepts_instant', true)
+            ->where(fn (Builder $q) => $q->whereNull('instant_modes')
+                ->orWhereJsonContains('instant_modes', $order->consultationType->code))
             ->where(fn (Builder $q) => $q->whereNull('consultation_modes')
                 ->orWhereJsonContains('consultation_modes', $order->consultationType->code))
             ->whereHas('expertise', fn (Builder $q) => $q->where('subcategory_id', $order->subcategory_id)->where('is_active', true))
@@ -618,6 +620,9 @@ class ConsultationService
                 throw ApiException::conflict('Refresh the request to see its current status.', 'ASSIGNMENT_STALE');
             }
             $selected = data_get($row->metadata, 'preferred_lawyer_profile_id');
+            if ($selected && $input['action'] !== 'retry' && ! data_get($row->metadata, 'declined')) {
+                throw ApiException::conflict('This request is reserved for your selected lawyer.', 'DIRECT_BOOKING');
+            }
             if ($input['action'] === 'choose') {
                 $selected = (int) $input['lawyer_id'];
                 if (! $this->alternatives($row)->whereKey($selected)->exists()) {
@@ -653,8 +658,7 @@ class ConsultationService
 
             $attempt = (int) $locked->assignment_attempts + 1;
             $persistent = (bool) data_get($locked->metadata, 'keep_waiting');
-            if ($attempt > $this->maxAttempts() && (! $persistent ||
-                $locked->offers()->where('status', 'rejected')->count() >= $this->maxAttempts())) {
+            if (! $persistent && $attempt > $this->maxAttempts()) {
                 $this->markAssignmentFailed($locked, 'max_attempts_exceeded');
 
                 return null;
@@ -673,6 +677,9 @@ class ConsultationService
                 ->all();
 
             $excluded = array_values(array_unique(array_merge($activeExclusions, $previouslyOffered)));
+            $lastAttempts = $persistent && $attempt > 1
+                ? $locked->offers()->orderBy('attempt_no')->pluck('attempt_no', 'lawyer_profile_id')->all()
+                : [];
             $blockedUsers = DB::table('user_blocks')->where('blocker_id', $locked->customer_id)->pluck('blocked_id')->all();
             $appointment = $locked->mode === 'appointment';
             $preferred = (int) data_get($locked->metadata, 'preferred_lawyer_profile_id');
@@ -683,7 +690,7 @@ class ConsultationService
             $documentType = data_get($locked->price_snapshot, 'rules.document_review.type');
             $candidates = LawyerProfile::query()
                 ->when(LocalDemo::enabled(), fn (Builder $query) => $query->whereHas('user', fn (Builder $user) => $user->where('email', $locked->customer->email === LocalDemo::CUSTOMER ? '=' : '!=', LocalDemo::LAWYER)))
-                ->when($preferred && ! $appointment, fn (Builder $query) => $query->whereKey($preferred))
+                ->when($preferred, fn (Builder $query) => $query->whereKey($preferred))
                 ->with(['presence', 'user', 'languages', 'practiceState'])
                 ->where('verification_status', 'approved')
                 ->where('is_active', true)
@@ -708,6 +715,10 @@ class ConsultationService
                 ->get()
                 ->filter(function (LawyerProfile $profile) use ($blockedUsers, $windowStart, $windowEnd, $appointment, $preferred, $locked): bool {
                     $presence = $profile->presence;
+                    if (! $appointment) {
+                        return ! in_array($profile->user_id, $blockedUsers, true)
+                            && $this->availabilityService->canReceiveInstant($profile, $locked->consultationType->code, (int) $locked->expected_duration_minutes);
+                    }
 
                     if ((! ($appointment && $profile->id === $preferred) && ($presence === null
                         || $presence->status !== 'online'
@@ -779,7 +790,11 @@ class ConsultationService
                         'priority' => (int) ($profile->getAttribute('priority') ?? $locked->priority),
                     ];
                 })
-                ->sort(function (array $left, array $right) use ($locked, $previous): int {
+                ->sort(function (array $left, array $right) use ($locked, $previous, $lastAttempts): int {
+                    $rotation = ($lastAttempts[$left['profile']->id] ?? 0) <=> ($lastAttempts[$right['profile']->id] ?? 0);
+                    if ($rotation !== 0) {
+                        return $rotation;
+                    }
                     if ($previous === null) {
                         $preferred = (int) data_get($locked->metadata, 'preferred_lawyer_profile_id');
                         $preference = (int) ($right['profile']->id === $preferred) <=> (int) ($left['profile']->id === $preferred);
@@ -927,6 +942,9 @@ class ConsultationService
                     );
                 }
 
+                if (! $scheduled && ! $this->availabilityService->canReceiveInstant($freshProfile, $lockedConsultation->consultationType->code, (int) $lockedConsultation->expected_duration_minutes)) {
+                    throw ApiException::conflict('This request is outside your availability.', 'LAWYER_UNAVAILABLE');
+                }
                 if ($scheduled) {
                     $this->assertAppointmentSlotIsFree($freshProfile->id, $lockedConsultation->scheduled_at->toIso8601String(), (int) $lockedConsultation->expected_duration_minutes);
                 }
@@ -1391,13 +1409,23 @@ class ConsultationService
     {
         $offers = ConsultationOffer::query()
             ->whereIn('status', ['offered', 'wait_requested'])
-            ->where('expires_at', '<=', now())
+            ->where(fn (Builder $q) => $q->where('expires_at', '<=', now())
+                ->orWhere(fn (Builder $live) => $live->where('status', 'offered')
+                    ->whereHas('consultation', fn (Builder $c) => $c->where('mode', 'instant')
+                        ->where('status', 'offer_sent')->whereNull('metadata->preferred_lawyer_profile_id'))))
+            ->with(['lawyerProfile.presence', 'consultation.consultationType'])
             ->orderBy('id')
             ->get();
 
         $expired = 0;
         foreach ($offers as $offer) {
-            if ($this->expireOffer($offer, 'timeout')) {
+            $timeout = $offer->expires_at->isPast();
+            if (! $timeout && $offer->lawyerProfile && $this->availabilityService->canReceiveInstant(
+                $offer->lawyerProfile, $offer->consultation->consultationType->code, (int) $offer->consultation->expected_duration_minutes
+            )) {
+                continue;
+            }
+            if ($this->expireOffer($offer, $timeout ? 'timeout' : 'unavailable')) {
                 $expired++;
             }
         }
@@ -1723,7 +1751,7 @@ class ConsultationService
 
             if ($locked === null
                 || ! in_array($locked->status, ['offered', 'wait_requested'], true)
-                || $locked->expires_at?->isPast() !== true) {
+                || ($reason === 'unavailable' ? $locked->status !== 'offered' : $locked->expires_at?->isPast() !== true)) {
                 return false;
             }
 
@@ -1741,7 +1769,7 @@ class ConsultationService
                     'consultation_id' => $locked->consultation_id,
                     'lawyer_profile_id' => $locked->lawyer_profile_id,
                 ],
-                ['reason' => $reason, 'excluded_until' => now()->addMinutes(5)],
+                ['reason' => 'timeout', 'excluded_until' => now()->addMinutes(5)],
             );
 
             /** @var Consultation|null $consultation */
@@ -1760,7 +1788,10 @@ class ConsultationService
                     'reason' => $reason,
                 ]);
                 $this->publishStatus($consultation, $from, 'awaiting_assignment');
-                $this->publishAssignmentStatus($consultation, 'offer_expired', 'The offer expired. Continuing the search.', [
+                $message = data_get($consultation->metadata, 'preferred_lawyer_profile_id')
+                    ? 'Waiting for your selected lawyer.'
+                    : 'Waiting for the next available lawyer.';
+                $this->publishAssignmentStatus($consultation, 'offer_expired', $message, [
                     'offer_id' => $locked->id,
                 ]);
                 $this->dispatchAssignment($consultation, false);

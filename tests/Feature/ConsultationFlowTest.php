@@ -318,7 +318,14 @@ class ConsultationFlowTest extends TestCase
 
         $consultation = Consultation::query()->where('public_id', $created->json('data.public_id'))->firstOrFail();
         $profile->presence()->update(['status' => 'offline']);
+        $other = $this->lawyerProfile($this->userWithRoles(['lawyer']));
+        $this->expertiseFor($other, $subcategory);
+        $this->onlinePresence($other);
         $this->payForConsultation($customer, $consultation);
+        $this->assertSame(0, $consultation->offers()->count());
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/customer/assignment-status/'.$consultation->public_id, ['action' => 'automatic'])
+            ->assertConflict();
         $this->travel(15)->minutes();
         $service = app(ConsultationService::class);
         $service->expireStaleAssignments();
@@ -544,7 +551,33 @@ class ConsultationFlowTest extends TestCase
         $this->assertSame('offered', $offer->fresh()->status);
     }
 
-    public function test_assignment_status_reports_failure_when_all_attempts_are_exhausted(): void
+    public function test_instant_hours_modes_and_pause_leave_appointment_modes_intact(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 10:00', 'Asia/Kolkata')->utc());
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        $this->onlinePresence($profile);
+        $hours = ['slots' => [[
+            'day_of_week' => 1, 'start_time' => '09:30', 'end_time' => '11:00', 'timezone' => 'Asia/Kolkata',
+        ]], 'instant_modes' => ['video']];
+        $this->actingAs($lawyer, 'sanctum')->putJson('/api/v1/lawyer/availability', $hours + ['accepts_instant' => true])->assertOk();
+        $availability = app(\App\Services\AvailabilityService::class);
+        $fresh = $profile->fresh(['presence']);
+        $this->assertTrue($availability->canReceiveInstant($fresh, 'video'));
+        $this->assertFalse($availability->canReceiveInstant($fresh, 'voice'));
+        $this->assertSame($profile->consultation_modes, $fresh->consultation_modes);
+        $this->putJson('/api/v1/lawyer/availability', $hours + ['accepts_instant' => false])->assertOk();
+        $this->assertFalse($availability->canReceiveInstant($profile->fresh(['presence']), 'video'));
+        $this->travel(2)->hours();
+        $profile->presence()->update(['last_seen_at' => now()]);
+        $profile->update(['accepts_instant' => true]);
+        $this->assertFalse($availability->canReceiveInstant($profile->fresh(['presence']), 'video'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['reject'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['busy'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['timeout'])]
+    public function test_automatic_assignment_keeps_one_offer_and_waits_for_next_lawyer(string $reason): void
     {
         SystemSetting::query()->updateOrCreate(
             ['key' => 'assignment.max_attempts'],
@@ -570,22 +603,35 @@ class ConsultationFlowTest extends TestCase
 
         $offer = ConsultationOffer::query()->where('consultation_id', $consultation->id)->firstOrFail();
 
-        $this->actingAs($lawyer, 'sanctum')
-            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/offers/'.$offer->id.'/reject')
-            ->assertOk();
-
-        $this->assertSame('assignment_failed', $consultation->fresh()->status);
-        $this->assertDatabaseHas('consultation_events', [
-            'consultation_id' => $consultation->id,
-            'event_type' => 'assignment_failed',
-            'to_status' => 'assignment_failed',
-        ]);
-
-        $this->actingAs($customer, 'sanctum')
-            ->getJson('/api/v1/customer/assignment-status/'.$consultation->public_id)
-            ->assertOk()
-            ->assertJsonPath('data.status', 'assignment_failed')
-            ->assertJsonPath('data.latest_offer.status', 'rejected');
+        $service = app(ConsultationService::class);
+        if ($reason === 'reject') {
+            $this->actingAs($lawyer, 'sanctum')
+                ->postJson('/api/v1/consultations/'.$consultation->public_id.'/offers/'.$offer->id.'/reject')
+                ->assertOk();
+        } else {
+            if ($reason === 'busy') {
+                $profile->presence()->update(['status' => 'busy']);
+            } else {
+                $this->travelTo($offer->expires_at->addSecond());
+            }
+            $service->expireDueOffers();
+        }
+        $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
+        $next = $this->lawyerProfile($this->userWithRoles(['lawyer']));
+        $this->expertiseFor($next, $subcategory);
+        $this->onlinePresence($next);
+        $this->actingAs($next->user, 'sanctum')->putJson('/api/v1/lawyer/availability', [
+            'accepts_instant' => true, 'instant_modes' => ['voice'], 'slots' => [],
+        ])->assertOk();
+        $service->retryWaitingAssignments();
+        $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
+        $this->putJson('/api/v1/lawyer/availability', [
+            'accepts_instant' => true, 'instant_modes' => ['chat', 'video'], 'slots' => [],
+        ])->assertOk();
+        $service->retryWaitingAssignments();
+        $service->retryWaitingAssignments();
+        $this->assertSame([$next->id], $consultation->offers()->where('status', 'offered')->pluck('lawyer_profile_id')->all());
+        $this->assertSame(1, $consultation->payments()->count());
     }
 
     public function test_cancel_applies_the_cancellation_policy_refund(): void

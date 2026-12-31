@@ -29,7 +29,7 @@ class AssignmentEngineTest extends TestCase
         config(['payment.default_gateway' => 'manual']);
     }
 
-    public function test_assignment_fails_when_max_attempts_are_exhausted(): void
+    public function test_paid_instant_request_stays_pending_after_the_old_attempt_limit(): void
     {
         $this->configureAssignment('max_attempts', 1);
         $customer = $this->userWithRoles(['customer']);
@@ -45,15 +45,14 @@ class AssignmentEngineTest extends TestCase
             ->postJson('/api/v1/consultations/'.$consultation->public_id.'/offers/'.$offer->id.'/reject')
             ->assertOk();
 
-        $failed = $consultation->fresh();
-        $this->assertSame('assignment_failed', $failed->status);
+        $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
         $this->assertSame(1, ConsultationOffer::query()->where('consultation_id', $consultation->id)->count());
-        $this->assertDatabaseHas('consultation_events', [
+        $this->assertDatabaseMissing('consultation_events', [
             'consultation_id' => $consultation->id,
             'event_type' => 'assignment_failed',
             'to_status' => 'assignment_failed',
         ]);
-        $this->assertDatabaseHas('notifications', [
+        $this->assertDatabaseMissing('notifications', [
             'user_id' => $customer->id,
             'event_type' => 'consultation.assignment_failed',
         ]);

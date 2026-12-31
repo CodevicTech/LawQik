@@ -24,6 +24,9 @@ class AvailabilityController extends Controller
         $profile = $request->user()->lawyerProfile()->firstOrFail();
 
         return ApiResponse::success([
+            'accepts_instant' => $profile->accepts_instant,
+            'instant_modes' => $profile->instantModes(),
+            'consultation_modes' => $profile->consultation_modes ?? ['chat', 'voice', 'video'],
             'slots' => LawyerAvailability::query()
                 ->where('lawyer_profile_id', $profile->id)
                 ->orderBy('day_of_week')
@@ -42,7 +45,11 @@ class AvailabilityController extends Controller
     public function replace(StoreAvailabilityRequest $request): JsonResponse
     {
         $profile = $request->user()->lawyerProfile()->firstOrFail();
-        $this->availabilityService->replaceSlots($profile, $request->validated('slots', []));
+        \Illuminate\Support\Facades\DB::transaction(function () use ($profile, $request) {
+            $locked = $profile->newQuery()->lockForUpdate()->findOrFail($profile->id);
+            $locked->update($request->safe()->only(['accepts_instant', 'instant_modes']));
+            $this->availabilityService->replaceSlots($locked, $request->validated('slots', []));
+        });
 
         return $this->index($request);
     }

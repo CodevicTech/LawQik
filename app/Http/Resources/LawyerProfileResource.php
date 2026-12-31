@@ -41,10 +41,10 @@ class LawyerProfileResource extends JsonResource
             'is_active' => $this->is_active,
             'accepts_instant' => $this->accepts_instant,
             'consultation_modes' => $this->consultation_modes,
+            'instant_modes' => $this->resource->instantModes(),
             'median_accept_seconds' => $this->median_accept_seconds,
             'is_online' => $this->resource->isOnline(),
-            'can_consult_now' => $this->resource->isOnline() && $this->accepts_instant
-                && $this->presence->auto_assign_enabled && $this->presence->current_load < $this->presence->max_concurrent,
+            'can_consult_now' => app(\App\Services\AvailabilityService::class)->canReceiveInstant($this->resource),
             'is_saved' => (bool) ($this->is_saved ?? false),
             'profile_photo_url' => $avatar && ! $avatar->is_private ? url($avatar->disk_path) : null,
             'user' => $this->whenLoaded('user', fn () => $own ? new UserResource($this->user) : $this->user->only('name')),

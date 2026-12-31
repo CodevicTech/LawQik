@@ -195,6 +195,24 @@ class AvailabilityService
             ->exists();
     }
 
+    public function canReceiveInstant(LawyerProfile $profile, ?string $mode = null, int $minutes = 15): bool
+    {
+        if (! $profile->accepts_instant || ! $profile->is_active || $profile->verification_status !== 'approved'
+            || ! $profile->isOnline() || ! $profile->presence->auto_assign_enabled
+            || $profile->presence->current_load >= $profile->presence->max_concurrent
+            || ! $profile->instantModes() || ($mode && ! in_array($mode, $profile->instantModes(), true))) {
+            return false;
+        }
+        $now = now()->toImmutable();
+        if (($profile->availability()->exists() || LawyerAvailabilityOverride::where('lawyer_profile_id', $profile->id)
+            ->where('date', $now->setTimezone('Asia/Kolkata')->toDateString())->exists())
+            && ! $this->isAvailable($profile, $now, $minutes)) {
+            return false;
+        }
+
+        return ! $this->hasBusySlot($profile->id, $now, $now->addMinutes($minutes));
+    }
+
     public function isAvailable(LawyerProfile $profile, CarbonInterface $at, int $durationMinutes = 1): bool
     {
         $slots = LawyerAvailability::query()->where('lawyer_profile_id', $profile->id)

@@ -36,6 +36,7 @@ class LawyerProfile extends Model
         'is_active',
         'accepts_instant',
         'consultation_modes',
+        'instant_modes',
         'public_phone',
         'practice_courts',
         'high_court',
@@ -52,6 +53,7 @@ class LawyerProfile extends Model
     protected $casts = [
         'enrollment_year' => 'integer',
         'consultation_modes' => 'array',
+        'instant_modes' => 'array',
         'practice_courts' => 'array',
         'offered_service_ids' => 'array',
         'blocked_services' => 'array',
@@ -106,6 +108,12 @@ class LawyerProfile extends Model
     public function presence(): HasOne
     {
         return $this->hasOne(LawyerPresence::class);
+    }
+
+    public function instantModes(): array
+    {
+        $enabled = $this->consultation_modes ?? ['chat', 'voice', 'video'];
+        return array_values(array_intersect($enabled, $this->instant_modes ?? $enabled));
     }
 
     public function isOnline(): bool
