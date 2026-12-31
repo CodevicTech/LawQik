@@ -53,7 +53,7 @@
                                     } elseif (is_bool($value)) {
                                         $value = $value ? 'Yes' : 'No';
                                     } elseif ($value instanceof \Carbon\CarbonInterface) {
-                                        $value = $value->format('d M Y, H:i');
+                                        $value = $value->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T');
                                     }
                                 @endphp
                                 <td>{{ $value ?? '—' }}</td>

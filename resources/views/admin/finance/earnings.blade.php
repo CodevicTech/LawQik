@@ -44,7 +44,7 @@
                             <td>₹{{ number_format(($breakdown['disputed_held_minor'] ?? 0) / 100, 2) }}</td>
                             <td>₹{{ number_format($wallet->available_minor / 100, 2) }}</td>
                             <td>₹{{ number_format($wallet->lifetime_earned_minor / 100, 2) }}</td>
-                            <td>{{ $wallet->updated_at?->format('d M Y, H:i') }}</td>
+                            <td>{{ $wallet->updated_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="10" class="admin-empty">No lawyer wallets found.</td></tr>

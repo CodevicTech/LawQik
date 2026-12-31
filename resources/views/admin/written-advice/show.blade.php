@@ -28,10 +28,10 @@
                             <tr><th class="text-muted">Total</th><td>₹{{ number_format((int) ($order->serviceOrder?->total_minor ?? 0) / 100, 2) }} {{ $order->serviceOrder?->currency ?? '' }}</td></tr>
                             <tr><th class="text-muted">Commission / payout</th><td>₹{{ number_format((int) ($order->serviceOrder?->platform_commission_minor ?? 0) / 100, 2) }} / ₹{{ number_format((int) ($order->serviceOrder?->lawyer_payout_minor ?? 0) / 100, 2) }}</td></tr>
                             <tr><th class="text-muted">Follow-ups</th><td>{{ $order->followups_used }} of {{ $order->followup_limit }} used</td></tr>
-                            <tr><th class="text-muted">Response deadline</th><td>{{ $order->response_deadline_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Delivery deadline</th><td>{{ $order->delivery_deadline_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Assigned / delivered</th><td>{{ $order->assigned_at?->format('d M, H:i') ?? '—' }} / {{ $order->delivered_at?->format('d M, H:i') ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Completed</th><td>{{ $order->completed_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Response deadline</th><td>{{ $order->response_deadline_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Delivery deadline</th><td>{{ $order->delivery_deadline_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Assigned / delivered</th><td>{{ $order->assigned_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') ?? '—' }} / {{ $order->delivered_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Completed</th><td>{{ $order->completed_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Cancellation</th><td>{{ $order->cancellation_reason ?? '—' }}</td></tr>
                         </tbody>
                     </table>
@@ -51,7 +51,7 @@
                         <tbody>
                             @forelse ($order->messages as $message)
                                 <tr>
-                                    <td class="text-nowrap">{{ $message->created_at?->format('d M, H:i') }}</td>
+                                    <td class="text-nowrap">{{ $message->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') }}</td>
                                     <td>{{ ucfirst($message->sender_role) }}</td>
                                     <td>{{ str_replace('_', ' ', $message->kind) }}</td>
                                     <td>
@@ -96,7 +96,7 @@
                 @if ($order->serviceOrder?->invoice)
                     <p class="mb-1 small">Reference: {{ $order->serviceOrder->invoice->public_id }}</p>
                     <p class="mb-1 small">Amount: ₹{{ number_format((int) $order->serviceOrder->invoice->amount_minor / 100, 2) }}</p>
-                    <p class="mb-0 small">Issued: {{ $order->serviceOrder->invoice->issued_at?->format('d M Y, H:i') ?? '—' }}</p>
+                    <p class="mb-0 small">Issued: {{ $order->serviceOrder->invoice->issued_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</p>
                 @else
                     <p class="text-muted mb-0 small">No invoice issued.</p>
                 @endif

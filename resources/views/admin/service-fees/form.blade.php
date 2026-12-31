@@ -104,12 +104,12 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label" for="effective_from">Effective from</label>
-                    <input class="form-control" type="datetime-local" id="effective_from" name="effective_from" value="{{ old('effective_from', $fee?->effective_from?->format('Y-m-d\TH:i')) }}">
+                    <label class="form-label" for="effective_from">Effective from (IST)</label>
+                    <input class="form-control" aria-label="{{ str_replace('_', ' ', $field ?? 'Effective time') }} (IST)" type="datetime-local" id="effective_from" name="effective_from" value="{{ old('effective_from', $fee?->effective_from?->copy()->setTimezone('Asia/Kolkata')->format('Y-m-d\TH:i')) }}">
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="effective_to">Effective to</label>
-                    <input class="form-control" type="datetime-local" id="effective_to" name="effective_to" value="{{ old('effective_to', $fee?->effective_to?->format('Y-m-d\TH:i')) }}">
+                    <label class="form-label" for="effective_to">Effective to (IST)</label>
+                    <input class="form-control" aria-label="{{ str_replace('_', ' ', $field ?? 'Effective time') }} (IST)" type="datetime-local" id="effective_to" name="effective_to" value="{{ old('effective_to', $fee?->effective_to?->copy()->setTimezone('Asia/Kolkata')->format('Y-m-d\TH:i')) }}">
                 </div>
             </div>
 

@@ -25,8 +25,8 @@
                             <tr><th class="text-muted">Assigned advocate</th><td>@include('admin.partials.person', ['personName' => $order->lawyer?->name ?? 'Unassigned', 'profileId' => $order->lawyer?->lawyerProfile?->id, 'clientId' => $order->lawyer?->account_type === 'customer' ? $order->lawyer?->id : null])</td></tr>
                             <tr><th class="text-muted">Service order</th><td>{{ $order->serviceOrder?->public_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Language</th><td>{{ strtoupper((string) $order->language) }}</td></tr>
-                            <tr><th class="text-muted">Approved at</th><td>{{ $order->approved_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Delivered at</th><td>{{ $order->delivered_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Approved at</th><td>{{ $order->approved_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Delivered at</th><td>{{ $order->delivered_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Failure reason</th><td>{{ $order->failure_reason ?? '—' }}</td></tr>
                         </tbody>
                     </table>
@@ -46,7 +46,7 @@
                                     <td>{{ ($version->metadata['ai_generated'] ?? false) ? 'Yes' : 'No' }}</td>
                                     <td>{{ $version->is_approved ? 'Yes' : 'No' }}</td>
                                     <td>{{ $version->approver?->name ?? '—' }}</td>
-                                    <td>{{ $version->created_at?->format('d M Y, H:i') }}</td>
+                                    <td>{{ $version->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="6" class="admin-empty">No versions generated yet.</td></tr>

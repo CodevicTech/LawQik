@@ -37,7 +37,7 @@
                                     <span class="badge badge-admin badge-success">Matched</span>
                                 @endif
                             </td>
-                            <td>{{ $record->checked_at?->format('d M Y, H:i') }}</td>
+                            <td>{{ $record->checked_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="admin-empty">No reconciliation records found.</td></tr>

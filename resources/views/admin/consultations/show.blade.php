@@ -24,9 +24,9 @@
                             <tr><th class="text-muted">Customer</th><td>@include('admin.partials.person', ['personName' => $consultation->customer?->name ?? '—', 'clientId' => $consultation->customer?->public_id, 'profileId' => null]) ({{ $consultation->customer?->email ?? '—' }})</td></tr>
                             <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Expertise</th><td>{{ $consultation->category?->name ?? '—' }} / {{ $consultation->subcategory?->name ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Requested</th><td>{{ $consultation->created_at?->format('d M Y, H:i') }}</td></tr>
-                            <tr><th class="text-muted">Scheduled</th><td>{{ $consultation->scheduled_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Started / ended</th><td>{{ $consultation->started_at?->format('d M, H:i') ?? '—' }} / {{ $consultation->ended_at?->format('d M, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Requested</th><td>{{ $consultation->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td></tr>
+                            <tr><th class="text-muted">Scheduled</th><td>{{ $consultation->scheduled_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Started / ended</th><td>{{ $consultation->started_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') ?? '—' }} / {{ $consultation->ended_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Duration</th><td>Expected {{ $consultation->expected_duration_minutes }} min · Billed {{ $consultation->billed_minutes }} min</td></tr>
                             <tr><th class="text-muted">Total</th><td>₹{{ number_format($consultation->total_minor / 100, 2) }} {{ $consultation->currency }}</td></tr>
                             <tr><th class="text-muted">Commission / payout</th><td>₹{{ number_format($consultation->platform_commission_minor / 100, 2) }} / ₹{{ number_format($consultation->lawyer_payout_minor / 100, 2) }}</td></tr>
@@ -47,7 +47,7 @@
                                     <td>{{ str_replace('_', ' ', $event->from_status ?? '—') }}</td>
                                     <td>{{ str_replace('_', ' ', $event->to_status ?? '—') }}</td>
                                     <td>{{ $event->actor_type }}</td>
-                                    <td>{{ $event->created_at?->format('d M, H:i') }}</td>
+                                    <td>{{ $event->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="admin-empty">No events recorded.</td></tr>
@@ -70,7 +70,7 @@
                                         <td>@include('admin.partials.person', ['personName' => $offer->lawyerProfile?->display_name ?? '—', 'profileId' => $offer->lawyerProfile?->id])</td>
                                         <td><span class="badge badge-admin badge-info">{{ ucfirst($offer->status) }}</span></td>
                                         <td>{{ $offer->score ?? '—' }}</td>
-                                        <td>{{ $offer->created_at?->format('d M, H:i') }}</td>
+                                        <td>{{ $offer->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') }}</td>
                                     </tr>
                                 @empty
                                     <tr><td colspan="5" class="admin-empty">No offers created yet.</td></tr>

@@ -22,7 +22,7 @@
                             <tr><th class="text-muted">Consultation</th><td>{{ $payment->consultation?->public_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Provider</th><td>{{ $payment->provider }} / {{ $payment->provider_payment_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Amount / tax</th><td>₹{{ number_format($payment->amount_minor / 100, 2) }} / ₹{{ number_format($payment->tax_minor / 100, 2) }}</td></tr>
-                            <tr><th class="text-muted">Captured</th><td>{{ $payment->captured_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Captured</th><td>{{ $payment->captured_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -39,7 +39,7 @@
                                     <td>{{ ucfirst($transaction->type) }}</td>
                                     <td>₹{{ number_format($transaction->amount_minor / 100, 2) }}</td>
                                     <td>{{ ucfirst($transaction->status) }}</td>
-                                    <td>{{ $transaction->created_at?->format('d M, H:i') }}</td>
+                                    <td>{{ $transaction->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="4" class="admin-empty">No transactions recorded.</td></tr>

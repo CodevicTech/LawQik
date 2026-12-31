@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ExpertiseCategory;
 use App\Models\ExpertiseSubcategory;
 use App\Models\ServiceFee;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -126,6 +127,12 @@ class ServiceFeeController extends Controller
      */
     private function normalize(array $data, ?ServiceFee $serviceFee = null): array
     {
+        foreach (['effective_from', 'effective_to'] as $field) {
+            if (filled($data[$field] ?? null)) {
+                $data[$field] = CarbonImmutable::parse($data[$field], 'Asia/Kolkata')->utc();
+            }
+        }
+
         foreach (['category_id', 'subcategory_id', 'effective_from', 'effective_to'] as $field) {
             if (array_key_exists($field, $data) && $data[$field] === '') {
                 $data[$field] = null;

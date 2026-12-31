@@ -51,7 +51,7 @@
                             <td>{{ number_format((int) $log->prompt_tokens + (int) $log->completion_tokens) }}</td>
                             <td>₹{{ number_format((int) $log->cost_minor / 100, 2) }}</td>
                             <td>{{ $log->latency_ms ? $log->latency_ms.' ms' : '—' }}</td>
-                            <td>{{ $log->created_at?->format('d M Y, H:i') ?? '—' }}</td>
+                            <td>{{ $log->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="7" class="admin-empty">No AI usage recorded yet.</td></tr>

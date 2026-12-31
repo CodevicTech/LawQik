@@ -93,7 +93,7 @@
                     <dd class="col-7">{{ $user->created_at?->format('d M Y') ?? '—' }}</dd>
 
                     <dt class="col-5 text-muted">Last login</dt>
-                    <dd class="col-7">{{ $user->last_login_at?->format('d M Y, H:i') ?? '—' }}</dd>
+                    <dd class="col-7">{{ $user->last_login_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</dd>
                 </dl>
             </div>
         </div>

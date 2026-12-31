@@ -14,6 +14,7 @@ use App\Models\PromotionalOffer;
 use App\Models\StaticPage;
 use App\Models\User;
 use App\Services\BannerImageService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -208,6 +209,11 @@ class ContentController extends Controller
     private function dataFromRequest(ContentRequest $request, string $resource): array
     {
         $data = $request->validated();
+        foreach (['starts_at', 'ends_at'] as $field) {
+            if (filled($data[$field] ?? null)) {
+                $data[$field] = CarbonImmutable::parse($data[$field], 'Asia/Kolkata')->utc();
+            }
+        }
 
         if ($resource === 'offers' && array_key_exists('recipient_email', $data)) {
             $metadata = $request->route('record') ? PromotionalOffer::findOrFail($request->route('record'))->metadata ?? [] : [];

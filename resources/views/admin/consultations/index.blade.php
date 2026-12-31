@@ -59,7 +59,7 @@
                                 {{ ucfirst($consultation->mode) }}
                                 <div class="small text-muted">{{ $consultation->consultationType?->name ?? '—' }}</div>
                             </td>
-                            <td>{{ ($consultation->scheduled_at ?? $consultation->created_at)?->format('d M Y, H:i') }}</td>
+                            <td>{{ ($consultation->scheduled_at ?? $consultation->created_at)?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                             <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $consultation->status) }}</span></td>
                             <td class="text-end">
                                 <a href="{{ route('admin.consultations.show', $consultation) }}" class="btn btn-sm btn-outline-navy"><i class="bi bi-eye"></i></a>

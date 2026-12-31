@@ -34,7 +34,7 @@
                                 @endforeach
                             </td>
                             <td><span class="badge badge-admin badge-active">{{ ucfirst($user->status) }}</span></td>
-                            <td>{{ $user->last_login_at?->format('d M Y, H:i') ?? '—' }}</td>
+                            <td>{{ $user->last_login_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td>
                             <td class="text-end"><a href="{{ route('admin.admin-users.show', $user) }}" class="btn btn-sm btn-outline-navy"><i class="bi bi-pencil"></i></a></td>
                         </tr>
                     @empty

@@ -23,7 +23,7 @@
                             <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $dispute->consultation?->lawyerProfile?->display_name ?? '—', 'profileId' => $dispute->consultation?->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Reason</th><td>{{ $dispute->reason }}</td></tr>
                             <tr><th class="text-muted">Resolution</th><td>{{ $dispute->resolution['summary'] ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Resolved at</th><td>{{ $dispute->resolved_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Resolved at</th><td>{{ $dispute->resolved_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
                         </tbody>
                     </table>
                 </div>

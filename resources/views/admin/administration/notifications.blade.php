@@ -72,7 +72,7 @@
                             <td>{{ $notification->title }}</td>
                             <td>{{ $notification->channel }}</td>
                             <td><span class="badge badge-admin badge-info">{{ ucfirst($notification->status) }}</span></td>
-                            <td>{{ $notification->created_at?->format('d M Y, H:i') }}</td>
+                            <td>{{ $notification->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="admin-empty">No notifications found.</td></tr>

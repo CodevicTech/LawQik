@@ -21,7 +21,7 @@
                             <tr><th class="text-muted">Lawyer</th><td>@include('admin.partials.person', ['personName' => $withdrawal->lawyerProfile?->display_name ?? '—', 'profileId' => $withdrawal->lawyerProfile?->id])</td></tr>
                             <tr><th class="text-muted">Payout account</th><td>{{ $withdrawal->payoutAccount ? ucfirst($withdrawal->payoutAccount->type).' · '.$withdrawal->payoutAccount->holder_name : '—' }}</td></tr>
                             <tr><th class="text-muted">Amount / fee / net</th><td>₹{{ number_format($withdrawal->amount_minor / 100, 2) }} / ₹{{ number_format($withdrawal->fee_minor / 100, 2) }} / ₹{{ number_format($withdrawal->net_minor / 100, 2) }}</td></tr>
-                            <tr><th class="text-muted">Requested</th><td>{{ $withdrawal->requested_at?->format('d M Y, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Requested</th><td>{{ $withdrawal->requested_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Reviewer</th><td>{{ $withdrawal->reviewer?->name ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Provider reference</th><td>{{ $withdrawal->provider_reference ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Failure reason</th><td>{{ $withdrawal->failure_reason ?? '—' }}</td></tr>

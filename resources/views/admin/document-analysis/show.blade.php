@@ -28,7 +28,7 @@
                             <tr><th class="text-muted">Service order</th><td>{{ $order->serviceOrder?->public_id ?? '—' }}</td></tr>
                             <tr><th class="text-muted">Language</th><td>{{ strtoupper((string) $order->language) }}</td></tr>
                             <tr><th class="text-muted">Failure reason</th><td>{{ $order->failure_reason ?? '—' }}</td></tr>
-                            <tr><th class="text-muted">Retention until</th><td>{{ $order->retention_until?->format('d M Y, H:i') ?? '—' }}</td></tr>
+                            <tr><th class="text-muted">Retention until</th><td>{{ $order->retention_until?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td></tr>
                         </tbody>
                     </table>
                 </div>

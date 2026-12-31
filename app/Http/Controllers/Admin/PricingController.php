@@ -19,6 +19,7 @@ use App\Models\State;
 use App\Models\TaxRule;
 use App\Services\AuditService;
 use App\Services\PricingFloorService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -300,6 +301,12 @@ class PricingController extends Controller
      */
     private function normalize(array $data): array
     {
+        foreach (['effective_from', 'effective_to'] as $field) {
+            if (filled($data[$field] ?? null)) {
+                $data[$field] = CarbonImmutable::parse($data[$field], 'Asia/Kolkata')->utc();
+            }
+        }
+
         unset($data['lawyer_share']);
         if (array_key_exists('scope_id', $data) && $data['scope_id'] === '') {
             $data['scope_id'] = null;

@@ -57,7 +57,7 @@
                                     <td>{{ str_replace('_', ' ', $review->previous_status ?? '—') }}</td>
                                     <td>{{ str_replace('_', ' ', $review->new_status ?? '—') }}</td>
                                     <td>{{ $review->reviewer?->name ?? 'System' }}</td>
-                                    <td>{{ $review->created_at?->format('d M, H:i') }}</td>
+                                    <td>{{ $review->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="admin-empty">No decisions recorded yet.</td></tr>

@@ -133,7 +133,7 @@
                                     <td>@include('admin.partials.person', ['personName' => $consultation->lawyerProfile?->display_name ?? 'Unassigned', 'profileId' => $consultation->lawyerProfile?->id])</td>
                                     <td>{{ ucfirst($consultation->mode ?? '—') }}</td>
                                     <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $consultation->status) }}</span></td>
-                                    <td>{{ $consultation->created_at?->format('d M, H:i') ?? '—' }}</td>
+                                    <td>{{ $consultation->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') ?? '—' }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="6" class="admin-empty">No consultations recorded yet.</td></tr>

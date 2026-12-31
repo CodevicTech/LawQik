@@ -20,7 +20,7 @@
                         <div class="border rounded p-3 mb-2 {{ $message->is_internal ? 'bg-light' : '' }}">
                             <div class="d-flex justify-content-between">
                                 <strong>{{ $message->sender?->name ?? 'Unknown' }}</strong>
-                                <small class="text-muted">{{ $message->created_at?->format('d M, H:i') }}</small>
+                                <small class="text-muted">{{ $message->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M, H:i T') }}</small>
                             </div>
                             @if ($message->is_internal)
                                 <span class="badge badge-admin badge-warning mt-1">Internal note</span>

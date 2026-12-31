@@ -42,7 +42,7 @@
                             <td>₹{{ number_format($redemption->discount_minor / 100, 2) }}</td>
                             <td>₹{{ number_format($redemption->final_amount_minor / 100, 2) }}</td>
                             <td>{{ ucfirst($redemption->status) }}</td>
-                            <td>{{ $redemption->created_at?->format('d M Y, H:i') ?? '—' }}</td>
+                            <td>{{ $redemption->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') ?? '—' }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="admin-empty">No redemptions yet.</td></tr>

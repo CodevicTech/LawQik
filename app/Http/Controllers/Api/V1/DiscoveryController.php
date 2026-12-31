@@ -13,6 +13,7 @@ use App\Services\AvailabilityService;
 use App\Services\ProfileService;
 use App\Support\ApiResponse;
 use App\Support\PracticeCourts;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,18 +132,29 @@ class DiscoveryController extends Controller
     public function availability(LawyerProfile $lawyer, Request $request): JsonResponse
     {
         $data = $request->validate([
+            'timezone' => ['sometimes', 'in:Asia/Kolkata'],
             'date' => ['required', 'date', 'date_format:Y-m-d'],
             'duration_minutes' => ['sometimes', 'integer', 'in:15,30,45'],
         ]);
 
+        $date = $data['date'];
+        $duration = (int) ($data['duration_minutes'] ?? 30);
+        $slots = $this->availabilityService->availableSlots($lawyer, $date, $duration);
+
+        if (isset($data['timezone'])) {
+            $day = CarbonImmutable::parse($date, 'Asia/Kolkata');
+            // Existing weekly hours can belong to other time zones.
+            foreach ([$day->subDay(), $day->addDay()] as $neighbor) {
+                $slots = array_merge($slots, $this->availabilityService->availableSlots($lawyer, $neighbor->toDateString(), $duration));
+            }
+            $slots = array_values(array_filter($slots, fn (array $slot): bool => CarbonImmutable::parse($slot['start'])->setTimezone('Asia/Kolkata')->toDateString() === $date));
+            usort($slots, fn (array $left, array $right): int => CarbonImmutable::parse($left['start']) <=> CarbonImmutable::parse($right['start']));
+        }
+
         return ApiResponse::success([
             'lawyer_profile_id' => $lawyer->id,
-            'date' => $data['date'],
-            'slots' => $this->availabilityService->availableSlots(
-                $lawyer,
-                (string) $data['date'],
-                (int) ($data['duration_minutes'] ?? 30),
-            ),
+            'date' => $date,
+            'slots' => $slots,
         ]);
     }
 

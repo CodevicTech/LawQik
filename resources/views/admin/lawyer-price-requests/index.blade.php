@@ -42,7 +42,7 @@
                             <td>{{ $priceRequest->current_amount_minor === null ? '—' : '₹'.number_format($priceRequest->current_amount_minor / 100, 2) }}</td>
                             <td>₹{{ number_format($priceRequest->requested_amount_minor / 100, 2) }}</td>
                             <td><span class="badge badge-admin badge-{{ $priceRequest->status === 'approved' ? 'active' : ($priceRequest->status === 'rejected' ? 'danger' : 'info') }}">{{ ucfirst($priceRequest->status) }}</span></td>
-                            <td>{{ $priceRequest->created_at?->format('d M Y, H:i') }}</td>
+                            <td>{{ $priceRequest->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                             <td class="text-end">
                                 @if ($priceRequest->status === 'requested')
                                     <form class="d-flex gap-1 justify-content-end align-items-center" method="POST" action="{{ route('admin.lawyer-price-requests.review', $priceRequest) }}">

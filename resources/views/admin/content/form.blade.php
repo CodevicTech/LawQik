@@ -58,7 +58,7 @@
                     @php
                         $value = old($field, $record?->{$field} ?? (['minimum_quantity'=>1,'per_user_limit'=>1,'min_order_minor'=>0][$field] ?? null));
                         if (in_array($field, ['starts_at', 'ends_at'], true) && $value instanceof \Carbon\CarbonInterface) {
-                            $value = $value->format('Y-m-d\TH:i');
+                            $value = $value->copy()->setTimezone('Asia/Kolkata')->format('Y-m-d\TH:i');
                         }
                     @endphp
 
@@ -127,7 +127,7 @@
                     @elseif (in_array($field, ['starts_at', 'ends_at'], true))
                         <div class="col-md-6">
                             <label class="form-label" for="{{ $field }}">{{ str_replace('_', ' ', ucfirst($field)) }}</label>
-                            <input class="form-control" type="datetime-local" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}">
+                            <input class="form-control" title="India Standard Time (Asia/Kolkata)" aria-label="{{ str_replace('_', ' ', $field ?? 'Effective time') }} (IST)" type="datetime-local" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}">
                         </div>
                     @elseif (in_array($field, ['discount_value', 'max_discount_minor', 'min_order_minor', 'usage_limit', 'per_user_limit', 'sort_order', 'category_id', 'minimum_quantity', 'campaign_budget_minor'], true))
                         <div class="col-md-6">

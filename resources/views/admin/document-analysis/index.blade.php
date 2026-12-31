@@ -43,7 +43,7 @@
                             <td>{{ $order->result?->classification ?? '—' }}</td>
                             <td><span class="badge badge-admin badge-info">{{ str_replace('_', ' ', $order->status) }}</span></td>
                             <td>{{ $order->result?->extracted_text_path ? 'Stored' : '—' }}</td>
-                            <td>{{ $order->created_at?->format('d M Y, H:i') }}</td>
+                            <td>{{ $order->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                             <td class="text-end"><a href="{{ route('admin.document-analysis.show', $order) }}" class="btn btn-sm btn-outline-navy"><i class="bi bi-eye"></i></a></td>
                         </tr>
                     @empty

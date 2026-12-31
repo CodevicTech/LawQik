@@ -21,7 +21,7 @@
                         $value = old($field, $config['resource'] === 'packages' && $field === 'description'
                             ? ($record?->metadata['description'] ?? '') : $record?->{$field});
                         if (in_array($field, ['effective_from', 'effective_to'], true) && $value instanceof \Carbon\CarbonInterface) {
-                            $value = $value->format('Y-m-d\TH:i');
+                            $value = $value->copy()->setTimezone('Asia/Kolkata')->format('Y-m-d\TH:i');
                         }
                     @endphp
 
@@ -130,7 +130,7 @@
                     @elseif (in_array($field, ['effective_from', 'effective_to'], true))
                         <div class="col-md-6">
                             <label class="form-label" for="{{ $field }}">{{ str_replace('_', ' ', ucfirst($field)) }}</label>
-                            <input class="form-control" type="datetime-local" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}" @required($field === 'effective_from')>
+                            <input class="form-control" aria-label="{{ str_replace('_', ' ', $field ?? 'Effective time') }} (IST)" type="datetime-local" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}" @required($field === 'effective_from')>
                         </div>
                     @elseif ($config['resource'] === 'commission' && $field === 'rate_bps')
                         <div class="col-md-6">

@@ -23,7 +23,7 @@
                 <tbody>
                     @forelse ($logs as $log)
                         <tr>
-                            <td>{{ $log->created_at?->format('d M Y, H:i') }}</td>
+                            <td>{{ $log->created_at?->copy()->setTimezone('Asia/Kolkata')->format('d M Y, H:i T') }}</td>
                             <td><span class="badge badge-admin badge-info">{{ $log->action }}</span></td>
                             <td>#{{ $log->actor_id ?? 'system' }}</td>
                             <td>{{ class_basename($log->subject_type ?? '') }} #{{ $log->subject_id ?? '—' }}</td>
