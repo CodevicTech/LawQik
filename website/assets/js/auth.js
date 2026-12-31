@@ -198,6 +198,33 @@
     const errorBox = $('#lawyerRegisterError');
     const successBox = $('#lawyerRegisterSuccess');
     const submit = $('#lawyerRegisterSubmit');
+    const identity = $('#lawyerIdentity'), practice = $('#lawyerPractice');
+    const state = form.elements.practice_state_id, district = form.elements.court_district_id;
+    const high = form.elements.high_court, toggleHigh = $('input[value="high"]', form);
+    const step = second => {
+      identity.hidden = second;
+      practice.hidden = !second;
+      form.scrollIntoView({block: 'start'});
+    };
+    $('#backToIdentity').onclick = () => step(false);
+    async function populate(field, path) {
+      field.replaceChildren(field.options[0]);
+      field.dataset.path = path;
+      if (!path) return;
+      try {
+        const rows = await api.get(path, {auth: false});
+        if (field.dataset.path !== path) return;
+        for (const item of rows) field.add(new Option(item.name ?? item, item.id ?? item));
+      } catch (error) {
+        showFormError(errorBox, 'Could not load practice details. Go back and continue to retry.');
+      }
+    }
+    state.onchange = () => populate(district, state.value ? '/locations/states/' + state.value + '/districts' : '');
+    toggleHigh.onchange = () => {
+      high.hidden = !toggleHigh.checked;
+      high.required = toggleHigh.checked;
+      if (high.required && high.length === 1) populate(high, '/courts/high');
+    };
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -247,6 +274,18 @@
         return;
       }
 
+      if (practice.hidden) {
+        step(true);
+        if (state.length === 1) populate(state, '/locations/states');
+        if (state.value && district.length === 1) state.onchange();
+        toggleHigh.onchange();
+        return;
+      }
+      if (!form.reportValidity()) return;
+      if (!$('input[name="practice_courts[]"]:checked', form)) {
+        showFormError(errorBox, 'Select at least one practicing court.');
+        return;
+      }
       const payload = {
         name,
         display_name: displayName,
@@ -262,7 +301,10 @@
 
       setBusy(submit, true, 'Creating your lawyer account…');
       try {
-        await api.post('/auth/register/lawyer', payload, { auth: false });
+        const fields = new FormData(form);
+        for (const [key, value] of Object.entries(payload)) fields.set(key, value);
+        if (!toggleHigh.checked) fields.delete('high_court');
+        await api.post('/auth/register/lawyer', fields, { auth: false, form: true });
         form.classList.add('hide');
         if (successBox) {
           successBox.classList.remove('hide');

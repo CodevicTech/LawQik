@@ -51,7 +51,7 @@
                                     $value = $record->{$key};
                                     if ($key === 'discount_value') {
                                         $value = $record->discount_type === 'percent'
-                                            ? number_format(((int) $value) / 100, 2).'%'
+                                            ? number_format($value>100 ? $value/100 : $value, 2).'%'
                                             : '₹'.number_format(((int) $value) / 100, 2);
                                     } elseif (is_bool($value)) {
                                         $value = $value ? 'Yes' : 'No';

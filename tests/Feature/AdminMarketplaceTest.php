@@ -9,6 +9,7 @@ use App\Models\ConsultationPackage;
 use App\Models\ConsultationType;
 use App\Models\ExpertiseSubcategory;
 use App\Models\LawyerProfile;
+use App\Models\LawyerServiceRequest;
 use App\Models\Payment;
 use App\Models\PriceRule;
 use App\Models\ServiceFee;
@@ -23,6 +24,91 @@ use Laravel\Sanctum\Sanctum;
 
 class AdminMarketplaceTest extends AdminTestCase
 {
+    public function test_admin_can_reject_and_then_approve_a_lawyer_service_request(): void
+    {
+        $lawyer = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        $type = app(CatalogService::class)->documentTypes()[0];
+        $key = CatalogService::documentPreference($type['name'], (int) $type['subcategory_id']);
+        $path = '/api/v1/lawyer/offered-services';
+
+        Sanctum::actingAs($lawyer);
+        $this->postJson($path.'/requests', ['service_key' => $key])->assertOk();
+        $row = LawyerServiceRequest::query()->firstOrFail();
+        $review = route('admin.lawyer-service-requests.review', $row);
+        $admin = $this->adminUser();
+        $this->actingAs($admin)->get(route('admin.lawyer-service-requests.index'))->assertOk()->assertSee($type['name']);
+        $this->post($review, ['decision' => 'rejected'])->assertSessionHasErrors('reason');
+        $this->post($review, ['decision' => 'rejected', 'reason' => 'Provide experience details.'])->assertSessionHasNoErrors();
+
+        Sanctum::actingAs($lawyer);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.enable_requests.0.reason', 'Provide experience details.');
+        $this->postJson($path.'/requests', ['service_key' => $key])->assertOk();
+        $this->actingAs($admin)->post($review, ['decision' => 'approved'])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $row->refresh()->status);
+        $this->assertTrue($profile->expertise()->where('subcategory_id', $type['subcategory_id'])->where('is_active', true)->exists());
+    }
+
+    public function test_admin_can_publish_an_additional_drafting_option(): void
+    {
+        $area = ExpertiseSubcategory::query()->where('is_active', true)->firstOrFail();
+        $this->actingAs($this->adminUser());
+        $this->get(route('admin.service-fees.create', ['drafting' => 1]))
+            ->assertOk()
+            ->assertSee('Add drafting option')
+            ->assertSee('value="1" checked', false);
+
+        $this->post(route('admin.service-fees.store'), [
+            'service_type' => ServiceFee::CUSTOM,
+            'subcategory_id' => $area->id,
+            'title' => 'Partnership Agreement Draft',
+            'amount_minor' => 179900,
+            'currency' => 'INR',
+            'is_active' => true,
+            'document_drafting' => true,
+            'lawyer_percentage' => 75,
+            'allow_upload' => true,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $catalogue = $this->getJson('/api/v1/apps/client/contacts')->assertOk()->json('data.custom_services');
+        $option = collect($catalogue)->firstWhere('title', 'Partnership Agreement Draft');
+        $this->assertTrue($option['document_drafting']);
+        $this->assertTrue($option['allow_upload']);
+        $this->assertSame(179900, $option['total_minor']);
+        $this->assertSame(134925, ServiceFee::query()->where('public_id', $option['public_id'])->firstOrFail()->lawyer_payout_minor);
+    }
+
+    public function test_drafting_uses_admin_fee_and_share_without_pages_or_session_input(): void
+    {
+        $fee = ServiceFee::query()->where('title', 'RTI Application Draft')->firstOrFail();
+        $this->assertSame(99900, $fee->total_minor);
+        $this->actingAs($this->adminUser())->put(route('admin.service-fees.update', $fee), [
+            'service_type' => ServiceFee::CUSTOM,
+            'subcategory_id' => $fee->subcategory_id,
+            'title' => $fee->title,
+            'amount_minor' => 119900,
+            'currency' => 'INR',
+            'is_active' => true,
+            'document_drafting' => true,
+            'lawyer_percentage' => 70,
+            'allow_upload' => true,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $form = $fee->fresh()->catalogueEntry();
+        $service = app(ConsultationService::class);
+        $booking = $service->createInstant($this->userWithRoles(['customer']), [
+            'custom_service' => $fee->public_id,
+            'service_form_revision' => $form['form_revision'],
+            'service_answers' => ['Draft an RTI application for project records.'],
+        ]);
+
+        $this->assertTrue($form['document_drafting']);
+        $this->assertSame(119900, $booking->total_minor);
+        $this->assertSame(83930, $booking->lawyer_payout_minor);
+        $this->assertSame(['What should the draft cover?'], array_column($form['fields'], 'label'));
+        $this->assertSame(30, $booking->expected_duration_minutes);
+    }
+
     public function test_private_chat_uses_base_or_selected_lawyer_price_and_rechecks_availability(): void
     {
         $customer = $this->userWithRoles(['customer']);
@@ -157,7 +243,8 @@ class AdminMarketplaceTest extends AdminTestCase
         $lawyer = $this->lawyerProfile($lawyerUser);
         $area = $this->expertiseFor($lawyer);
         $this->onlinePresence($lawyer);
-        $this->actingAs($this->adminUser())->post(route('admin.service-fees.store'), [
+        $admin = $this->adminUser();
+        $this->actingAs($admin)->post(route('admin.service-fees.store'), [
             'service_type' => 'custom_service', 'subcategory_id' => $area->id,
             'title' => 'Family document review', 'description' => 'Review a family case document.',
             'amount_minor' => 60000, 'tax_minor' => 9900, 'platform_commission_minor' => 10000,
@@ -194,6 +281,11 @@ class AdminMarketplaceTest extends AdminTestCase
         $booking->update(['status' => 'awaiting_assignment']);
         $this->assertNull($service->assignNext($booking));
 
+        Sanctum::actingAs($lawyerUser);
+        $this->putJson('/api/v1/lawyer/offered-services', ['services' => [$fee->public_id]])->assertUnprocessable();
+        $this->postJson('/api/v1/lawyer/offered-services/requests', ['service_key' => $fee->public_id])->assertOk();
+        $request = LawyerServiceRequest::where('service_key', $fee->public_id)->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.lawyer-service-requests.review', $request), ['decision' => 'approved'])->assertSessionHasNoErrors();
         Sanctum::actingAs($lawyerUser);
         $this->putJson('/api/v1/lawyer/offered-services', ['services' => [$fee->public_id]])->assertOk();
         $offered = $this->getJson('/api/v1/lawyer/offered-services')->assertOk()->json('data.services');
@@ -385,6 +477,32 @@ class AdminMarketplaceTest extends AdminTestCase
         $this->postJson('/api/v1/pricing/quote', $session)->assertOk()->assertJsonPath('data.base_minor', 69900);
         $this->postJson('/api/v1/pricing/quote', [...$session, 'instant' => true, 'duration_minutes' => 30])
             ->assertOk()->assertJsonPath('data.base_minor', 139900);
+    }
+
+    public function test_all_orders_includes_unpaid_services_and_filters_by_ist_and_service(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $area = ExpertiseSubcategory::query()->where('is_active', true)->firstOrFail();
+        $booking = app(ConsultationService::class)->createInstant($customer, [
+            'consultation_type_code' => 'chat', 'subcategory_id' => $area->id, 'duration_minutes' => 15,
+        ]);
+        $first = ServiceOrder::factory()->create([
+            'customer_id' => $customer->id, 'service_type' => 'written_advice',
+            'status' => ServiceOrder::STATUS_PENDING_PAYMENT, 'created_at' => '2026-12-20 08:30:00+00',
+        ]);
+        $second = ServiceOrder::factory()->create([
+            'customer_id' => $customer->id, 'service_type' => 'written_advice',
+            'status' => ServiceOrder::STATUS_PENDING_PAYMENT, 'created_at' => '2026-12-20 10:30:00+00',
+        ]);
+        $path = route('admin.orders.index');
+        $this->actingAs($customer)->get($path)->assertForbidden();
+        $this->actingAs($this->adminUser())->get($path)->assertOk()
+            ->assertSee($booking->public_id)->assertSee($first->public_id);
+        $this->get($path.'?'.http_build_query(['service' => 'written_advice', 'sort' => 'oldest']))
+            ->assertOk()->assertSeeInOrder([$first->public_id, $second->public_id])->assertDontSee($booking->public_id);
+        $this->get($path.'?'.http_build_query(['from' => '2026-12-20T13:59', 'to' => '2026-12-20T14:00']))
+            ->assertOk()->assertSee($first->public_id)->assertDontSee($second->public_id);
+        $this->get(route('admin.orders.service', $first))->assertOk()->assertSee($first->public_id);
     }
 
     public function test_admin_can_find_and_replace_the_lawyer_on_a_paid_written_order(): void

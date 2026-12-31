@@ -40,11 +40,16 @@ class LedgerService
                 $commission = (int) data_get($snapshot, 'rules.commission_minor', data_get($snapshot, 'commission_minor', 0));
             }
 
-            $gatewayFee = min($commission, $this->gatewayFeeMinor($lockedPayment));
+            $sponsored = $lockedPayment->consultation_id ? (int) $lockedPayment->discount_minor : 0;
+            if ($sponsored > 0) {
+                LedgerAccount::firstOrCreate(['code' => 'consultation_discounts'], ['name' => 'Consultation discounts', 'type' => 'expense', 'owner_type' => 'platform', 'currency' => $lockedPayment->currency, 'is_active' => true]);
+            }
+            $gatewayFee = $lockedPayment->total_minor === 0 ? 0 : min($commission, $this->gatewayFeeMinor($lockedPayment));
             $netCommission = max(0, $commission - $gatewayFee);
-            $payout = max(0, (int) $lockedPayment->amount_minor - $commission);
+            $payout = max(0, (int) $lockedPayment->amount_minor + $sponsored - $commission);
 
             $entries = $this->entries([
+                ['consultation_discounts', 'debit', $sponsored],
                 ['customer_receivable', 'debit', (int) $lockedPayment->total_minor],
                 ['tax_payable', 'credit', (int) $lockedPayment->tax_minor],
                 ['platform_commission', 'credit', $netCommission],

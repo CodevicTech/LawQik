@@ -135,6 +135,17 @@ class PricingAvailabilityTest extends TestCase
             ->assertJsonPath('data.slots.0.start', $date.'T10:00:00+00:00');
     }
 
+    public function test_invalid_hours_are_rejected_and_indian_afternoon_hours_are_bookable(): void
+    {
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        $date = now('Asia/Kolkata')->addDays(2);
+        $slot = ['day_of_week' => $date->dayOfWeek, 'timezone' => 'Asia/Kolkata', 'start_time' => '14:00', 'end_time' => '15:00'];
+        $this->actingAs($lawyer, 'sanctum')->putJson('/api/v1/lawyer/availability', ['slots' => [$slot, $slot]])->assertStatus(422);
+        $this->putJson('/api/v1/lawyer/availability', ['slots' => [$slot]])->assertOk();
+        $this->getJson('/api/v1/lawyers/'.$profile->id.'/availability?date='.$date->toDateString().'&duration_minutes=45')->assertOk()->assertJsonCount(1, 'data.slots')->assertJsonPath('data.slots.0.start', $date->toDateString().'T14:00:00+05:30');
+    }
+
     public function test_availability_override_blocks_public_slots_until_deleted(): void
     {
         $lawyer = $this->userWithRoles(['lawyer']);

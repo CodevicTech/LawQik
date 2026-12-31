@@ -20,17 +20,18 @@ use App\Models\LedgerEntry;
 use App\Models\Payment;
 use App\Models\PayoutAccount;
 use App\Models\ServiceFee;
-use App\Models\State;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
 use App\Models\WrittenAdviceOrder;
 use App\Services\AdminService;
 use App\Services\AuditService;
 use App\Services\CatalogService;
+use App\Services\LawyerPhoto;
 use App\Services\LawyerPriceApprovalService;
 use App\Services\LawyerServiceApproval;
 use App\Services\NotificationService;
 use App\Services\PayoutService;
+use App\Support\PracticeCourts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -230,11 +231,17 @@ class LawyerController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
+            'accepts_instant' => ['sometimes', 'boolean'],
+            'expertise_present' => ['sometimes', 'boolean'],
+            'expertise_ids' => ['sometimes', 'array'],
+            'expertise_ids.*' => ['integer', 'distinct', Rule::exists('expertise_subcategories', 'id')->where('is_active', true)],
+            ...PracticeCourts::rules($request),
+            'photo' => LawyerPhoto::RULES,
             'display_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', 'string', 'min:12', 'max:72'],
             'bar_registration_number' => ['nullable', 'string', 'max:100'],
-            'experience_years' => ['nullable', 'integer', 'between:0,80'],
+            'experience_years' => ['nullable', 'integer', 'between:0,60'],
             'subcategory_id' => ['nullable', Rule::exists('expertise_subcategories', 'id')->where('is_active', true)],
             'bio' => ['nullable', 'string', 'max:5000'],
         ]);
@@ -297,7 +304,7 @@ class LawyerController extends Controller
     {
         return view('admin.lawyers.edit', [
             'lawyer' => $lawyer,
-            'states' => State::query()->orderBy('name')->get(),
+            'expertise' => ExpertiseSubcategory::query()->where('is_active', true)->orderBy('name')->get(),
             'cities' => City::query()->orderBy('name')->limit(500)->get(),
         ]);
     }
@@ -305,22 +312,19 @@ class LawyerController extends Controller
     public function update(UpdateLawyerRequest $request, LawyerProfile $lawyer): RedirectResponse
     {
         $data = $request->validated();
-        $before = $lawyer->only(array_keys($data));
+        DB::transaction(function () use ($lawyer, $data, $request): void {
+            app(LawyerPhoto::class)->replace($lawyer->user, $request->file('photo'));
+            $this->adminService->saveExpertise($lawyer, $data);
+            unset($data['photo'],$data['expertise_ids'],$data['expertise_present']);
+            $before = $lawyer->only(array_keys($data));
 
-        $lawyer->update([
-            'display_name' => $data['display_name'],
-            'bar_registration_number' => $data['bar_registration_number'] ?? null,
-            'bar_council' => $data['bar_council'] ?? null,
-            'enrollment_year' => $data['enrollment_year'] ?? null,
-            'experience_years' => $data['experience_years'] ?? null,
-            'practice_state_id' => $data['practice_state_id'] ?? null,
-            'practice_city_id' => $data['practice_city_id'] ?? null,
-            'bio' => $data['bio'] ?? null,
-            'accepts_instant' => (bool) ($data['accepts_instant'] ?? false),
-        ]);
+            $attributes = array_intersect_key($data, array_flip(['display_name', 'bar_registration_number', 'bar_council', 'enrollment_year', 'experience_years', 'practice_city_id', 'bio', 'accepts_instant']));
+            $attributes['experience_years'] = $data['experience_years'] ?? $lawyer->experience_years;
+            $lawyer->update([...$attributes, ...PracticeCourts::attributes($data)]);
 
-        $this->auditService->record('lawyer.updated', LawyerProfile::class, $lawyer->id, $before,
-            $lawyer->fresh()->only(array_keys($data)), auth()->user());
+            $this->auditService->record('lawyer.updated', LawyerProfile::class, $lawyer->id, $before,
+                $lawyer->fresh()->only(array_keys($data)), auth()->user());
+        });
 
         return redirect()->route('admin.lawyers.show', $lawyer)
             ->with('success', 'Lawyer profile updated.');

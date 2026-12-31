@@ -37,6 +37,7 @@ use App\Models\PriceQuote;
 use App\Models\Refund;
 use App\Models\ServiceFee;
 use App\Models\User;
+use App\Support\LocalDemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -263,14 +264,14 @@ class ConsultationService
         }
 
         $payment = $consultation->payments()->where('status', 'captured')->latest('id')->first();
-        if ($payment === null || $this->hasActiveRefund($payment)) {
+        if ($payment === null || $payment->total_minor === 0 || $this->hasActiveRefund($payment)) {
             return null;
         }
 
         /** @var PaymentService $paymentService */
         $paymentService = $this->container->make(PaymentService::class);
 
-        return $paymentService->refund($payment, $amountMinor, $reason, $actor);
+        return $paymentService->refund($payment, min($amountMinor, (int) $payment->total_minor), $reason, $actor);
     }
 
     /**
@@ -281,6 +282,10 @@ class ConsultationService
         $type = ConsultationType::query()->where('code', $data['consultation_type_code'])->firstOrFail();
         $subcategory = ExpertiseSubcategory::query()->findOrFail($data['subcategory_id']);
         $lawyer = LawyerProfile::query()->findOrFail($data['lawyer_profile_id']);
+
+        if (LocalDemo::customer($customer) && $lawyer->user->email !== LocalDemo::LAWYER) {
+            throw ApiException::validation('Select Checkout Demo Lawyer for this demo appointment.');
+        }
 
         if ($lawyer->verification_status !== 'approved' || ! $lawyer->is_active) {
             throw ApiException::conflict('The selected lawyer is not available.', 'LAWYER_NOT_VERIFIED');
@@ -297,6 +302,12 @@ class ConsultationService
 
         if (! in_array($type->code, $lawyer->consultation_modes ?? ['chat', 'voice', 'video'], true)) {
             throw ApiException::conflict('The advocate does not offer this consultation mode.', 'LAWYER_MODE_UNAVAILABLE');
+        }
+
+        if ((LawyerAvailability::where('lawyer_profile_id', $lawyer->id)->exists()
+            || LawyerAvailabilityOverride::where('lawyer_profile_id', $lawyer->id)->where('date', CarbonImmutable::parse($data['scheduled_at'])->setTimezone('Asia/Kolkata')->toDateString())->exists())
+            && ! $this->availabilityService->isAvailable($lawyer, CarbonImmutable::parse($data['scheduled_at']), $durationMinutes)) {
+            throw ApiException::conflict('Choose a time within this lawyer’s working hours.', 'APPOINTMENT_SLOT_UNAVAILABLE');
         }
 
         $this->assertAppointmentSlotIsFree($lawyer->id, (string) $data['scheduled_at'], $durationMinutes);
@@ -392,11 +403,11 @@ class ConsultationService
         }
 
         $privateChat = isset($data['private_chat_total_minor']);
-        $selectedId = $privateChat && isset($data['preferred_lawyer_profile_id']) ? (int) $data['preferred_lawyer_profile_id'] : null;
+        $selectedId = isset($data['preferred_lawyer_profile_id']) ? (int) $data['preferred_lawyer_profile_id'] : null;
         if ($selectedId !== null) {
             $available = LawyerProfile::query()->whereKey($selectedId)
                 ->where('verification_status', 'approved')->where('is_active', true)->where('accepts_instant', true)
-                ->where(fn (Builder $q) => $q->whereNull('consultation_modes')->orWhereJsonContains('consultation_modes', 'chat'))
+                ->where(fn (Builder $q) => $q->whereNull('consultation_modes')->orWhereJsonContains('consultation_modes', $type->code))
                 ->whereHas('expertise', fn (Builder $q) => $q->where('subcategory_id', $subcategory->id)->where('is_active', true))
                 ->whereHas('presence', fn (Builder $q) => $q->where('status', 'online')->where('auto_assign_enabled', true)
                     ->whereColumn('current_load', '<', 'max_concurrent')
@@ -450,7 +461,7 @@ class ConsultationService
 
             $this->recordEvent($consultation, 'customer', $customer->id, 'created', null, 'pending_payment');
             if ($freeChat) {
-                abort_if($consultation->requiresAdminAssignment(),422);
+                abort_if($consultation->requiresAdminAssignment(), 422);
                 $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
                 $this->dispatchAssignment($consultation, false);
             }
@@ -612,7 +623,8 @@ class ConsultationService
             $previous = LawyerProfile::query()->with('languages')->find(data_get($locked->metadata, 'callback_previous_lawyer'));
             $documentType = data_get($locked->price_snapshot, 'rules.document_review.type');
             $candidates = LawyerProfile::query()
-                ->when($preferred && data_get($locked->metadata, 'private_chat'), fn (Builder $query) => $query->whereKey($preferred))
+                ->when(LocalDemo::enabled(), fn (Builder $query) => $query->whereHas('user', fn (Builder $user) => $user->where('email', $locked->customer->email === LocalDemo::CUSTOMER ? '=' : '!=', LocalDemo::LAWYER)))
+                ->when($preferred && ! $appointment, fn (Builder $query) => $query->whereKey($preferred))
                 ->with(['presence', 'user', 'languages', 'practiceState'])
                 ->where('verification_status', 'approved')
                 ->where('is_active', true)
@@ -1879,7 +1891,7 @@ class ConsultationService
     {
         return DB::transaction(function () use ($actor, $consultation, $data, $attachmentId): ConsultationMessage {
             $consultation = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
-            if ($consultation->requiresAdminAssignment() && ! $this->isParticipant($consultation,$actor)) {
+            if ($consultation->requiresAdminAssignment() && ! $this->isParticipant($consultation, $actor)) {
                 throw ApiException::forbidden();
             }
             if (in_array($consultation->status, self::TERMINAL_CONSULTATION_STATUSES, true)
@@ -2089,16 +2101,17 @@ class ConsultationService
                 throw ApiException::conflict('The callback window has expired.', 'CALLBACK_EXPIRED');
             }
             if ($locked->requiresAdminAssignment()) {
-                if (! $locked->lawyer_profile_id || ! $this->isParticipant($locked,$actor)) {
+                if (! $locked->lawyer_profile_id || ! $this->isParticipant($locked, $actor)) {
                     throw ApiException::forbidden();
                 }
                 if (($signal['mode'] ?? 'audio') !== 'audio' || $this->currentCallSession($locked)) {
                     throw ApiException::conflict('Only one order voice call can be open.', 'CALL_NOT_ALLOWED');
                 }
-                $session = $this->inviteLockedCall($actor, $locked, [...$signal, 'mode'=>'audio']);
+                $session = $this->inviteLockedCall($actor, $locked, [...$signal, 'mode' => 'audio']);
                 $recipient = $actor->id === $locked->customer_id ? $locked->lawyerProfile->user : $locked->customer;
-                $this->notificationService->notify($recipient,'order.call','Incoming order call',
-                    'Open the order workspace to answer.', ['consultation_id'=>$locked->public_id,'call'=>$session->public_id]);
+                $this->notificationService->notify($recipient, 'order.call', 'Incoming order call',
+                    'Open the order workspace to answer.', ['consultation_id' => $locked->public_id, 'call' => $session->public_id]);
+
                 return $session;
             }
             if ($actor->id !== $locked->lawyerProfile?->user_id) {
@@ -2228,7 +2241,7 @@ class ConsultationService
             $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
             $this->assertCallActionAllowed($locked);
             $session = $this->activeCallSession($locked, 'No active call invitation.');
-            if (! $this->isParticipant($locked,$actor) || (int) data_get($session->metadata,'initiator_id') === $actor->id) {
+            if (! $this->isParticipant($locked, $actor) || (int) data_get($session->metadata, 'initiator_id') === $actor->id) {
                 throw ApiException::forbidden();
             }
             if (isset($signal['session_id']) && $signal['session_id'] !== $session->public_id) {
@@ -2283,11 +2296,12 @@ class ConsultationService
                 $current->update(['status' => 'missed', 'ended_at' => now()]);
                 $row->update(['metadata' => array_merge($row->metadata ?? [], ['missed_at' => now()->toIso8601String()])]);
                 if ($row->requiresAdminAssignment()) {
-                    $callee = (int) data_get($current->metadata,'initiator_id') === $row->customer_id ? $row->lawyerProfile?->user : $row->customer;
+                    $callee = (int) data_get($current->metadata, 'initiator_id') === $row->customer_id ? $row->lawyerProfile?->user : $row->customer;
                     if ($callee) {
-                        $this->notificationService->notify($callee,'call.missed','Missed order call',
-                            'Open the order workspace to call back.', ['consultation_id'=>$row->public_id]);
+                        $this->notificationService->notify($callee, 'call.missed', 'Missed order call',
+                            'Open the order workspace to call back.', ['consultation_id' => $row->public_id]);
                     }
+
                     return;
                 }
                 $this->notificationService->notify($row->customer, 'call.missed', 'Missed consultation call',

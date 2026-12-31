@@ -15,6 +15,7 @@ use App\Models\Payment;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AvailabilityService;
+use App\Services\ConsultationService;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -53,6 +54,9 @@ class ConsultationFlowTest extends TestCase
         $payment = $this->payForConsultation($customer, $consultation);
 
         $this->assertSame('captured', $payment->fresh()->status);
+        $this->assertSame('offer_sent', $consultation->fresh()->status);
+        $offer = ConsultationOffer::where('consultation_id', $consultation->id)->where('lawyer_profile_id', $profile->id)->firstOrFail();
+        app(ConsultationService::class)->respondOffer($lawyer, $consultation->fresh(), $offer, 'accept', null);
         $this->assertSame('accepted', $consultation->fresh()->status);
         $this->assertNotNull($consultation->fresh()->accepted_at);
         $this->assertDatabaseCount('lawyer_busy_slots', 1);
@@ -68,15 +72,16 @@ class ConsultationFlowTest extends TestCase
             ->assertJsonPath('data.amount_minor', $payment->amount_minor)
             ->assertJsonPath('data.tax_minor', $payment->tax_minor);
 
+        $this->travelTo($consultation->scheduled_at);
         $session = $this->actingAs($lawyer, 'sanctum')
             ->withHeaders($this->idempotencyHeader())
-            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/call/invite')
+            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/call/invite', ['sdp' => 'v=0', 'mode' => 'video'])
             ->assertCreated()
             ->assertJsonPath('data.status', 'ringing')
             ->json('data.public_id');
 
         $this->actingAs($customer, 'sanctum')
-            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/call/answer')
+            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/call/answer', ['sdp' => 'v=0'])
             ->assertOk()
             ->assertJsonPath('data.status', 'connected');
 
@@ -114,7 +119,8 @@ class ConsultationFlowTest extends TestCase
         $messageId = $this->actingAs($lawyer, 'sanctum')
             ->getJson('/api/v1/consultations/'.$consultation->public_id.'/messages')
             ->assertOk()
-            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.meta.total', 2)
+            ->assertJsonFragment(['body' => 'Please review my tenancy agreement.'])
             ->json('data.data.0.id');
 
         $this->actingAs($lawyer, 'sanctum')
@@ -370,7 +376,10 @@ class ConsultationFlowTest extends TestCase
         $consultation = Consultation::query()->where('public_id', $created->json('data.public_id'))->firstOrFail();
         $this->payForConsultation($customer, $consultation);
 
-        $this->assertSame('expired', $consultation->fresh()->status);
+        $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
+        $this->travelTo($consultation->fresh()->expires_at->addSecond());
+        app(ConsultationService::class)->expireStaleAssignments();
+        $this->assertSame('assignment_failed', $consultation->fresh()->status);
         $this->assertDatabaseCount('consultation_offers', 0);
         $this->actingAs($lawyer, 'sanctum')
             ->getJson('/api/v1/lawyer/offers')

@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\District;
+use App\Models\State;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -14,6 +19,21 @@ class RegistrationValidationTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+    }
+
+    public function test_lawyer_signup_stores_public_photo_and_district_even_for_high_court(): void
+    {
+        Storage::fake('object');
+        $district = District::where('is_active', true)->firstOrFail();
+        $data = $this->customerPayload(['display_name' => 'Advocate Test', 'practice_courts' => ['high'], 'high_court' => 'Delhi High Court', 'court_district_id' => $district->id, 'practice_state_id' => $district->state_id]);
+        $this->postJson('/api/v1/auth/register/lawyer', array_replace($data, ['practice_state_id' => State::where('id', '!=', $district->state_id)->firstOrFail()->id]))->assertUnprocessable();
+        $data['photo'] = UploadedFile::fake()->createWithContent('headshot.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+        $this->post('/api/v1/auth/register/lawyer', $data, ['Accept' => 'application/json'])->assertCreated();
+        $lawyer = User::where('email', $data['email'])->firstOrFail();
+        $this->assertSame('lawyer_profile_photo', $lawyer->avatar->purpose);
+        $this->assertEquals($district->id, $lawyer->lawyerProfile->court_district_id);
+        $this->assertEquals($district->state_id, $lawyer->lawyerProfile->practice_state_id);
+        $this->assertSame('Delhi High Court', $lawyer->lawyerProfile->high_court);
     }
 
     public function test_duplicate_email_is_rejected_for_customer_registration(): void
@@ -31,6 +51,25 @@ class RegistrationValidationTest extends TestCase
 
         $response->assertStatus(422);
         $this->assertValidationHasKey($response, 'email');
+    }
+
+    public function test_username_availability_matches_registration_rules(): void
+    {
+        $username = 'registration.check';
+        $endpoint = '/api/v1/auth/username-availability';
+        $query = '?username='.urlencode(' '.strtoupper($username).' ');
+
+        $this->getJson($endpoint.$query)->assertOk()
+            ->assertJsonPath('data.available', true);
+
+        $this->postJson('/api/v1/auth/register/customer', $this->customerPayload([
+            'username' => $username,
+        ]))->assertCreated();
+
+        $this->getJson($endpoint.$query)->assertOk()
+            ->assertJsonPath('data.available', false);
+
+        $this->getJson($endpoint.'?username=2x')->assertUnprocessable();
     }
 
     public function test_duplicate_phone_is_rejected_for_customer_registration(): void

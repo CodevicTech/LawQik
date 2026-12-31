@@ -18,6 +18,7 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Services\Payments\PaymentManager;
+use App\Support\LocalDemo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -72,7 +73,9 @@ class PaymentService
             ];
         }
 
-        $gateway = $this->paymentManager->gateway();
+        if (filled($couponCode)) {
+            $this->couponService->assertPaidConsultation($consultation);
+        }
         $reference = 'consultation_'.$consultation->public_id.'_'.Str::lower(Str::random(8));
 
         $pricing = $this->couponPricing(
@@ -85,7 +88,9 @@ class PaymentService
         );
         $totalMinor = $pricing['amount_minor'] + $pricing['tax_minor'];
 
-        $order = $gateway->createOrder(
+        $covered = $totalMinor === 0 && $pricing['discount_minor'] > 0 && $pricing['coupon'] !== null;
+        $gateway = $covered ? null : $this->paymentManager->gateway(LocalDemo::customer($customer) ? 'manual' : null);
+        $order = $covered ? ['provider_order_id' => $reference, 'checkout' => ['type' => 'coupon']] : $gateway->createOrder(
             $reference,
             $totalMinor,
             $consultation->currency,
@@ -96,6 +101,10 @@ class PaymentService
         );
 
         $payment = DB::transaction(function () use ($customer, $consultation, $method, $gateway, $order, $reference, $pricing, $totalMinor): Payment {
+            $locked = Consultation::query()->lockForUpdate()->findOrFail($consultation->id);
+            if ($locked->status !== 'pending_payment' || Payment::where('consultation_id', $locked->id)->whereIn('status', ['pending', 'authorized', 'captured'])->whereNotNull('provider_order_id')->exists()) {
+                throw ApiException::conflict('Checkout has already started. Refresh the booking.', 'PAYMENT_ORDER_EXISTS');
+            }
             $payment = Payment::query()->create([
                 'public_id' => (string) Str::ulid(),
                 'consultation_id' => $consultation->id,
@@ -106,7 +115,7 @@ class PaymentService
                 'discount_minor' => $pricing['discount_minor'],
                 'coupon_id' => $pricing['coupon']?->id,
                 'currency' => $consultation->currency,
-                'provider' => $gateway->name(),
+                'provider' => $gateway?->name() ?? 'coupon',
                 'provider_order_id' => $order['provider_order_id'],
                 'method' => $method,
                 'status' => 'pending',
@@ -128,6 +137,9 @@ class PaymentService
             ]);
 
             $this->redeemCoupon($customer, $payment, 'consultation', $pricing);
+            if ($gateway === null) {
+                return $this->capture($payment, ['coupon_id' => $payment->coupon_id], 'coupon_'.$payment->public_id);
+            }
 
             return $payment;
         });
@@ -157,7 +169,7 @@ class PaymentService
             ];
         }
 
-        $gateway = $this->paymentManager->gateway();
+        $gateway = $this->paymentManager->gateway(LocalDemo::customer($customer) ? 'manual' : null);
         $reference = 'service_order_'.$serviceOrder->public_id.'_'.Str::lower(Str::random(8));
 
         $pricing = $this->couponPricing(
@@ -231,7 +243,7 @@ class PaymentService
             return;
         }
 
-        if ($payment->coupon_id === null) {
+        if ($payment->coupon_id === null || strcasecmp((string) data_get($payment->metadata, 'coupon_code'), trim($couponCode)) !== 0) {
             throw ApiException::conflict(
                 'A payment order already exists without this coupon. Restart checkout to apply it.',
                 'PAYMENT_ORDER_EXISTS',
@@ -268,7 +280,7 @@ class PaymentService
         return [
             'coupon' => $result['coupon'],
             'amount_minor' => $result['final_minor'],
-            'tax_minor' => $taxMinor,
+            'tax_minor' => $service === 'consultation' && $result['final_minor'] === 0 ? 0 : $taxMinor,
             'discount_minor' => $result['discount_minor'],
             'pricing' => $result,
         ];
@@ -297,6 +309,9 @@ class PaymentService
             throw ApiException::forbidden();
         }
 
+        if ($payment->provider === 'coupon' && $payment->status === 'captured') {
+            return $payment;
+        }
         $gateway = $this->paymentManager->gateway($payment->provider);
         if ($payment->provider === 'cashfree' && in_array($payment->status, self::NON_CAPTURABLE_STATUSES, true)) {
             return $payment;
@@ -393,8 +408,8 @@ class PaymentService
             $this->notificationService->notify(
                 $payment->customer,
                 'payment.captured',
-                'Payment received',
-                'Your payment has been confirmed.',
+                $payment->provider === 'coupon' ? 'Coupon redeemed' : 'Payment received',
+                $payment->provider === 'coupon' ? 'Your consultation is covered in full.' : 'Your payment has been confirmed.',
                 array_filter([
                     'payment_public_id' => $payment->public_id,
                     'service_order_public_id' => $payment->service_order_id !== null ? $payment->serviceOrder?->public_id : null,

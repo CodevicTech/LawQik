@@ -325,8 +325,9 @@
         issueSelect.focus();
         return;
       }
-      if (state.preferredLawyer && state.preferredLawyer.accepts_instant === false) {
-        /* Still allowed as a preferred request - the API decides. */
+      if (state.preferredLawyer && !(state.preferredLawyer.can_consult_now ?? (state.preferredLawyer.is_online && state.preferredLawyer.accepts_instant))) {
+        showFormError(errorBox, 'This lawyer is unavailable for instant consultations. Open their profile to schedule an appointment.');
+        return;
       }
 
       state.submitting = true;

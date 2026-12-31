@@ -52,7 +52,7 @@
                 <a class="listing-card" href="{{ route('website.lawyer', ['lawyer' => $lawyer->id, 'mode' => $filters['mode'] ?? null]) }}">
                     <span class="advocate-status {{ $lawyer->isOnline() ? 'is-live' : '' }}">{{ $lawyer->isOnline() ? 'Online now' : 'Verified advocate' }}</span>
                     <h3>{{ $lawyer->display_name }}</h3>
-                    <p>{{ collect([$lawyer->practiceCity?->name, $lawyer->practiceState?->name, $lawyer->experience_years.' years of experience'])->filter()->unique()->implode(' · ') }}</p>
+                    <p>{{ collect([$lawyer->courtDistrict?->name ?? $lawyer->practiceCity?->district?->name ?? $lawyer->practiceCity?->name, $lawyer->practiceState?->name ?? $lawyer->courtDistrict?->state?->name, $lawyer->experience_years.' years of experience'])->filter()->unique()->implode(' · ') }}</p>
                     @php($practice = $lawyer->expertise->where('is_active', true)->pluck('subcategory.name')->filter()->unique()->take(3))
                     @if ($practice->isNotEmpty())<p>{{ $practice->implode(' · ') }}</p>@endif
                     @if ($lawyer->reviews_count > 0)<p>★ {{ number_format((float) $lawyer->average_rating, 1) }} ({{ $lawyer->reviews_count }})</p>@endif

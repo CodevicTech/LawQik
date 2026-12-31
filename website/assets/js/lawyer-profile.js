@@ -174,7 +174,7 @@
       if (actions) {
         actions.innerHTML = `
           ${
-            lawyer.accepts_instant
+            (lawyer.can_consult_now ?? (lawyer.is_online && lawyer.accepts_instant))
               ? `<a class="btn btn-gold btn-sm" href="/services/instant-legal-advice/?lawyer=${encodeURIComponent(lawyer.id)}">${icon('chat')} Instant consult</a>`
               : ''
           }
@@ -224,10 +224,9 @@
       const langs = (lawyer.languages || []).map((code) => LANG_NAMES[code] || code).filter(Boolean);
       const reviewsCount = Number(lawyer.reviews_count || lawyer.total_reviews || 0);
       const facts = [
-        ['Bar council', lawyer.bar_council || '—'],
-        ['Enrolled since', lawyer.enrollment_year ? String(lawyer.enrollment_year) : '—'],
+        ['District', lawyer.district_name || lawyer.court_district || '—'],
+        ['State', lawyer.state_name || lawyer.practice_state?.name || '—'],
         ['Experience', `${Number(lawyer.experience_years || 0)} years`],
-        ['Practice location', lawyerCity(lawyer) || '—'],
         ['Languages', langs.length ? langs.join(', ') : '—'],
         ['Published reviews', String(reviewsCount)],
       ];

@@ -124,7 +124,8 @@ class FixedSessionConsultationTest extends AdminTestCase
         $customer = $this->userWithRoles(['customer']);
         $lawyer = $this->userWithRoles(['lawyer']);
         $profile = $this->lawyerProfile($lawyer);
-        $subcategory = ExpertiseSubcategory::query()->firstOrFail();
+        $subcategory = $this->expertiseFor($profile);
+        $this->onlinePresence($profile);
 
         $this->actingAs($customer, 'sanctum')
             ->withHeaders($this->idempotencyHeader())

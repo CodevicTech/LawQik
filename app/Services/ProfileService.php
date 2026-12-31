@@ -13,6 +13,7 @@ use App\Models\LawyerProfile;
 use App\Models\LawyerServiceArea;
 use App\Models\LawyerVerificationDocument;
 use App\Models\User;
+use App\Support\PracticeCourts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -30,7 +31,7 @@ class ProfileService
     {
         $profile = $user->lawyerProfile()->firstOrFail();
 
-        return $profile->load(['user.avatar', 'expertise', 'languages', 'serviceAreas', 'practiceState', 'practiceCity', 'courtDistrict']);
+        return $profile->load(['user.avatar', 'expertise', 'languages', 'serviceAreas', 'practiceState', 'practiceCity.district', 'courtDistrict.state', 'presence']);
     }
 
     public function updateLawyer(User $user, array $data): LawyerProfile
@@ -42,9 +43,7 @@ class ProfileService
             if (! in_array('high', $courts, true)) {
                 $data['high_court'] = null;
             }
-            if (! in_array('district', $courts, true)) {
-                $data['court_district_id'] = null;
-            }
+            $data = array_replace($data, PracticeCourts::attributes($data));
 
             $profile->update(array_intersect_key($data, array_flip([
                 'display_name',
@@ -160,11 +159,11 @@ class ProfileService
     public function publicLawyers(array $filters = [])
     {
         return LawyerProfile::query()
-            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity.district', 'courtDistrict.state', 'presence'])
             ->withCount('publishedReviews as reviews_count')
             ->where('verification_status', 'approved')
             ->where('is_active', true)
-            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
+            ->whereHas('user', fn ($user) => $user->where('status', 'active')->where(fn ($q) => $q->whereNull('email')->orWhere('email', 'not like', '%@lawqik-demo.example')))
             ->when(data_get($filters, 'court'), fn ($query, $court) => $query->whereJsonContains('practice_courts', $court))
             ->when(data_get($filters, 'high_court'), fn ($query, $name) => $query->where('high_court', $name))
             ->when(data_get($filters, 'subcategory_id'), fn ($query, $id) => $query->whereHas('expertise', fn ($q) => $q->where('subcategory_id', $id)->where('is_active', true)))
@@ -174,10 +173,7 @@ class ProfileService
                 : $query->where('practice_state_id', $id))
             ->when(data_get($filters, 'district_id'), fn ($query, $id) => data_get($filters, 'court') === 'district'
                 ? $query->where('court_district_id', $id)
-                : $query->whereHas(
-                    'practiceCity',
-                    fn ($query) => $query->where('district_id', $id),
-                ))
+                : $query->where(fn ($q) => $q->where('court_district_id', $id)->orWhere(fn ($q) => $q->whereNull('court_district_id')->whereHas('practiceCity', fn ($city) => $city->where('district_id', $id)))))
             ->when(data_get($filters, 'city_id'), fn ($query, $id) => $query->where('practice_city_id', $id))
             ->when(data_get($filters, 'min_experience_years'), fn ($query, $years) => $query->where('experience_years', '>=', $years))
             ->when(data_get($filters, 'max_experience_years'), fn ($query, $years) => $query->where('experience_years', '<=', $years))

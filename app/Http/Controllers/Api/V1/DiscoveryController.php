@@ -68,8 +68,8 @@ class DiscoveryController extends Controller
         $profiles = LawyerProfile::query()
             ->whereIn('id', DB::table('saved_lawyers')->select('lawyer_profile_id')->where('user_id', $request->user()->id))
             ->where('verification_status', 'approved')->where('is_active', true)
-            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
-            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
+            ->whereHas('user', fn ($user) => $user->where('status', 'active')->where(fn ($q) => $q->whereNull('email')->orWhere('email', 'not like', '%@lawqik-demo.example')))
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity.district', 'courtDistrict.state', 'presence'])
             ->withCount(['publishedReviews as reviews_count'])->orderBy('display_name')->get();
 
         foreach ($profiles as $profile) {
@@ -100,7 +100,7 @@ class DiscoveryController extends Controller
         $profile->setAttribute('is_saved', $viewer && DB::table('saved_lawyers')
             ->where('user_id', $viewer->id)->where('lawyer_profile_id', $profile->id)->exists());
 
-        $profile->loadMissing(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'courtDistrict', 'presence'])
+        $profile->loadMissing(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity.district', 'courtDistrict.state', 'presence'])
             ->loadCount(['publishedReviews as reviews_count']);
 
         $delays = $profile->consultations()->where('mode', 'instant')->whereNotNull('accepted_at')
@@ -119,7 +119,7 @@ class DiscoveryController extends Controller
         }
 
         $profile = LawyerProfile::query()
-            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
+            ->whereHas('user', fn ($user) => $user->where('status', 'active')->where(fn ($q) => $q->whereNull('email')->orWhere('email', 'not like', '%@lawqik-demo.example')))
             ->find((int) $lawyer);
         if ($profile === null || $profile->verification_status !== 'approved' || ! $profile->is_active) {
             throw ApiException::notFound('Lawyer profile not found.');

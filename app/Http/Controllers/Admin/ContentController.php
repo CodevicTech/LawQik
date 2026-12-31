@@ -12,10 +12,12 @@ use App\Models\HomepageBanner;
 use App\Models\LegalSource;
 use App\Models\PromotionalOffer;
 use App\Models\StaticPage;
+use App\Models\User;
 use App\Services\BannerImageService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ContentController extends Controller
@@ -207,6 +209,19 @@ class ContentController extends Controller
     {
         $data = $request->validated();
 
+        if ($resource === 'offers' && array_key_exists('recipient_email', $data)) {
+            $metadata = $request->route('record') ? PromotionalOffer::findOrFail($request->route('record'))->metadata ?? [] : [];
+            unset($metadata['recipient_id']);
+            if (filled($data['recipient_email'])) {
+                $recipient = User::where('account_type', 'customer')->where('status', 'active')->whereRaw('lower(email) = ?', [strtolower($data['recipient_email'])])->first();
+                if (! $recipient) {
+                    throw ValidationException::withMessages(['recipient_email' => 'Enter the registered email of an active customer.']);
+                }
+                $metadata['recipient_id'] = $recipient->id;
+            }
+            $data['metadata'] = $metadata;
+            unset($data['recipient_email']);
+        }
         if ($resource === 'banners' && $request->hasFile('image_file')) {
             $data['image_url'] = $this->bannerImages->store($request->file('image_file'), $request->user());
         }

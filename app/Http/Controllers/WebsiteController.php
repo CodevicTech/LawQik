@@ -291,8 +291,8 @@ class WebsiteController extends Controller
         $profile = LawyerProfile::query()
             ->where('verification_status', 'approved')
             ->where('is_active', true)
-            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%@lawqik-demo.example'))
-            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity', 'presence'])
+            ->whereHas('user', fn ($user) => $user->where('status', 'active')->where(fn ($q) => $q->whereNull('email')->orWhere('email', 'not like', '%@lawqik-demo.example')))
+            ->with(['user.avatar', 'expertise.subcategory', 'languages', 'practiceState', 'practiceCity.district', 'courtDistrict.state', 'presence'])
             ->withCount('publishedReviews as reviews_count')
             ->findOrFail($lawyer);
 
@@ -316,7 +316,11 @@ class WebsiteController extends Controller
             $articles = $searchRequired ? null : $this->publicArticles()
                 ->when(in_array($section, CommunityController::SECTIONS, true), fn ($query) => $query->where('section', $section))
                 ->when($section === 'codes' && $search !== '', fn ($query) => LegalSectionSearch::apply($query, $search, 'title', 'body'))
-                ->latest('created_at')->orderByDesc('id')->simplePaginate(12)->appends(['section' => $section, 'q' => $search]);
+                ->when(
+                    $section === 'codes',
+                    fn ($query) => $query->orderBy('id'),
+                    fn ($query) => $query->latest('created_at')->orderByDesc('id'),
+                )->simplePaginate(12)->appends(['section' => $section, 'q' => $search]);
         } catch (QueryException $exception) {
             report($exception);
             $articles = null;

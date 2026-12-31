@@ -10,6 +10,14 @@ use Illuminate\Validation\Rule;
 
 class ContentRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        // Legacy admin clients sent whole percentages in basis points.
+        if ($this->route('resource') === 'offers' && $this->input('discount_type') === 'percent' && ! $this->has('whole_percent') && $this->integer('discount_value') > 100 && $this->integer('discount_value') % 100 === 0) {
+            $this->merge(['discount_value' => intdiv($this->integer('discount_value'), 100)]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -24,11 +32,12 @@ class ContentRequest extends FormRequest
 
         return match ($this->route('resource')) {
             'offers' => [
+                'recipient_email' => ['sometimes', 'nullable', 'email', 'max:255'],
                 'code' => ['required', 'string', 'max:40', Rule::unique('promotional_offers', 'code')->ignore($record)],
                 'title' => ['required', 'string', 'max:150'],
                 'description' => ['sometimes', 'nullable', 'string'],
                 'discount_type' => ['required', 'in:percent,fixed'],
-                'discount_value' => ['required', 'integer', 'min:0'],
+                'discount_value' => ['required', 'integer', 'min:0', Rule::when($this->input('discount_type') === 'percent', 'max:100')],
                 'max_discount_minor' => ['sometimes', 'nullable', 'integer', 'min:0'],
                 'min_order_minor' => ['sometimes', 'integer', 'min:0'],
                 'usage_limit' => ['sometimes', 'nullable', 'integer', 'min:1'],

@@ -67,7 +67,7 @@
       if (state.coupon) {
         const discount = Number(state.coupon.discount_minor || 0);
         const amount = Number(state.coupon.final_minor || base - discount);
-        return { base, discount, amount, tax, total: amount + tax, currency: c.currency || 'INR' };
+        return { base, discount, amount, tax: amount === 0 ? 0 : tax, total: state.coupon.total_minor ?? (amount + tax), currency: c.currency || 'INR' };
       }
       return { base, discount: 0, amount: base, tax, total: base + tax, currency: c.currency || 'INR' };
     }
@@ -448,6 +448,12 @@
         if (state.coupon) payload.coupon_code = state.coupon.code;
         const result = await api.post('/payments/orders', payload, { idempotency: true });
         state.payment = result.payment;
+        if (state.payment.status === 'captured' && Number(state.payment.total_minor) === 0) {
+          state.success = { kind: pendingKind(), title: state.pending.title || 'Consultation', subtitle: state.pending.subtitle || '',
+            total: 0, currency: state.payment.currency, paymentPublicId: state.payment.public_id,
+            message: 'Coupon redeemed. Your consultation has been booked.' };
+          Pending.clear();
+        }
         state.checkout = result.checkout || {};
         state.coupon = null;
         state.busy = false;

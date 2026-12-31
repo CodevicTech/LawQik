@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Consultation;
 use App\Models\CouponRedemption;
 use App\Models\Payment;
 use App\Models\PromotionalOffer;
@@ -14,9 +15,14 @@ use Illuminate\Support\Facades\DB;
 
 class CouponService
 {
-    /**
-     * @var array<int, string>
-     */
+    public function assertPaidConsultation(Consultation $consultation): void
+    {
+        if ($consultation->status !== 'pending_payment' || $consultation->total_minor <= $consultation->tax_minor
+            || data_get($consultation->metadata, 'custom_service_id') || $consultation->requiresAdminAssignment() || ! in_array($consultation->consultationType?->code, ['chat', 'voice', 'video'], true)) {
+            throw $this->rejection('Choose a paid chat, audio or video consultation to use this code.');
+        }
+    }
+
     public const SERVICES = [
         'consultation',
         'written_advice',
@@ -114,6 +120,9 @@ class CouponService
         return DB::transaction(function () use ($coupon, $user, $payment, $service, $pricing, $serviceOrder): CouponRedemption {
             $locked = PromotionalOffer::query()->whereKey($coupon->id)->lockForUpdate()->firstOrFail();
 
+            if (! $locked->is_active || ($locked->updated_at?->ne($coupon->updated_at) && $locked->used_count === $coupon->used_count) || data_get($locked->metadata, 'recipient_id') !== data_get($coupon->metadata, 'recipient_id')) {
+                throw $this->rejection('The coupon has changed. Apply it again.');
+            }
             if ($locked->usage_limit !== null && (int) $locked->used_count >= (int) $locked->usage_limit) {
                 throw $this->rejection('This coupon has reached its usage limit.');
             }
@@ -187,6 +196,10 @@ class CouponService
         ?int $categoryId,
         int $quantity,
     ): void {
+        $recipient = data_get($coupon->metadata, 'recipient_id');
+        if ($recipient && (int) $recipient !== $user->id) {
+            throw $this->rejection('This code is reserved for another account.');
+        }
         if (! $coupon->is_active) {
             throw $this->rejection('This coupon is not active.');
         }
@@ -270,7 +283,7 @@ class CouponService
     private function discountFor(PromotionalOffer $coupon, int $amountMinor): int
     {
         $discount = $coupon->discount_type === 'percent'
-            ? intdiv($amountMinor * (int) $coupon->discount_value, 100)
+            ? intdiv($amountMinor * (int) $coupon->discount_value, $coupon->discount_value > 100 && $coupon->discount_value % 100 === 0 ? 10000 : 100)
             : (int) $coupon->discount_value;
 
         if ($coupon->max_discount_minor !== null) {

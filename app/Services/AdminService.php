@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\VerificationReview;
+use App\Support\PracticeCourts;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,14 +48,30 @@ class AdminService
             'bio' => $data['bio'] ?? null,
             'verification_status' => 'draft',
             'is_active' => false,
-            'accepts_instant' => false,
+            'accepts_instant' => ! $demo && (bool) ($data['accepts_instant'] ?? false),
         ]);
-        if (! empty($data['subcategory_id'])) {
-            $lawyer->expertise()->create(['subcategory_id' => $data['subcategory_id'], 'is_primary' => true]);
-        }
+        app(LawyerPhoto::class)->replace($user, $data['photo'] ?? null);
+        $this->saveExpertise($lawyer, $data);
+        $lawyer->update(PracticeCourts::attributes($data));
         $this->auditService->record('lawyer.created', LawyerProfile::class, $lawyer->id, [], ['demo' => $demo], $actor);
 
         return $lawyer;
+    }
+
+    public function saveExpertise(LawyerProfile $lawyer, array $data): void
+    {
+        if (! isset($data['expertise_present']) && ! isset($data['expertise_ids']) && empty($data['subcategory_id'])) {
+            return;
+        }
+        $ids = array_map('intval', $data['expertise_ids'] ?? (empty($data['subcategory_id']) ? [] : [$data['subcategory_id']]));
+        $primary = (int) $lawyer->expertise()->where('is_primary', true)->value('subcategory_id');
+        if (! in_array($primary, $ids, true)) {
+            $primary = $ids[0] ?? null;
+        }
+        $lawyer->expertise()->update(['is_primary' => false, 'is_active' => false]);
+        foreach ($ids as $id) {
+            $lawyer->expertise()->updateOrCreate(['subcategory_id' => $id], ['is_primary' => $id === $primary, 'is_active' => true]);
+        }
     }
 
     public function addDemoLawyers(?User $actor = null): int

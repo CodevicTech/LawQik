@@ -100,7 +100,7 @@ class AvailabilityController extends Controller
             'max_concurrent' => (int) config('consultation.max_concurrent_consultations', 3),
             'auto_assign_enabled' => true,
         ] : [
-            'status' => $presence->status,
+            'status' => AvailabilityService::isFresh($presence) ? $presence->status : 'offline',
             'current_load' => $presence->current_load,
             'max_concurrent' => $presence->max_concurrent,
             'auto_assign_enabled' => $presence->auto_assign_enabled,

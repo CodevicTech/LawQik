@@ -61,6 +61,8 @@ Route::prefix(config('api.version', 'v1'))
     ->group(function (): void {
         Route::get('/profile-photo/{attachment}', [ProfileIdentityController::class, 'photo'])
             ->withoutMiddleware('api.json')->middleware('signed')->name('profile.photo');
+        Route::get('/auth/username-availability', [AuthController::class, 'usernameAvailability'])
+            ->middleware('throttle:30,1,username-availability');
         Route::middleware('throttle:auth')->group(function (): void {
             Route::post('/auth/register/customer', [AuthController::class, 'registerCustomer']);
             Route::post('/auth/register/lawyer', [AuthController::class, 'registerLawyer']);
@@ -161,6 +163,7 @@ Route::prefix(config('api.version', 'v1'))
             Route::post('/lawyers/{lawyer}/block', [DiscoveryController::class, 'block']);
             Route::delete('/lawyers/{lawyer}/block', [DiscoveryController::class, 'unblock']);
             Route::post('/pricing/quote', [PricingController::class, 'quote']);
+            Route::get('/coupons/assigned', [CouponController::class, 'assigned'])->middleware('throttle:20,1');
             Route::post('/coupons/validate', [CouponController::class, 'validateCoupon'])->middleware('throttle:20,1');
 
             // AI Lawyer is a distinct product with its own namespace. It

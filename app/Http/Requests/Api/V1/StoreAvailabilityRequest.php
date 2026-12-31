@@ -17,7 +17,7 @@ class StoreAvailabilityRequest extends FormRequest
             'slots' => ['present', 'array', 'max:42'],
             'slots.*.day_of_week' => ['required', 'integer', 'between:0,6'],
             'slots.*.start_time' => ['required', 'date_format:H:i'],
-            'slots.*.end_time' => ['required', 'date_format:H:i', 'different:slots.*.start_time'],
+            'slots.*.end_time' => ['required', 'date_format:H:i', 'after:slots.*.start_time'],
             'slots.*.timezone' => ['sometimes', 'timezone:all', 'max:64'],
             'slots.*.is_active' => ['sometimes', 'boolean'],
         ];

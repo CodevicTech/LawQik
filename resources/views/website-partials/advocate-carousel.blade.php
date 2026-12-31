@@ -13,7 +13,7 @@
             @php
                 $avatar = $advocate->user?->avatar;
                 $photo = $avatar && ! $avatar->is_private
-                    ? App\Http\Controllers\WebsiteController::publicAssetUrl('/'.ltrim($avatar->disk_path, '/'))
+                    ? App\Http\Controllers\WebsiteController::publicAssetUrl(str_starts_with($avatar->disk_path,'https://') ? $avatar->disk_path : '/'.ltrim($avatar->disk_path, '/'))
                     : null;
                 $practice = $advocate->expertise->where('is_active', true)->pluck('subcategory.name')->filter()->unique()->take(2);
             @endphp
@@ -28,7 +28,7 @@
                 </div>
                 <h3>{{ $advocate->display_name }}</h3>
                 @if ($practice->isNotEmpty())<p>{{ $practice->implode(' · ') }}</p>@endif
-                <p>{{ collect([$advocate->practiceCity?->name ?? $advocate->practiceState?->name, $advocate->experience_years ? $advocate->experience_years.' years of experience' : null])->filter()->implode(' · ') }}</p>
+                <p>{{ collect([$advocate->courtDistrict?->name ?? $advocate->practiceCity?->name, $advocate->practiceState?->name ?? $advocate->courtDistrict?->state?->name, $advocate->experience_years ? $advocate->experience_years.' years of experience' : null])->filter()->implode(' · ') }}</p>
                 <span class="text-link">View profile <span aria-hidden="true">↗</span></span>
             </a>
         @endforeach

@@ -13,10 +13,43 @@ use Tests\TestCase;
 
 class CatalogDiscoveryTest extends TestCase
 {
+    public function test_named_court_filters_use_the_lawyers_selected_courts(): void
+    {
+        $district = District::query()->where('is_active', true)->firstOrFail();
+        $profile = $this->lawyerProfile($this->userWithRoles(['lawyer']), [
+            'practice_courts' => ['supreme', 'high', 'district'],
+            'high_court' => 'Delhi High Court',
+            'court_district_id' => $district->id,
+        ]);
+
+        $this->getJson('/api/v1/courts/high')->assertOk()->assertJsonFragment(['Delhi High Court']);
+        $this->getJson('/api/v1/lawyers/search?court=high&high_court=Delhi%20High%20Court')
+            ->assertOk()->assertJsonPath('data.data.0.high_court', 'Delhi High Court');
+        $this->getJson('/api/v1/lawyers/search?court=high&high_court=Bombay%20High%20Court')
+            ->assertOk()->assertJsonPath('data.meta.total', 0);
+        $this->getJson('/api/v1/lawyers/search?'.http_build_query([
+            'court' => 'district', 'state_id' => $district->state_id, 'district_id' => $district->id,
+        ]))->assertOk()->assertJsonPath('data.data.0.court_district', $district->name);
+        $this->getJson('/api/v1/lawyers/'.$profile->id)
+            ->assertOk()->assertJsonPath('data.court_district_id', $district->id);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed();
+    }
+
+    public function test_live_phone_only_lawyer_is_visible_until_heartbeat_expires_and_council_is_private(): void
+    {
+        $district = District::where('is_active', true)->firstOrFail();
+        $user = $this->userWithRoles(['lawyer'], ['email' => null, 'phone_e164' => '+919123451212', 'account_type' => 'lawyer']);
+        $profile = $this->lawyerProfile($user, ['bar_council' => 'Private Council', 'bar_registration_number' => 'PRIVATE-111', 'court_district_id' => $district->id]);
+        $this->actingAs($user, 'sanctum')->putJson('/api/v1/lawyer/presence', ['status' => 'online'])->assertOk();
+        $this->actingAs($this->userWithRoles(['customer']), 'sanctum')->getJson('/api/v1/lawyers/search?online_only=1')->assertOk()->assertJsonPath('data.data.0.id', $profile->id)->assertJsonPath('data.data.0.can_consult_now', true)->assertJsonPath('data.data.0.district_name', $district->name)->assertJsonPath('data.data.0.state_name', $district->state->name)->assertJsonMissingPath('data.data.0.bar_council')->assertJsonMissingPath('data.data.0.bar_registration_number');
+        $this->travel(3)->minutes();
+        $this->getJson('/api/v1/lawyers/search?online_only=1')->assertOk()->assertJsonCount(0, 'data.data');
+        $this->getJson('/api/v1/lawyers/'.$profile->id)->assertOk()->assertJsonPath('data.is_online', false)->assertJsonMissingPath('data.bar_council');
     }
 
     public function test_public_catalog_endpoints_return_seeded_reference_data(): void

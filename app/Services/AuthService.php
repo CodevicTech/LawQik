@@ -9,6 +9,7 @@ use App\Models\CustomerProfile;
 use App\Models\LawyerProfile;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\PracticeCourts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -63,6 +64,7 @@ class AuthService
                     'address' => $data['address'] ?? null,
                 ]);
             } else {
+                app(LawyerPhoto::class)->replace($user, $data['photo'] ?? null);
                 LawyerProfile::query()->create([
                     'user_id' => $user->id,
                     'display_name' => $data['display_name'] ?? $user->name,
@@ -72,10 +74,9 @@ class AuthService
                     'enrollment_year' => $data['enrollment_year'] ?? null,
                     'experience_years' => $data['experience_years'] ?? 0,
                     'bio' => $data['bio'] ?? null,
-                    'practice_courts' => $data['practice_courts'] ?? [],
-                    'high_court' => in_array('high', $data['practice_courts'] ?? [], true) ? ($data['high_court'] ?? null) : null,
-                    'court_district_id' => in_array('district', $data['practice_courts'] ?? [], true) ? ($data['court_district_id'] ?? null) : null,
+                    ...PracticeCourts::attributes($data),
                     'verification_status' => 'draft',
+                    'accepts_instant' => true,
                     'offered_service_ids' => array_values(array_map(
                         fn ($type) => 'disabled:'.CatalogService::documentPreference($type['name'], (int) $type['subcategory_id']),
                         app(CatalogService::class)->documentTypes()

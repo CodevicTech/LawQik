@@ -4,8 +4,32 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\District;
+use App\Models\ExpertiseSubcategory;
+use App\Models\LawyerProfile;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
 class AdminLawyerManagementTest extends AdminTestCase
 {
+    public function test_photo_and_multiple_areas_can_be_created_and_replaced(): void
+    {
+        Storage::fake('object');
+        $photo = fn () => UploadedFile::fake()->createWithContent('lawyer.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+        $ids = ExpertiseSubcategory::where('is_active', true)->limit(2)->pluck('id')->all();
+        $district = District::where('is_active', true)->firstOrFail();
+        $this->actingAs($this->adminUser())->get(route('admin.lawyers.create'))->assertOk()->assertSee('expertise_ids[]');
+        $this->post(route('admin.lawyers.store'), ['display_name' => 'Test Lawyer', 'email' => 'profile@example.test', 'password' => 'ExamplePassword1', 'password_confirmation' => 'ExamplePassword1', 'photo' => $photo(), 'expertise_ids' => $ids, 'court_district_id' => $district->id, 'practice_state_id' => $district->state_id, 'practice_courts' => ['district']])->assertSessionHasNoErrors();
+        $lawyer = LawyerProfile::where('display_name', 'Test Lawyer')->firstOrFail();
+        $this->assertCount(2, $lawyer->expertise);
+        $this->assertEquals($district->id, $lawyer->court_district_id);
+        $old = $lawyer->user->avatar->id;
+        $this->get(route('admin.lawyers.edit', $lawyer))->assertOk()->assertSee('lawyer-photos');
+        $this->put(route('admin.lawyers.update', $lawyer), ['display_name' => 'Test Lawyer', 'photo' => $photo(), 'expertise_ids' => [$ids[1]]])->assertRedirect(route('admin.lawyers.show', $lawyer))->assertSessionHasNoErrors();
+        $this->assertNotEquals($old, $lawyer->fresh()->user->avatar->id);
+        $this->assertEquals([$ids[1]], $lawyer->expertise()->where('is_active', true)->pluck('subcategory_id')->all());
+    }
+
     public function test_admin_can_list_and_filter_lawyers(): void
     {
         $admin = $this->adminUser();

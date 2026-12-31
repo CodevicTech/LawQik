@@ -16,17 +16,13 @@ class UpdateLawyerProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'high_court' => [Rule::requiredIf(fn () => in_array('high', (array) $this->input('practice_courts'), true) && $this->has('high_court')), 'nullable', Rule::in(PracticeCourts::HIGH_COURTS)],
-            'court_district_id' => [Rule::requiredIf(fn () => in_array('district', (array) $this->input('practice_courts'), true) && $this->has('court_district_id')), 'nullable', 'integer', Rule::exists('districts', 'id')->where('is_active', true)],
+            ...PracticeCourts::rules($this),
 
             'display_name' => ['sometimes', 'string', 'max:150'],
             'public_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
-            'practice_courts' => ['sometimes', 'array', 'max:3'],
-            'practice_courts.*' => ['required', 'distinct', 'in:supreme,high,district'],
             'bar_registration_number' => ['sometimes', 'nullable', 'string', 'max:80', Rule::unique('lawyer_profiles', 'bar_registration_number')->ignore($this->user()?->lawyerProfile?->id)],
             'bar_council' => ['sometimes', 'nullable', 'string', 'max:150'],
             'enrollment_year' => ['sometimes', 'nullable', 'integer', 'between:1950,'.date('Y')],
-            'practice_state_id' => ['sometimes', 'nullable', 'exists:states,id'],
             'practice_city_id' => ['sometimes', 'nullable', 'exists:cities,id'],
             'experience_years' => ['sometimes', 'integer', 'between:0,60'],
             'bio' => ['sometimes', 'nullable', 'string'],

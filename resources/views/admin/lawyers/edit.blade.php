@@ -9,10 +9,11 @@
     </div>
 
     <div class="admin-card p-4">
-        <form method="POST" action="{{ route('admin.lawyers.update', $lawyer) }}">
+        <form enctype="multipart/form-data" method="POST" action="{{ route('admin.lawyers.update', $lawyer) }}">
             @csrf
             @method('PUT')
             <div class="row g-3">
+        @include('admin.lawyers.profile-fields')
                 <div class="col-md-6">
                     <label class="form-label" for="display_name">Display name</label>
                     <input class="form-control" id="display_name" name="display_name" value="{{ old('display_name', $lawyer->display_name) }}" required>
@@ -34,15 +35,6 @@
                     <input class="form-control" type="number" id="experience_years" name="experience_years" value="{{ old('experience_years', $lawyer->experience_years) }}">
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="practice_state_id">Practice state</label>
-                    <select class="form-select" id="practice_state_id" name="practice_state_id">
-                        <option value="">—</option>
-                        @foreach ($states as $state)
-                            <option value="{{ $state->id }}" @selected((string) old('practice_state_id', $lawyer->practice_state_id) === (string) $state->id)>{{ $state->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-6">
                     <label class="form-label" for="practice_city_id">Practice city</label>
                     <select class="form-select" id="practice_city_id" name="practice_city_id">
                         <option value="">—</option>
@@ -57,6 +49,7 @@
                 </div>
                 <div class="col-12">
                     <div class="form-check">
+                        <input type="hidden" name="accepts_instant" value="0">
                         <input class="form-check-input" type="checkbox" id="accepts_instant" name="accepts_instant" value="1" @checked(old('accepts_instant', $lawyer->accepts_instant))>
                         <label class="form-check-label" for="accepts_instant">Accept instant consultations</label>
                     </div>

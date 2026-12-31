@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Consultation;
 use App\Models\LawyerAvailability;
 use App\Models\LawyerAvailabilityOverride;
 use App\Models\LawyerBusySlot;
@@ -22,6 +23,19 @@ class AvailabilityService
     public function replaceSlots(LawyerProfile $profile, array $slots): void
     {
         DB::transaction(function () use ($profile, $slots): void {
+            $ranges = [];
+            foreach ($slots as $slot) {
+                if (! ($slot['is_active'] ?? true)) {
+                    continue;
+                }
+                $day = $slot['day_of_week'];
+                foreach ($ranges[$day] ?? [] as $other) {
+                    if ($slot['start_time'] < $other['end_time'] && $slot['end_time'] > $other['start_time']) {
+                        throw ApiException::validation('These working hours overlap. Choose separate time ranges.');
+                    }
+                }
+                $ranges[$day][] = $slot;
+            }
             LawyerAvailability::query()->where('lawyer_profile_id', $profile->id)->delete();
 
             foreach ($slots as $slot) {
@@ -133,6 +147,11 @@ class AvailabilityService
             ->orderBy('start_time')
             ->get();
 
+        $bookings = Consultation::query()->where('mode', 'appointment')
+            ->where(fn ($q) => $q->where('lawyer_profile_id', $profile->id)->orWhere(fn ($q) => $q->whereNull('lawyer_profile_id')->where('metadata->preferred_lawyer_profile_id', (string) $profile->id)))
+            ->whereNotIn('status', ['cancelled', 'completed', 'expired', 'refunded'])
+            ->whereBetween('scheduled_at', [Carbon::parse($date)->subDay(), Carbon::parse($date)->addDays(2)])
+            ->get(['scheduled_at', 'expected_duration_minutes']);
         $slots = [];
         foreach ($weekly as $availability) {
             if ($override !== null && $override->start_time !== null && $override->end_time !== null) {
@@ -150,7 +169,8 @@ class AvailabilityService
                 $slotStart = $cursor->copy();
                 $slotEnd = $slotStart->copy()->addMinutes($durationMinutes);
 
-                if ($slotStart->isFuture() && ! $this->hasBusySlot($profile->id, $slotStart, $slotEnd)) {
+                $occupied = $bookings->contains(fn ($booking) => $booking->scheduled_at->lt($slotEnd) && $booking->scheduled_at->copy()->addMinutes($booking->expected_duration_minutes)->gt($slotStart));
+                if (! $occupied && $slotStart->isFuture() && ! $this->hasBusySlot($profile->id, $slotStart, $slotEnd)) {
                     $slots[] = [
                         'start' => $slotStart->toIso8601String(),
                         'end' => $slotEnd->toIso8601String(),

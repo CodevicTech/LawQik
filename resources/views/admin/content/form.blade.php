@@ -14,6 +14,41 @@
                 <p class="form-text">To show a policy in the client app, publish a page with the slug <code>terms-and-conditions</code>, <code>privacy-policy</code>, or <code>refund-and-cancellation-policy</code>. Enter the policy as plain text with blank lines between sections.</p>
             @endif
             @csrf
+            @if ($config['resource'] === 'offers')
+                <input type="hidden" name="whole_percent" value="1">
+                @php
+                    $recipient = data_get($record?->metadata,'recipient_id');
+                @endphp
+                <label class="form-label" for="recipient_email">Reserve for a customer (optional)</label>
+                <input class="form-control" type="email" name="recipient_email" id="recipient_email" value="{{ old('recipient_email', $recipient ? \App\Models\User::find($recipient)?->email : '') }}">
+                <p class="form-text">Enter the customer's account email to show the code at consultation checkout. Leave blank for a shareable code.</p>
+                <p class="form-text">Enter percentages as whole numbers (10 for 10%). Enter fixed amounts and limits in paise (10000 for ₹100).</p>
+            @endif
+            @if ($config['resource'] === 'offers' && !$record)
+                <div class="mb-3">
+                    <button type="button" class="btn btn-outline-primary" id="generate-code">Generate code</button>
+                    <button type="button" class="btn btn-gold" id="free-consultation">One free consultation</button>
+                    <p class="form-text">One free consultation covers one paid chat, audio or video booking. Save the offer, then share its code privately with the customer.</p>
+                    <script>
+                    (() => {
+                        const form = document.currentScript.closest('form');
+                        const generate = () => {
+                            form.elements.code.value = 'LQ' + Array.from(crypto.getRandomValues(new Uint8Array(6)), n => n.toString(16).padStart(2,'0')).join('').toUpperCase();
+                        };
+                        document.getElementById('generate-code').onclick = generate;
+                        document.getElementById('free-consultation').onclick = () => {
+                            generate();
+                            const fields = {title:'One free consultation',discount_type:'percent',discount_value:100,
+                                usage_limit:1,per_user_limit:1,applies_to_service:'consultation',min_order_minor:1,
+                                minimum_quantity:1,max_discount_minor:'',category_id:'',customer_group:'all',campaign_budget_minor:''};
+                            for(const [name,value] of Object.entries(fields)) form.elements[name].value = value;
+                            form.elements.is_active.checked = true;
+                            form.elements.first_purchase_only.checked = false;
+                        };
+                    })();
+                    </script>
+                </div>
+            @endif
             @if ($record)
                 @method('PUT')
             @endif
@@ -21,7 +56,7 @@
             <div class="row g-3">
                 @foreach ($config['fields'] as $field)
                     @php
-                        $value = old($field, $record?->{$field});
+                        $value = old($field, $record?->{$field} ?? (['minimum_quantity'=>1,'per_user_limit'=>1,'min_order_minor'=>0][$field] ?? null));
                         if (in_array($field, ['starts_at', 'ends_at'], true) && $value instanceof \Carbon\CarbonInterface) {
                             $value = $value->format('Y-m-d\TH:i');
                         }
@@ -96,7 +131,7 @@
                         </div>
                     @elseif (in_array($field, ['discount_value', 'max_discount_minor', 'min_order_minor', 'usage_limit', 'per_user_limit', 'sort_order', 'category_id', 'minimum_quantity', 'campaign_budget_minor'], true))
                         <div class="col-md-6">
-                            <label class="form-label" for="{{ $field }}">{{ str_replace('_minor', ' (₹)', str_replace('_', ' ', ucfirst($field))) }}</label>
+                            <label class="form-label" for="{{ $field }}">{{ str_replace('_', ' ', str_replace('_minor',' (paise)',ucfirst($field))) }}</label>
                             <input class="form-control" type="number" min="0" step="1" id="{{ $field }}" name="{{ $field }}" value="{{ $value }}">
                         </div>
                     @else

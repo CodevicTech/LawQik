@@ -11,6 +11,22 @@ use App\Models\StaticPage;
 
 class AdminContentManagementTest extends AdminTestCase
 {
+    public function test_app_policies_only_show_published_policy_pages(): void
+    {
+        $page = StaticPage::query()->create([
+            'slug' => 'terms-and-conditions',
+            'title' => 'Terms and conditions',
+            'body' => 'Published policy text.',
+            'is_published' => false,
+        ]);
+        $url = '/api/v1/policies/terms-and-conditions';
+
+        $this->getJson($url)->assertNotFound();
+        $page->update(['is_published' => true]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.body', 'Published policy text.');
+        $this->getJson('/api/v1/policies/about')->assertNotFound();
+    }
+
     public function test_admin_can_manage_promotional_offers(): void
     {
         $admin = $this->adminUser();
@@ -65,6 +81,9 @@ class AdminContentManagementTest extends AdminTestCase
 
     public function test_admin_can_manage_banners_faqs_and_pages(): void
     {
+        $initialStaticPage = StaticPage::query()->count();
+        $initialFaq = Faq::query()->count();
+        $initialHomepageBanner = HomepageBanner::query()->count();
         $admin = $this->adminUser();
 
         $this->actingAs($admin)
@@ -104,9 +123,9 @@ class AdminContentManagementTest extends AdminTestCase
 
         $this->assertDatabaseHas('static_pages', ['slug' => 'terms-of-service', 'is_published' => true]);
 
-        $this->assertSame(1, HomepageBanner::query()->count());
-        $this->assertSame(1, Faq::query()->count());
-        $this->assertSame(1, StaticPage::query()->count());
+        $this->assertSame($initialHomepageBanner + 1, HomepageBanner::query()->count());
+        $this->assertSame($initialFaq + 1, Faq::query()->count());
+        $this->assertSame($initialStaticPage + 1, StaticPage::query()->count());
     }
 
     public function test_content_validation_rejects_duplicate_codes_and_invalid_discounts(): void

@@ -47,7 +47,8 @@
 
           <div class="form-error" id="lawyerRegisterError" role="alert"></div>
 
-          <form id="lawyerRegisterForm" novalidate>
+          <form id="lawyerRegisterForm" enctype="multipart/form-data" novalidate>
+            <div id="lawyerIdentity"><h3>1. Account details</h3>
             <div class="form-grid">
               <div class="field">
                 <label for="name">Full name</label>
@@ -76,16 +77,6 @@
             </div>
             <div class="form-grid">
               <div class="field">
-                <label for="bar_registration_number">Bar registration number <span class="hint">optional</span></label>
-                <input class="input" id="bar_registration_number" name="bar_registration_number" type="text" maxlength="80" autocomplete="off">
-              </div>
-              <div class="field">
-                <label for="bar_council">Bar council <span class="hint">optional</span></label>
-                <input class="input" id="bar_council" name="bar_council" type="text" maxlength="150" autocomplete="off">
-              </div>
-            </div>
-            <div class="form-grid">
-              <div class="field">
                 <label for="password">Password</label>
                 <input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required>
               </div>
@@ -102,7 +93,37 @@
               </select>
             </div>
             <p class="small policy-entry">Before applying, review the <a href="/terms/" target="_blank" rel="noopener">advocate terms on profile accuracy, solicitation and fees</a> and <a href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</p>
+            <button type="submit" class="btn btn-gold btn-block">Continue to practice details</button>
+            </div>
+            <div id="lawyerPractice" hidden>
+            <h3>2. Practice details</h3>
+            <label class="field">Public profile photo (optional, up to 5 MB)
+              <input class="input" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+            </label>
+            <div class="form-grid">
+              <label class="field">Practice state<select required class="select" name="practice_state_id"><option value="">Choose state</option></select></label>
+              <label class="field">District<select required class="select" name="court_district_id"><option value="">Choose district</option></select></label>
+            </div>
+            <fieldset class="field">
+              <legend>Practicing courts</legend>
+              <label><input type="checkbox" name="practice_courts[]" value="district"> District Court</label>
+              <label><input type="checkbox" name="practice_courts[]" value="high"> High Court</label>
+              <label><input type="checkbox" name="practice_courts[]" value="supreme"> Supreme Court of India</label>
+              <select class="select" aria-label="High Court" name="high_court" hidden><option value="">Choose High Court</option></select>
+            </fieldset>
+            <div class="form-grid">
+              <div class="field">
+                <label for="bar_registration_number">Bar registration number <span class="hint">optional</span></label>
+                <input class="input" id="bar_registration_number" name="bar_registration_number" type="text" maxlength="80" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="bar_council">Bar council <span class="hint">optional</span></label>
+                <input class="input" id="bar_council" name="bar_council" type="text" maxlength="150" autocomplete="off">
+              </div>
+            </div>
+            <button class="btn" type="button" id="backToIdentity">Back</button>
             <button class="btn btn-gold btn-lg btn-block" type="submit" id="lawyerRegisterSubmit">Create lawyer account</button>
+            </div>
           </form>
 
           <p class="auth-alt">Already registered? <a href="/login/">Log in to your customer account</a></p>

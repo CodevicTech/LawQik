@@ -160,6 +160,29 @@ class CouponEngineTest extends AdminTestCase
         );
     }
 
+    public function test_admin_can_reserve_a_one_use_code_for_one_customer(): void
+    {
+        [$customer,$consultation] = $this->createAppointment();
+        $admin = $this->adminUser();
+        $this->actingAs($admin)->get(route('admin.offers.create'))->assertOk()->assertSee('One free consultation')->assertSee('recipient_email');
+        $this->post(route('admin.offers.store'), ['recipient_email' => $customer->email, 'code' => 'ONECLIENT', 'title' => 'Free consultation', 'discount_type' => 'percent', 'discount_value' => 100, 'usage_limit' => 1, 'per_user_limit' => 1, 'applies_to_service' => 'consultation', 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/coupons/assigned?consultation_id='.$consultation->id)->assertOk()->assertJsonPath('data.0.code', 'ONECLIENT');
+        $other = $this->userWithRoles();
+        $this->actingAs($other, 'sanctum')->getJson('/api/v1/coupons/assigned?consultation_id='.$consultation->id)->assertNotFound();
+        $this->expectCouponRejection(fn () => app(CouponService::class)->validate('ONECLIENT', $other, 'consultation', 100000), 'reserved');
+    }
+
+    public function test_one_free_paid_consultation_is_redeemed_once_without_a_gateway(): void
+    {
+        [$customer,$consultation] = $this->createAppointment();
+        $coupon = PromotionalOffer::factory()->create(['code' => 'ONECALL', 'discount_type' => 'percent', 'discount_value' => 100, 'max_discount_minor' => null, 'applies_to_service' => 'consultation', 'usage_limit' => 1, 'per_user_limit' => 1]);
+        $this->actingAs($customer, 'sanctum')->postJson('/api/v1/coupons/validate', ['consultation_id' => $consultation->id, 'code' => 'ONECALL'])->assertOk()->assertJsonPath('data.total_minor', 0);
+        $this->withHeaders($this->idempotencyHeader())->postJson('/api/v1/payments/orders', ['consultation_id' => $consultation->id, 'coupon_code' => 'ONECALL', 'method' => 'upi'])->assertCreated()->assertJsonPath('data.payment.total_minor', 0)->assertJsonPath('data.payment.status', 'captured')->assertJsonPath('data.payment.provider', 'coupon');
+        $this->assertNotSame('pending_payment', $consultation->fresh()->status);
+        $this->assertSame(1, $coupon->fresh()->used_count);
+        $this->expectCouponRejection(fn () => app(CouponService::class)->validate('ONECALL', $customer, 'consultation', 100000), 'usage limit');
+    }
+
     public function test_checkout_applies_coupon_and_records_redemption(): void
     {
         [$customer, $consultation] = $this->createAppointment();

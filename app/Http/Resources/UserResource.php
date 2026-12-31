@@ -7,6 +7,7 @@ namespace App\Http\Resources;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\URL;
 
 /** @mixin User */
 class UserResource extends JsonResource
@@ -31,10 +32,10 @@ class UserResource extends JsonResource
             'phone_verified_at' => $this->phone_verified_at,
             'profile_photo_url' => $this->whenLoaded('avatar', function (): ?string {
                 if ($this->avatar?->purpose === 'client_profile_photo' && $this->avatar->uploaded_by === $this->id) {
-                    return \Illuminate\Support\Facades\URL::temporarySignedRoute('profile.photo', now()->addHour(), ['attachment' => $this->avatar]);
+                    return URL::temporarySignedRoute('profile.photo', now()->addHour(), ['attachment' => $this->avatar]);
                 }
 
-                return $this->avatar && ! $this->avatar->is_private ? url('/'.$this->avatar->disk_path) : null;
+                return $this->avatar && ! $this->avatar->is_private ? url($this->avatar->disk_path) : null;
             }),
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('name')->all()),
         ];
