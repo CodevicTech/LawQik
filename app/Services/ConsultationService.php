@@ -560,6 +560,9 @@ class ConsultationService
                     'expires_at' => now()->addMinutes(30)->min($consultation->scheduled_at),
                 ]);
             }
+            if ($consultation->mode === 'instant') {
+                $consultation->update(['expires_at' => now()->addSeconds($this->assignmentTtl())]);
+            }
             $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
             if ($consultation->requiresAdminAssignment()) {
                 $business = (bool) data_get($consultation->price_snapshot, 'rules.custom_service.featured_business');
@@ -1217,10 +1220,7 @@ class ConsultationService
     {
         $snapshot = is_array($quote->price_snapshot) ? $quote->price_snapshot : [];
         $commissionMinor = (int) data_get($snapshot, 'commission_minor', 0);
-        $assignmentTtl = max(
-            (int) config('consultation.assignment_timeout_seconds', 180),
-            $this->lawyerResponseTimeoutSeconds() + $this->customerWaitTimeoutSeconds(),
-        );
+        $assignmentTtl = $this->assignmentTtl();
         $scheduledAt = $attributes['scheduled_at'] ?? null;
         $expiresAt = $attributes['mode'] === 'appointment' && $scheduledAt !== null
             ? CarbonImmutable::parse($scheduledAt)->addMinutes($quote->duration_minutes)
@@ -1275,6 +1275,14 @@ class ConsultationService
         ]);
     }
 
+    private function assignmentTtl(): int
+    {
+        return max(
+            (int) config('consultation.assignment_timeout_seconds', 180),
+            $this->lawyerResponseTimeoutSeconds() + $this->customerWaitTimeoutSeconds(),
+        );
+    }
+
     public function transition(
         Consultation $consultation,
         string $status,
@@ -1297,6 +1305,11 @@ class ConsultationService
         }
 
         $consultation->status = $status;
+        if (in_array($status, ['assignment_failed', 'cancelled', 'expired'], true)) {
+            foreach ($consultation->payments()->whereNotNull('coupon_id')->get() as $payment) {
+                app(CouponService::class)->releaseForPayment($payment);
+            }
+        }
         if (in_array($status, self::TERMINAL_CONSULTATION_STATUSES, true)) {
             LawyerBusySlot::query()->where('consultation_id', $consultation->id)->delete();
         }

@@ -234,6 +234,24 @@ class CouponEngineTest extends AdminTestCase
         $this->fail('Expected a conflict when a coupon is supplied after an order exists.');
     }
 
+    public function test_slow_checkout_gets_full_matching_window_and_failure_releases_coupon(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        [$customer, $consultation] = $this->createAppointment();
+        $coupon = PromotionalOffer::factory()->fixed(10000)->create(['code' => 'MATCH']);
+        $payment = app(PaymentService::class)->createOrder($customer, $consultation, 'upi', 'MATCH')['payment'];
+        $consultation->update(['mode' => 'instant', 'scheduled_at' => null, 'expires_at' => now()->subMinute()]);
+        $service = app(\App\Services\ConsultationService::class);
+        $service->activateAfterPayment($consultation->refresh());
+        $this->assertTrue($consultation->refresh()->expires_at->isFuture());
+        $this->assertSame('awaiting_assignment', $consultation->status);
+        $service->transition($consultation, 'assignment_failed', 'system', null);
+        $this->assertSame(0, (int) $coupon->fresh()->used_count);
+        $this->assertDatabaseHas('coupon_redemptions', [
+            'payment_id' => $payment->id, 'status' => CouponRedemption::STATUS_RELEASED,
+        ]);
+    }
+
     public function test_failed_payment_releases_coupon_usage(): void
     {
         [$customer, $consultation] = $this->createAppointment();

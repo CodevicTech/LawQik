@@ -180,6 +180,11 @@ class CouponService
         DB::transaction(function () use ($redemption): void {
             $coupon = PromotionalOffer::query()->whereKey($redemption->coupon_id)->lockForUpdate()->first();
 
+            if (! CouponRedemption::query()->whereKey($redemption->id)
+                ->where('status', CouponRedemption::STATUS_APPLIED)->lockForUpdate()->first()) {
+                return;
+            }
+
             if ($coupon !== null && (int) $coupon->used_count > 0) {
                 $coupon->decrement('used_count');
             }
@@ -277,6 +282,8 @@ class CouponService
         return Payment::query()
             ->where('customer_id', $user->id)
             ->whereIn('status', ['captured', 'partially_refunded', 'refunded'])
+            ->whereDoesntHave('consultation', fn ($query) => $query
+                ->whereIn('status', ['assignment_failed', 'cancelled', 'expired']))
             ->exists();
     }
 
