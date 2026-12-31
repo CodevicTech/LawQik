@@ -214,6 +214,10 @@ class ConsultationController extends Controller
             throw ApiException::forbidden();
         }
 
+        $payment = in_array($consultation->status, ['assignment_failed', 'expired', 'cancelled', 'refunded'], true)
+            ? $consultation->payments()->whereIn('status', ['captured', 'partially_refunded', 'refunded'])->latest('id')->first()
+            : null;
+        $refund = $payment ? \App\Models\Refund::query()->where('payment_id', $payment->id)->latest('id')->first() : null;
         $waitRequest = ConsultationWaitRequest::query()
             ->where('consultation_id', $consultation->id)
             ->latest('id')
@@ -221,6 +225,12 @@ class ConsultationController extends Controller
 
         return ApiResponse::success([
             'consultation_public_id' => $consultation->public_id,
+            'paid_minor' => $payment?->total_minor,
+            'refund_status' => $refund?->status,
+            'refund_minor' => $refund?->amount_minor,
+            'selected_lawyer_name' => data_get($consultation->metadata, 'preferred_lawyer_profile_id')
+                ? \App\Models\LawyerProfile::find(data_get($consultation->metadata, 'preferred_lawyer_profile_id'))?->display_name
+                : null,
             'status' => $consultation->status,
             'assignment_attempts' => $consultation->assignment_attempts,
             'callback_due_at' => data_get($consultation->metadata, 'callback_pending')

@@ -266,6 +266,79 @@ class ConsultationFlowTest extends TestCase
             ->assertJsonPath('error.code', 'CONSULTATION_NOT_ACTIVE');
     }
 
+    public function test_selected_instant_consultation_matches_lawyer_and_accepts_offer(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        $lawyer = $this->userWithRoles(['lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        $this->onlinePresence($profile);
+        $subcategory = $this->expertiseFor($profile);
+
+        $created = $this->actingAs($customer, 'sanctum')
+            ->withHeaders($this->idempotencyHeader())
+            ->postJson('/api/v1/consultations/instant', [
+                'consultation_type_code' => 'chat',
+                'preferred_lawyer_profile_id' => $profile->id,
+                'subcategory_id' => $subcategory->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.mode', 'instant')
+            ->assertJsonPath('data.status', 'pending_payment');
+
+        $consultation = Consultation::query()->where('public_id', $created->json('data.public_id'))->firstOrFail();
+        $profile->presence()->update(['status' => 'offline']);
+        $this->payForConsultation($customer, $consultation);
+        $this->travel(15)->minutes();
+        $service = app(ConsultationService::class);
+        $service->expireStaleAssignments();
+        $this->assertSame('awaiting_assignment', $consultation->fresh()->status);
+        $profile->presence()->update(['status' => 'online', 'last_seen_at' => now()]);
+        $service->retryWaitingAssignments();
+        $this->assertSame(1, $consultation->payments()->count());
+
+        $this->assertSame('offer_sent', $consultation->fresh()->status);
+        $offer = ConsultationOffer::query()->where('consultation_id', $consultation->id)->firstOrFail();
+        $this->assertSame($profile->id, $offer->lawyer_profile_id);
+
+        $this->actingAs($lawyer, 'sanctum')
+            ->getJson('/api/v1/lawyer/offers')
+            ->assertOk()
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.data.0.id', $offer->id)
+            ->assertJsonPath('data.data.0.consultation.public_id', $consultation->public_id)
+            ->assertJsonPath('data.data.0.consultation.type.code', 'chat');
+
+        $this->actingAs($customer, 'sanctum')
+            ->getJson('/api/v1/customer/assignment-status/'.$consultation->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'offer_sent')
+            ->assertJsonPath('data.assignment_attempts', 1)
+            ->assertJsonPath('data.latest_offer.id', $offer->id);
+
+        $this->actingAs($lawyer, 'sanctum')
+            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/offers/'.$offer->id.'/accept')
+            ->assertOk()
+            ->assertJsonPath('data.consultation.status', 'accepted')
+            ->assertJsonPath('data.offer.status', 'accepted');
+
+        $this->assertSame($profile->id, (int) $consultation->fresh()->lawyer_profile_id);
+        $this->assertDatabaseHas('lawyer_presence', [
+            'lawyer_profile_id' => $profile->id,
+            'current_load' => 1,
+        ]);
+
+        $this->actingAs($customer, 'sanctum')
+            ->getJson('/api/v1/consultations')
+            ->assertOk()
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.data.0.status', 'accepted');
+
+        $this->actingAs($lawyer, 'sanctum')
+            ->postJson('/api/v1/consultations/'.$consultation->public_id.'/end')
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'CONSULTATION_NOT_ACTIVE');
+    }
+
     public function test_lawyer_wait_request_can_be_skipped_and_search_continues(): void
     {
         $customer = $this->userWithRoles(['customer']);

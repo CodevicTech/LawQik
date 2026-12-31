@@ -243,7 +243,10 @@ class CouponEngineTest extends AdminTestCase
         $consultation->update(['mode' => 'instant', 'scheduled_at' => null, 'expires_at' => now()->subMinute()]);
         $service = app(\App\Services\ConsultationService::class);
         $service->activateAfterPayment($consultation->refresh());
-        $this->assertTrue($consultation->refresh()->expires_at->isFuture());
+        $this->assertNull($consultation->refresh()->expires_at);
+        $this->travel(15)->minutes();
+        $service->expireStaleAssignments();
+        $consultation->refresh();
         $this->assertSame('awaiting_assignment', $consultation->status);
         $service->transition($consultation, 'assignment_failed', 'system', null);
         $this->assertSame(0, (int) $coupon->fresh()->used_count);

@@ -561,7 +561,9 @@ class ConsultationService
                 ]);
             }
             if ($consultation->mode === 'instant') {
-                $consultation->update(['expires_at' => now()->addSeconds($this->assignmentTtl())]);
+                $consultation->update(['expires_at' => null, 'metadata' => [
+                    ...($consultation->metadata ?? []), 'keep_waiting' => true,
+                ]]);
             }
             $this->transition($consultation, 'awaiting_assignment', 'system', null, 'pending_payment');
             if ($consultation->requiresAdminAssignment()) {
@@ -602,7 +604,9 @@ class ConsultationService
             }
 
             $attempt = (int) $locked->assignment_attempts + 1;
-            if ($attempt > $this->maxAttempts()) {
+            $persistent = (bool) data_get($locked->metadata, 'keep_waiting');
+            if ($attempt > $this->maxAttempts() && (! $persistent ||
+                $locked->offers()->where('status', 'rejected')->count() >= $this->maxAttempts())) {
                 $this->markAssignmentFailed($locked, 'max_attempts_exceeded');
 
                 return null;
@@ -616,6 +620,7 @@ class ConsultationService
 
             $previouslyOffered = ConsultationOffer::query()
                 ->where('consultation_id', $locked->id)
+                ->when($persistent, fn (Builder $query) => $query->where('status', '!=', 'expired'))
                 ->pluck('lawyer_profile_id')
                 ->all();
 
@@ -969,6 +974,11 @@ class ConsultationService
                 );
                 $this->transition($lockedConsultation, 'awaiting_assignment', 'lawyer', $freshProfile->user_id, 'offer_sent');
                 $this->recordEvent($lockedConsultation, 'lawyer', $freshProfile->user_id, 'offer_rejected', 'offer_sent', 'awaiting_assignment');
+                if ($lockedConsultation->mode === 'instant' && data_get($lockedConsultation->metadata, 'preferred_lawyer_profile_id')) {
+                    $this->markAssignmentFailed($lockedConsultation, 'selected_lawyer_declined');
+
+                    return ['consultation' => $lockedConsultation->fresh(), 'offer' => $lockedOffer->fresh()];
+                }
                 $this->publishStatus($lockedConsultation, 'offer_sent', 'awaiting_assignment');
                 $this->publishAssignmentStatus($lockedConsultation, 'searching', 'Looking for another lawyer.');
                 $this->dispatchAssignment($lockedConsultation, false);
@@ -1547,6 +1557,7 @@ class ConsultationService
     {
         $stale = Consultation::query()
             ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+            ->whereNull('metadata->keep_waiting')
             ->whereNotIn('id', Consultation::query()->manualOrders()->select('id'))
             ->where(fn (Builder $query) => $query->whereNull('metadata->business_callback_pending')->orWhereJsonDoesntContain('metadata->business_callback_pending', true))
             ->where(function (Builder $query): void {
@@ -1586,6 +1597,10 @@ class ConsultationService
             $locked = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, self::ACTIVE_ASSIGNMENT_STATUSES, true)) {
+                return;
+            }
+
+            if ($reason === 'assignment_job_failed' && data_get($locked->metadata, 'keep_waiting')) {
                 return;
             }
 
@@ -1669,7 +1684,7 @@ class ConsultationService
                     'consultation_id' => $locked->consultation_id,
                     'lawyer_profile_id' => $locked->lawyer_profile_id,
                 ],
-                ['reason' => $reason, 'excluded_until' => null],
+                ['reason' => $reason, 'excluded_until' => now()->addMinutes(5)],
             );
 
             /** @var Consultation|null $consultation */
