@@ -1,11 +1,11 @@
 @extends('layouts.website')
 
-@section('title', 'Find a lawyer | LawQik')
+@section('title', 'Lawyers online | LawQik')
 
 @section('content')
 <section class="page-top"><div class="shell">
     <p class="eyebrow"><span></span> LAWYER DIRECTORY</p>
-    <h1>Find a lawyer</h1>
+    <h1>Lawyers online</h1>
     <p>Search approved advocate profiles by name, city, or area of practice.</p>
 </div></section>
 <div class="shell page-content">
@@ -50,6 +50,11 @@
         <div class="directory-grid">
             @foreach ($lawyers as $lawyer)
                 <a class="listing-card" href="{{ route('website.lawyer', ['lawyer' => $lawyer->id, 'mode' => $filters['mode'] ?? null]) }}">
+                    @php($avatar = $lawyer->user?->avatar)
+                    @if ($avatar && ! $avatar->is_private)
+                        @php($photo = App\Http\Controllers\WebsiteController::publicAssetUrl(str_starts_with($avatar->disk_path, 'https://') ? $avatar->disk_path : '/'.ltrim($avatar->disk_path, '/')))
+                        @if ($photo)<img class="advocate-avatar" src="{{ $photo }}" width="50" height="50" alt="" loading="lazy">@endif
+                    @endif
                     <span class="advocate-status {{ $lawyer->isOnline() ? 'is-live' : '' }}">{{ $lawyer->isOnline() ? 'Online now' : 'Verified advocate' }}</span>
                     <h3>{{ $lawyer->display_name }}</h3>
                     <p>{{ collect([$lawyer->courtDistrict?->name ?? $lawyer->practiceCity?->district?->name ?? $lawyer->practiceCity?->name, $lawyer->practiceState?->name ?? $lawyer->courtDistrict?->state?->name, $lawyer->experience_years.' years of experience'])->filter()->unique()->implode(' · ') }}</p>

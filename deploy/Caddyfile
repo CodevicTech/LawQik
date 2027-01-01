@@ -12,7 +12,7 @@
 
 	@socket path /app/*
 	handle @socket {
-		reverse_proxy reverb:8080
+		reverse_proxy {$REVERB_PROXY_UPSTREAM:reverb:8080}
 	}
 
 	handle {

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'fast_dispatch' => (bool) env('FAST_CONSULTATION_DISPATCH', false),
+    'fast_offer_ttl_seconds' => (int) env('FAST_CONSULTATION_OFFER_TTL', 180),
+    'automatic_offer_ttl_seconds' => (int) env('AUTOMATIC_CONSULTATION_OFFER_TTL', 0),
     'offer_ttl_seconds' => (int) env('OFFER_TTL_SECONDS', 30),
     'wait_decision_ttl_seconds' => (int) env('WAIT_DECISION_TTL_SECONDS', 45),
     'wait_hold_seconds' => (int) env('WAIT_HOLD_SECONDS', 120),

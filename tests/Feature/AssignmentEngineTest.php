@@ -58,6 +58,31 @@ class AssignmentEngineTest extends TestCase
         ]);
     }
 
+    public function test_accept_retry_returns_the_existing_booking_and_taken_offer_returns_conflict(): void
+    {
+        $customer = $this->userWithRoles(['customer']);
+        ['lawyer' => $lawyer, 'subcategory' => $subcategory] = $this->eligibleLawyer();
+        $consultation = $this->paidInstantConsultation($customer, $subcategory);
+        $offer = $consultation->offers()->firstOrFail();
+        $other = $this->userWithRoles(['lawyer']);
+        $otherProfile = $this->lawyerProfile($other);
+        $previous = $consultation->offers()->create([
+            'lawyer_profile_id' => $otherProfile->id,
+            'attempt_no' => 2,
+            'status' => 'expired',
+            'offered_at' => now()->subMinute(),
+            'expires_at' => now()->subSecond(),
+        ]);
+        $url = '/api/v1/consultations/'.$consultation->public_id.'/offers/';
+        $this->actingAs($lawyer, 'sanctum')->postJson($url.$offer->id.'/accept')->assertOk();
+        $this->postJson($url.$offer->id.'/accept')->assertOk()
+            ->assertJsonPath('data.consultation.status', 'accepted');
+        $previous->update(['expires_at' => now()->addSeconds(15)]);
+        $this->actingAs($other, 'sanctum')->postJson($url.$previous->id.'/accept')
+            ->assertConflict()->assertJsonPath('error.code', 'OFFER_TAKEN');
+        $this->assertSame(1, $consultation->offers()->where('status', 'accepted')->count());
+    }
+
     public function test_lawyer_is_never_offered_the_same_consultation_twice(): void
     {
         $customer = $this->userWithRoles(['customer']);

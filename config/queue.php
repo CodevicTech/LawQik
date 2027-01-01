@@ -64,6 +64,15 @@ return [
             'after_commit' => false,
         ],
 
+        'dispatch_redis' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'lawqik-assignments',
+            'retry_after' => 90,
+            'block_for' => 1,
+            'after_commit' => true,
+        ],
+
         'redis' => [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),

@@ -31,8 +31,7 @@
         </a>
         <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-navigation" data-menu>Menu</button>
         <nav id="main-navigation" class="nav-links" aria-label="Main navigation">
-            <a href="{{ route('website.lawyer.register') }}">Register as a lawyer</a>
-            <details class="nav-drop"><summary>Find a lawyer</summary><div class="nav-panel">
+            <details class="nav-drop"><summary>Lawyers online</summary><div class="nav-panel">
                 <a href="{{ route('website.lawyers') }}">Search lawyers by name, city or practice area</a>
                 <a href="{{ route('website.service', 'chat') }}">Chat with a lawyer</a>
                 <a href="{{ route('website.service', 'session') }}">Schedule a chat</a>
@@ -80,7 +79,7 @@
     <div class="shell footer-main">
         <div><a class="brand footer-brand" href="{{ $home }}"><img src="{{ asset('assets/lawqik-wordmark.png') }}" alt="LawQik" width="152" height="33"></a><p>Find the right legal help for your next step.</p></div>
         <div><strong>Get help</strong><a href="{{ route('website.lawyers') }}">Find a lawyer</a><a href="{{ route('website.ask') }}">Ask a question</a><a href="{{ $home }}#review">Document review</a></div>
-        <div><strong>Explore</strong><a href="{{ route('website.services') }}">Legal services</a><a href="{{ route('website.questions') }}">Public Q&amp;A</a><a href="{{ route('website.resources') }}">Legal resources</a><a href="{{ route('website.app') }}">LawQik app</a></div>
+        <div><strong>Explore</strong><a href="{{ route('website.services') }}">Legal services</a><a href="{{ route('website.questions') }}">Public Q&amp;A</a><a href="{{ route('website.resources') }}">Legal resources</a><a href="{{ route('website.app') }}">LawQik app</a><a href="{{ route('website.lawyer.register') }}">Register as a lawyer</a></div>
     </div>
     <div class="shell footer-end"><span>© {{ now()->year }} LawQik</span><a href="{{ route('admin.login') }}">Staff access</a></div>
     <nav class="shell footer-social" aria-label="Social media" data-footer-social-standalone></nav>

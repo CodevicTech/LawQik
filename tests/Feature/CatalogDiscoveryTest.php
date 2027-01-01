@@ -9,6 +9,8 @@ use App\Models\District;
 use App\Models\ExpertiseCategory;
 use App\Models\LawyerLanguage;
 use App\Models\State;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CatalogDiscoveryTest extends TestCase
@@ -50,6 +52,25 @@ class CatalogDiscoveryTest extends TestCase
         $this->travel(3)->minutes();
         $this->getJson('/api/v1/lawyers/search?online_only=1')->assertOk()->assertJsonCount(0, 'data.data');
         $this->getJson('/api/v1/lawyers/'.$profile->id)->assertOk()->assertJsonPath('data.is_online', false)->assertJsonMissingPath('data.bar_council');
+    }
+
+    public function test_lawyer_can_save_profile_details_and_photo_in_one_multipart_request(): void
+    {
+        Storage::fake('object');
+        $lawyer = $this->userWithRoles(['lawyer'], ['account_type' => 'lawyer']);
+        $profile = $this->lawyerProfile($lawyer);
+        $photo = UploadedFile::fake()->createWithContent('lawyer.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+        $this->actingAs($lawyer, 'sanctum')
+            ->post('/api/v1/lawyer/profile', ['_method' => 'PUT', 'photo' => $photo, 'display_name' => 'Updated Advocate', 'experience_years' => '8', 'public_phone' => '+919123450000'], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.display_name', 'Updated Advocate')
+            ->assertJsonPath('data.public_phone', '+919123450000');
+        $avatar = $lawyer->fresh()->avatar;
+        $this->assertSame('lawyer_profile_photo', $avatar->purpose);
+        $url = $this->getJson('/api/v1/lawyers/'.$profile->id)->assertOk()->json('data.profile_photo_url');
+        $served = $this->get(parse_url($url, PHP_URL_PATH))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame($avatar->checksum_sha256, hash('sha256', $served->getContent()));
+        $this->assertSame(8, $profile->fresh()->experience_years);
     }
 
     public function test_public_catalog_endpoints_return_seeded_reference_data(): void

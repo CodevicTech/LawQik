@@ -11,9 +11,11 @@ use App\Http\Requests\Api\V1\UpdatePresenceRequest;
 use App\Models\LawyerAvailability;
 use App\Models\LawyerAvailabilityOverride;
 use App\Services\AvailabilityService;
+use App\Services\FastDispatch;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AvailabilityController extends Controller
 {
@@ -45,7 +47,7 @@ class AvailabilityController extends Controller
     public function replace(StoreAvailabilityRequest $request): JsonResponse
     {
         $profile = $request->user()->lawyerProfile()->firstOrFail();
-        \Illuminate\Support\Facades\DB::transaction(function () use ($profile, $request) {
+        DB::transaction(function () use ($profile, $request) {
             $locked = $profile->newQuery()->lockForUpdate()->findOrFail($profile->id);
             $locked->update($request->safe()->only(['accepts_instant', 'instant_modes']));
             $this->availabilityService->replaceSlots($locked, $request->validated('slots', []));
@@ -86,6 +88,7 @@ class AvailabilityController extends Controller
     {
         $profile = $request->user()->lawyerProfile()->firstOrFail();
         $presence = $this->availabilityService->updatePresence($profile, $request->validated());
+        app(FastDispatch::class)->mirrorPresence($profile, $presence);
 
         return ApiResponse::success([
             'status' => $presence->status,

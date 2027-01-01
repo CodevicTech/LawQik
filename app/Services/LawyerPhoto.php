@@ -8,7 +8,8 @@ use App\Exceptions\ApiException;
 use App\Models\Attachment;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class LawyerPhoto
 {
@@ -19,26 +20,36 @@ final class LawyerPhoto
         if (! $file) {
             return;
         }
+        $contents = null;
         if (CloudinaryStorage::enabled()) {
             [, $path] = app(CloudinaryStorage::class)->publicImage($file);
         } else {
-            $key = Storage::disk('object')->putFile('lawyer-photos', $file, 'public');
-            if (! $key) {
-                throw ApiException::unavailable('Unable to store profile photo.');
+            $contents = $file->get();
+            if ($contents === false || $contents === '') {
+                throw ApiException::unavailable('Unable to read profile photo.');
             }
-            $path = 'storage/object/'.$key;
+            $path = 'storage/object/lawyer-photos/'.Str::uuid().'.'.$file->extension();
         }
-        $previous = $user->avatar;
-        $photo = Attachment::query()->create([
-            'purpose' => 'lawyer_profile_photo', 'uploaded_by' => $user->id,
-            'disk_path' => $path, 'original_file_name' => basename($path),
-            'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(),
-            'checksum_sha256' => hash_file('sha256', $file->getRealPath()), 'is_private' => false,
-        ]);
-        $user->avatar()->associate($photo);
-        $user->save();
-        if ($previous?->purpose === 'lawyer_profile_photo' && $previous->uploaded_by === $user->id) {
-            $previous->delete();
-        }
+        DB::transaction(function () use ($user, $file, $path, $contents): void {
+            $owner = User::query()->lockForUpdate()->findOrFail($user->id);
+            $previous = $owner->avatar;
+            $photo = Attachment::query()->create([
+                'purpose' => 'lawyer_profile_photo', 'uploaded_by' => $owner->id,
+                'disk_path' => $path, 'original_file_name' => basename($path),
+                'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(),
+                'checksum_sha256' => hash_file('sha256', $file->getRealPath()), 'is_private' => false,
+            ]);
+            if ($contents !== null) {
+                DB::table('lawyer_photo_contents')->insert([
+                    'attachment_id' => $photo->id, 'image_base64' => base64_encode($contents),
+                ]);
+            }
+            $user->avatar()->associate($photo);
+            $user->save();
+            if ($previous?->purpose === 'lawyer_profile_photo' && $previous->uploaded_by === $user->id) {
+                $previous->delete();
+                DB::table('lawyer_photo_contents')->where('attachment_id', $previous->id)->delete();
+            }
+        });
     }
 }

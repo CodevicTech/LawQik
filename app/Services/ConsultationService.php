@@ -6,11 +6,14 @@ namespace App\Services;
 
 use App\Events\AssignmentStatusUpdated;
 use App\Events\CallSignaling;
+use App\Events\ConsultationAccepted;
 use App\Events\ConsultationStatusChanged;
 use App\Events\MessageSent;
 use App\Events\OfferReceived;
+use App\Events\OfferTaken;
 use App\Exceptions\ApiException;
 use App\Jobs\AssignConsultation;
+use App\Jobs\ExpireConsultationOffer;
 use App\Models\Attachment;
 use App\Models\CallParticipant;
 use App\Models\CallSession;
@@ -169,7 +172,18 @@ class ConsultationService
             return;
         }
 
-        DB::afterCommit(static fn () => dispatch($job));
+        DB::afterCommit(static function () use ($job): void {
+            if (FastDispatch::enabled()) {
+                try {
+                    dispatch((clone $job)->onConnection('dispatch_redis')->onQueue('lawqik-assignments'));
+
+                    return;
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
+            dispatch($job);
+        });
     }
 
     /**
@@ -653,7 +667,7 @@ class ConsultationService
 
             $previous = LawyerProfile::query()->with('languages')->find(data_get($locked->metadata, 'callback_previous_lawyer'));
             $documentType = data_get($locked->price_snapshot, 'rules.document_review.type');
-            $candidates = LawyerProfile::query()
+            $candidateQuery = LawyerProfile::query()
                 ->when(LocalDemo::enabled(), fn (Builder $query) => $query->whereHas('user', fn (Builder $user) => $user->where('email', $locked->customer->email === LocalDemo::CUSTOMER ? '=' : '!=', LocalDemo::LAWYER)))
                 ->when($preferred, fn (Builder $query) => $query->whereKey($preferred))
                 ->with(['presence', 'user', 'languages', 'practiceState'])
@@ -676,38 +690,51 @@ class ConsultationService
                 ->when(! $appointment, fn (Builder $query) => $query->whereHas('presence', fn (Builder $query): Builder => $query
                     ->where('status', 'online')
                     ->where('auto_assign_enabled', true)
-                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90)))))
-                ->get()
-                ->filter(function (LawyerProfile $profile) use ($blockedUsers, $windowStart, $windowEnd, $appointment, $preferred, $locked): bool {
-                    $presence = $profile->presence;
-                    if (! $appointment) {
-                        return ! in_array($profile->user_id, $blockedUsers, true)
-                            && $this->availabilityService->canReceiveInstant($profile, $locked->consultationType->code, (int) $locked->expected_duration_minutes);
-                    }
+                    ->where('last_seen_at', '>=', now()->subSeconds((int) config('consultation.presence_ttl_seconds', 90)))));
 
-                    if ((! ($appointment && $profile->id === $preferred) && ($presence === null
-                        || $presence->status !== 'online'
-                        || ! $presence->auto_assign_enabled
-                        || ! AvailabilityService::isFresh($presence)
-                        || $presence->current_load >= $presence->max_concurrent))
-                        || in_array($profile->user_id, $blockedUsers, true)) {
-                        return false;
-                    }
+            $eligible = function (LawyerProfile $profile) use ($blockedUsers, $windowStart, $windowEnd, $appointment, $preferred, $locked): bool {
+                $presence = $profile->presence;
+                if (! $appointment) {
+                    return ! in_array($profile->user_id, $blockedUsers, true)
+                        && $this->availabilityService->canReceiveInstant($profile, $locked->consultationType->code, (int) $locked->expected_duration_minutes);
+                }
 
-                    $hasSchedule = LawyerAvailability::query()
-                        ->where('lawyer_profile_id', $profile->id)
-                        ->exists();
-                    $hasOverride = LawyerAvailabilityOverride::query()
-                        ->where('lawyer_profile_id', $profile->id)
-                        ->where('date', $windowStart->copy()->setTimezone('Asia/Kolkata')->toDateString())
-                        ->exists();
+                if ((! ($appointment && $profile->id === $preferred) && ($presence === null
+                    || $presence->status !== 'online'
+                    || ! $presence->auto_assign_enabled
+                    || ! AvailabilityService::isFresh($presence)
+                    || $presence->current_load >= $presence->max_concurrent))
+                    || in_array($profile->user_id, $blockedUsers, true)) {
+                    return false;
+                }
 
-                    if (($hasSchedule || $hasOverride) && ! $this->availabilityService->isAvailable($profile, $windowStart, (int) $locked->expected_duration_minutes)) {
-                        return false;
-                    }
+                $hasSchedule = LawyerAvailability::query()
+                    ->where('lawyer_profile_id', $profile->id)
+                    ->exists();
+                $hasOverride = LawyerAvailabilityOverride::query()
+                    ->where('lawyer_profile_id', $profile->id)
+                    ->where('date', $windowStart->copy()->setTimezone('Asia/Kolkata')->toDateString())
+                    ->exists();
 
-                    return ! $this->availabilityService->overlapsBooking($profile->id, $windowStart, $windowEnd, $locked->id);
-                })
+                if (($hasSchedule || $hasOverride) && ! $this->availabilityService->isAvailable($profile, $windowStart, (int) $locked->expected_duration_minutes)) {
+                    return false;
+                }
+
+                return ! $this->availabilityService->overlapsBooking($profile->id, $windowStart, $windowEnd, $locked->id);
+            };
+
+            $fast = ! $appointment && ! $preferred && $persistent && FastDispatch::enabled();
+            $shortlist = $fast ? app(FastDispatch::class)->candidates(
+                (int) $locked->subcategory_id, $locked->customer->preferred_language,
+            ) : [];
+            $candidates = collect();
+            if ($shortlist) {
+                $candidates = (clone $candidateQuery)->whereIn('id', $shortlist)->get()->filter($eligible);
+            }
+            if ($candidates->isEmpty()) {
+                $candidates = $candidateQuery->get()->filter($eligible);
+            }
+            $candidates = $candidates
                 ->map(function (LawyerProfile $profile) use ($locked, $previous): array {
                     /** @var LawyerPresence $presence */
                     $presence = $profile->presence;
@@ -801,7 +828,11 @@ class ConsultationService
                     ? now()->addMinutes(5)->min($locked->expires_at)
                     : ($persistent && $preferred
                         ? now()->addDay()
-                        : now()->addSeconds($this->lawyerResponseTimeoutSeconds())),
+                        : now()->addSeconds($fast
+                            ? max(5, (int) config('consultation.fast_offer_ttl_seconds', 15))
+                            : ((! $preferred && $persistent && config('consultation.automatic_offer_ttl_seconds') > 0)
+                                ? (int) config('consultation.automatic_offer_ttl_seconds')
+                                : $this->lawyerResponseTimeoutSeconds()))),
             ]);
 
             $this->recordEvent($locked, 'system', null, 'offer_sent', 'awaiting_assignment', 'offer_sent', [
@@ -816,10 +847,18 @@ class ConsultationService
                 'subcategory_id' => $locked->subcategory_id,
                 'mode' => $locked->mode,
                 'consultation_type' => $locked->consultationType->code,
+                'offered_at' => $offer->offered_at?->toIso8601String(),
                 'expires_at' => $offer->expires_at?->toIso8601String(),
                 'score' => $offer->score,
             ];
 
+            if ($fast) {
+                DB::afterCommit(static function () use ($offer): void {
+                    app(FastDispatch::class)->mirrorOffer($offer);
+                    rescue(fn () => ExpireConsultationOffer::dispatch($offer->id)
+                        ->onConnection('dispatch_redis')->onQueue('lawqik-deadlines')->delay($offer->expires_at));
+                });
+            }
             event(new OfferReceived($offer->lawyer_profile_id, $payload));
             $this->publishStatus($locked, 'awaiting_assignment', 'offer_sent');
             $this->publishAssignmentStatus($locked, 'offering', 'A lawyer has been offered your request.');
@@ -855,19 +894,44 @@ class ConsultationService
             throw ApiException::forbidden('This offer does not belong to you.');
         }
 
-        if ($offer->status !== 'offered' || $consultation->status !== 'offer_sent') {
-            throw ApiException::conflict('This offer is no longer valid.', 'OFFER_NO_LONGER_VALID');
-        }
-
         if ($offer->expires_at?->isPast() && $this->expireOffer($offer, 'timeout')) {
             throw ApiException::conflict('This offer has expired.', 'OFFER_EXPIRED');
         }
 
+        $dispatch = app(FastDispatch::class);
+        $lease = $decision === 'accept' ? $dispatch->claim($offer) : null;
+        if ($lease === false) {
+            if ($consultation->offers()->where('status', 'accepted')->exists()
+                && $offer->fresh()?->status !== 'accepted') {
+                throw ApiException::conflict('This consultation was taken.', 'OFFER_TAKEN');
+            }
+            if ($offer->fresh()?->status !== 'accepted') {
+                throw ApiException::conflict('An acceptance is already being processed.', 'OFFER_CLAIM_IN_PROGRESS');
+            }
+        }
+        try {
+            return $this->commitOfferResponse($consultation, $offer, $decision, $note, $profile);
+        } finally {
+            if (is_string($lease)) {
+                $dispatch->release($offer, $lease);
+            }
+        }
+    }
+
+    private function commitOfferResponse(Consultation $consultation, ConsultationOffer $offer, string $decision, ?string $note, LawyerProfile $profile): array
+    {
         return DB::transaction(function () use ($consultation, $offer, $decision, $note, $profile): array {
-            /** @var ConsultationOffer $lockedOffer */
             $lockedOffer = ConsultationOffer::query()->whereKey($offer->id)->lockForUpdate()->firstOrFail();
-            /** @var Consultation $lockedConsultation */
             $lockedConsultation = Consultation::query()->whereKey($consultation->id)->lockForUpdate()->firstOrFail();
+            if ($decision === 'accept') {
+                if ($lockedOffer->status === 'accepted' && $lockedConsultation->lawyer_profile_id === $profile->id
+                    && in_array($lockedConsultation->status, ['accepted', 'active'], true)) {
+                    return ['consultation' => $lockedConsultation, 'offer' => $lockedOffer];
+                }
+                if ($lockedOffer->status !== 'accepted' && $lockedConsultation->offers()->where('status', 'accepted')->exists()) {
+                    throw ApiException::conflict('This consultation was taken.', 'OFFER_TAKEN');
+                }
+            }
 
             if ($lockedConsultation->requiresAdminAssignment() || $lockedOffer->status !== 'offered' || $lockedConsultation->status !== 'offer_sent') {
                 throw ApiException::conflict('This offer is no longer valid.', 'OFFER_NO_LONGER_VALID');
@@ -981,6 +1045,20 @@ class ConsultationService
                     $this->incrementLoad($freshProfile->id);
                 }
                 $this->addBusySlot($lockedConsultation);
+                if (FastDispatch::enabled()) {
+                    $payload = [
+                        'consultation_public_id' => $lockedConsultation->public_id,
+                        'offer_id' => $lockedOffer->id,
+                        'status' => 'accepted',
+                    ];
+                    event(new ConsultationAccepted($lockedConsultation->customer_id, $freshProfile->id, $payload));
+                    foreach ($lockedConsultation->offers()->where('id', '!=', $lockedOffer->id)->get(['id', 'lawyer_profile_id']) as $previousOffer) {
+                        event(new OfferTaken($previousOffer->lawyer_profile_id, [
+                            ...$payload, 'offer_id' => $previousOffer->id,
+                        ]));
+                    }
+                }
+                DB::afterCommit(static fn () => app(FastDispatch::class)->close($lockedOffer));
                 $this->recordEvent($lockedConsultation, 'lawyer', $freshProfile->user_id, 'offer_accepted', $from, 'accepted');
                 $this->publishStatus($lockedConsultation, $from, 'accepted');
                 $this->publishAssignmentStatus($lockedConsultation, 'offer_accepted', 'A lawyer has accepted your request.');
@@ -992,6 +1070,7 @@ class ConsultationService
                     ['consultation_id' => $lockedConsultation->public_id],
                 );
             } elseif ($decision === 'reject') {
+                DB::afterCommit(static fn () => app(FastDispatch::class)->close($lockedOffer));
                 ConsultationExcludedLawyer::query()->updateOrCreate(
                     [
                         'consultation_id' => $lockedConsultation->id,
@@ -1004,6 +1083,7 @@ class ConsultationService
                 if ($lockedConsultation->mode === 'instant' && data_get($lockedConsultation->metadata, 'preferred_lawyer_profile_id')) {
                     if (! $this->canChangeAssignment($lockedConsultation)) {
                         $this->markAssignmentFailed($lockedConsultation, 'selected_lawyer_declined');
+
                         return ['consultation' => $lockedConsultation->fresh(), 'offer' => $lockedOffer->fresh()];
                     }
                     $lockedConsultation->update(['metadata' => [...$lockedConsultation->metadata, 'declined' => true]]);
@@ -1702,7 +1782,7 @@ class ConsultationService
         return $deadline ? CarbonImmutable::parse($deadline) : $consultation->accepted_at?->toImmutable()->addMinutes(30);
     }
 
-    private function expireOffer(ConsultationOffer $offer, string $reason): bool
+    public function expireOffer(ConsultationOffer $offer, string $reason): bool
     {
         return DB::transaction(function () use ($offer, $reason): bool {
             /** @var ConsultationOffer|null $locked */
@@ -1722,6 +1802,8 @@ class ConsultationService
             if ($updated === 0) {
                 return false;
             }
+
+            DB::afterCommit(static fn () => app(FastDispatch::class)->close($locked));
 
             ConsultationExcludedLawyer::query()->updateOrCreate(
                 [

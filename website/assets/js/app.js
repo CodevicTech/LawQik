@@ -626,6 +626,14 @@
     return '/assets/img/avatars/lawyer-default.svg';
   }
 
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (image?.tagName === 'IMG' && image.hasAttribute('data-lawyer-photo')) {
+      image.removeAttribute('data-lawyer-photo');
+      image.src = '/assets/img/avatars/lawyer-default.svg';
+    }
+  }, true);
+
   function lawyerName(lawyer) {
     if (!lawyer) return 'Advocate';
     return lawyer.display_name || lawyer.name || (lawyer.user && lawyer.user.name) || 'Advocate';
@@ -665,7 +673,7 @@
     const saved = Boolean(lawyer.is_saved);
     return `<article class="lawyer-card">
       <div class="lawyer-head">
-        <div class="lawyer-avatar"><img src="${esc(lawyerPhoto(lawyer))}" alt="${esc(name)}" loading="lazy"></div>
+        <div class="lawyer-avatar"><img data-lawyer-photo src="${esc(lawyerPhoto(lawyer))}" alt="${esc(name)}" loading="lazy"></div>
         <div style="min-width:0">
           <h3><a href="/lawyers/${encodeURIComponent(id)}/" style="color:inherit">${esc(name)}</a></h3>
           <div class="lawyer-meta">
@@ -845,7 +853,7 @@
         { name: 'Video consultation', mode: 'video', href: '/services/instant-legal-advice/?type=video', icon: 'video', desc: 'Speak face to face with an advocate.', appCard: 'Video Call' },
         { name: 'Book a fixed session', href: '/services/instant-legal-advice/', icon: 'calendar', desc: 'Choose an advocate, appointment time, and chat duration.' },
         { name: 'Traffic challan review', href: '/services/instant-legal-advice/?type=chat', icon: 'scale', desc: 'Discuss a traffic challan with an advocate.', appCard: 'Traffic Challan Review' },
-        { name: 'Find a lawyer', href: '/lawyers/', icon: 'users', desc: 'Browse verified advocates and choose one for your matter.', appCard: 'Find a Lawyer' },
+        { name: 'Lawyers online', href: '/lawyers/', icon: 'users', desc: 'Browse verified advocates and choose one for your matter.', appCard: 'Find a Lawyer' },
       ],
     },
     {
@@ -1139,7 +1147,7 @@
               </button>
               <div class="dropdown-menu service-menu" id="businessMenu">${businessMenu(menu.groups)}</div>
             </div>
-            <a class="nav-link ${active === 'lawyers' ? 'is-active' : ''}" href="/lawyers/">Find Lawyers</a>
+            <a class="nav-link ${active === 'lawyers' ? 'is-active' : ''}" href="/lawyers/">Lawyers online</a>
             <a class="nav-link ${active === 'qa' ? 'is-active' : ''}" href="/qa/">Free Q&amp;A</a>
             <a class="nav-link ${active === 'codes' ? 'is-active' : ''}" href="/bns-bnss-search/">BNS/BNSS Search</a>
             <a class="nav-link ask-nav" href="/ask-a-free-question/">Ask a Free Question</a>
@@ -1159,7 +1167,7 @@
           </details>
           <p class="m-label">Explore</p>
           <div class="m-group">
-            <a href="/lawyers/">${icon('users')} Find Lawyers</a>
+            <a href="/lawyers/">${icon('users')} Lawyers online</a>
             <a href="/qa/">${icon('message-circle')} Free Q&amp;A</a>
             <a href="/bns-bnss-search/">${icon('book-open')} BNS/BNSS Search</a>
             <a href="/#how-it-works">${icon('help-circle')} How it works</a>

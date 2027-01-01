@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AdministrationController;
 use App\Http\Controllers\Admin\AiCreditController;
+use App\Http\Controllers\Admin\AiManagementController;
 use App\Http\Controllers\Admin\ApiServiceSettingsController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CatalogController;
@@ -17,6 +18,8 @@ use App\Http\Controllers\Admin\DraftingController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\LawyerController;
 use App\Http\Controllers\Admin\LawyerPriceRequestController;
+use App\Http\Controllers\Admin\LawyerServiceRequestController;
+use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\PaidOrderController;
 use App\Http\Controllers\Admin\PricingController;
 use App\Http\Controllers\Admin\ProfileController;
@@ -25,12 +28,16 @@ use App\Http\Controllers\Admin\ServiceFeeController;
 use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Admin\WrittenAdviceController;
+use App\Http\Controllers\LawyerPhotoController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Controllers\WebsiteGoogleAuthController;
+use App\Http\Middleware\ConsoleAccess;
 use App\Http\Middleware\WebsiteServiceAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WebsiteController::class, 'home'])->name('website.root');
+Route::get('/storage/object/lawyer-photos/{filename}', LawyerPhotoController::class)
+    ->where('filename', '[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)');
 Route::get('/en', [WebsiteController::class, 'home'])->name('website.home');
 Route::get('/legal-services', [WebsiteController::class, 'services'])->name('website.services');
 Route::prefix('customer/google')->name('website.google.')->controller(WebsiteGoogleAuthController::class)
@@ -78,18 +85,18 @@ Route::post('/admin/login', [AuthController::class, 'login'])
     ->name('admin.login.store')
     ->middleware(['guest', 'throttle:6,1']);
 
-Route::middleware(['auth', 'role:admin|staff|finance', \App\Http\Middleware\ConsoleAccess::class])
+Route::middleware(['auth', 'role:admin|staff|finance', ConsoleAccess::class])
     ->prefix('admin')
     ->name('admin.')
     ->group(function (): void {
-            Route::post('/free-questions/{post}/moderate', [CommunityPublicationController::class, 'moderate'])->whereNumber('post')->name('free-questions.moderate');
-            Route::get('/free-questions', [CommunityPublicationController::class, 'questions'])->name('free-questions.index');
-            Route::get('/free-questions/{post}', [CommunityPublicationController::class, 'question'])->whereNumber('post')->name('free-questions.show');
+        Route::post('/free-questions/{post}/moderate', [CommunityPublicationController::class, 'moderate'])->whereNumber('post')->name('free-questions.moderate');
+        Route::get('/free-questions', [CommunityPublicationController::class, 'questions'])->name('free-questions.index');
+        Route::get('/free-questions/{post}', [CommunityPublicationController::class, 'question'])->whereNumber('post')->name('free-questions.show');
         Route::middleware('role:admin')->group(function (): void {
-            Route::get('/operations/{panel}', [\App\Http\Controllers\Admin\OperationsController::class,'panel'])
-                ->whereIn('panel',['search','overdue','finance','risk','growth','communications','website'])->name('operations');
-            Route::post('/operations/expenses', [\App\Http\Controllers\Admin\OperationsController::class,'expense'])->name('operations.expense');
-            Route::post('/operations/website', [\App\Http\Controllers\Admin\OperationsController::class,'save'])->name('operations.save');
+            Route::get('/operations/{panel}', [OperationsController::class, 'panel'])
+                ->whereIn('panel', ['search', 'overdue', 'finance', 'risk', 'growth', 'communications', 'website'])->name('operations');
+            Route::post('/operations/expenses', [OperationsController::class, 'expense'])->name('operations.expense');
+            Route::post('/operations/website', [OperationsController::class, 'save'])->name('operations.save');
             Route::get('/paid-orders', [PaidOrderController::class, 'index'])->name('paid-orders.index');
             Route::get('/orders', [PaidOrderController::class, 'all'])->name('orders.index');
             Route::get('/orders/service/{serviceOrder}', [PaidOrderController::class, 'service'])->name('orders.service');
@@ -133,10 +140,10 @@ Route::middleware(['auth', 'role:admin|staff|finance', \App\Http\Middleware\Cons
                 Route::get('/create', [LawyerController::class, 'create'])->name('create');
                 Route::post('/', [LawyerController::class, 'store'])->name('store');
                 Route::post('/demo', [LawyerController::class, 'demo'])->name('demo');
-                Route::get('/payout-reviews',[LawyerController::class,'payoutQueue'])->name('payouts');
-                Route::post('/{lawyer}/service',[LawyerController::class,'service'])->name('service');
-                Route::post('/{lawyer}/payout/{account}',[LawyerController::class,'payout'])->name('payout');
-                Route::post('/{lawyer}/details/{id}',[LawyerController::class,'reveal'])->name('reveal');
+                Route::get('/payout-reviews', [LawyerController::class, 'payoutQueue'])->name('payouts');
+                Route::post('/{lawyer}/service', [LawyerController::class, 'service'])->name('service');
+                Route::post('/{lawyer}/payout/{account}', [LawyerController::class, 'payout'])->name('payout');
+                Route::post('/{lawyer}/details/{id}', [LawyerController::class, 'reveal'])->name('reveal');
                 Route::patch('/{lawyer}/account-status', [LawyerController::class, 'accountStatus'])->name('account-status');
                 Route::delete('/{lawyer}', [LawyerController::class, 'destroy'])->name('destroy');
             });
@@ -325,22 +332,22 @@ Route::middleware(['auth', 'role:admin|staff|finance', \App\Http\Middleware\Cons
                 ->whereIn('app', ['client', 'lawyer'])->name('apps.customisation');
             Route::put('/apps/{app}/customisation', [AdministrationController::class, 'saveAppCustomisation'])
                 ->whereIn('app', ['client', 'lawyer'])->name('apps.save');
-            Route::prefix('ai-management')->name('agent.')->controller(\App\Http\Controllers\Admin\AiManagementController::class)->group(function(){
+            Route::prefix('ai-management')->name('agent.')->controller(AiManagementController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::put('/', 'update')->name('update');
-                Route::post('/test','test')->middleware('throttle:10,1')->name('test');
-                Route::post('/refresh','refresh')->name('refresh');
-                Route::post('/library','upload')->name('upload');
-                Route::delete('/library/{file}','remove')->name('remove');
-                Route::get('/history/{conversation}','history')->name('history');
+                Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
+                Route::post('/refresh', 'refresh')->name('refresh');
+                Route::post('/library', 'upload')->name('upload');
+                Route::delete('/library/{file}', 'remove')->name('remove');
+                Route::get('/history/{conversation}', 'history')->name('history');
             });
             Route::get('/api-settings', [ApiServiceSettingsController::class, 'index'])->name('api-settings.index');
             Route::put('/api-settings', [ApiServiceSettingsController::class, 'update'])->name('api-settings.update');
 
             Route::get('/lawyer-price-requests', [LawyerPriceRequestController::class, 'index'])->name('lawyer-price-requests.index');
-            Route::get('/lawyer-service-requests', [\App\Http\Controllers\Admin\LawyerServiceRequestController::class, 'index'])->name('lawyer-service-requests.index');
+            Route::get('/lawyer-service-requests', [LawyerServiceRequestController::class, 'index'])->name('lawyer-service-requests.index');
             Route::get('/active-sessions', [ConsultationController::class, 'activeSessions'])->name('active-sessions.index');
-            Route::post('/lawyer-service-requests/{serviceRequest}/review', [\App\Http\Controllers\Admin\LawyerServiceRequestController::class, 'review'])->name('lawyer-service-requests.review');
+            Route::post('/lawyer-service-requests/{serviceRequest}/review', [LawyerServiceRequestController::class, 'review'])->name('lawyer-service-requests.review');
             Route::post('/lawyer-price-requests/{priceRequest}/review', [LawyerPriceRequestController::class, 'review'])
                 ->name('lawyer-price-requests.review');
 

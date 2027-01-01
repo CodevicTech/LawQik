@@ -149,7 +149,7 @@
       const avatar = $('#heroAvatar');
       if (avatar) {
         avatar.classList.remove('skeleton');
-        avatar.innerHTML = `<img src="${esc(lawyerPhoto(lawyer))}" alt="${esc(name)}" width="132" height="132">`;
+        avatar.innerHTML = `<img data-lawyer-photo src="${esc(lawyerPhoto(lawyer))}" alt="${esc(name)}" width="132" height="132">`;
       }
 
       const nameEl = $('#heroName');

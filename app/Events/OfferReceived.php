@@ -4,19 +4,28 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Services\FastDispatch;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class OfferReceived implements ShouldBroadcast, ShouldDispatchAfterCommit
+class OfferReceived implements ShouldBroadcast, ShouldDispatchAfterCommit, ShouldRescue
 {
     use Dispatchable;
     use InteractsWithSockets;
     use SerializesModels;
+
+    public ?string $connection;
+
+    public function broadcastQueue(): ?string
+    {
+        return $this->connection === 'dispatch_redis' ? 'lawqik-realtime' : null;
+    }
 
     /**
      * @param  array<string, mixed>  $payload
@@ -24,7 +33,9 @@ class OfferReceived implements ShouldBroadcast, ShouldDispatchAfterCommit
     public function __construct(
         public readonly int $lawyerProfileId,
         public readonly array $payload,
-    ) {}
+    ) {
+        $this->connection = FastDispatch::enabled() ? 'dispatch_redis' : null;
+    }
 
     public function broadcastOn(): Channel
     {
